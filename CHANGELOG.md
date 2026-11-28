@@ -30,7 +30,9 @@ Retours de Loïc sur la 0.13.2.
   coupées (Android et iPhone).
 - Android : à l'ouverture de l'app (et après la connexion), l'écran se lève
   doucement du bas en apparaissant, avec un très léger zoom, au lieu d'un simple
-  fondu. Sans animations système, il apparaît tout de suite.
+  fondu. Sans animations système, il apparaît tout de suite. L'écran de lancement
+  montre le signet de l'app seul sur le fond, puis s'efface en grossissant un
+  peu pendant que l'écran se lève.
 - iPhone : l'onglet Rechercher n'affiche plus « Rechercher » deux fois (titre
   de l'écran et message d'attente).
 

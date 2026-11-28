@@ -6,6 +6,8 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/hey_window_background</item>
         <item name="android:windowSplashScreenBackground">@color/hey_window_background</item>
+        <!-- Signet de l'app seul sur le fond, sans pastille. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>
