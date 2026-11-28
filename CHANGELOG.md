@@ -28,6 +28,9 @@ Retours de Loïc sur la 0.13.2.
 - Découvrir : le carrousel des grosses affiches défile seul toutes les 5 s,
   s'arrête dès qu'on le touche et reste immobile avec les animations système
   coupées (Android et iPhone).
+- Android : à l'ouverture de l'app (et après la connexion), l'écran se lève
+  doucement du bas en apparaissant, avec un très léger zoom, au lieu d'un simple
+  fondu. Sans animations système, il apparaît tout de suite.
 - iPhone : l'onglet Rechercher n'affiche plus « Rechercher » deux fois (titre
   de l'écran et message d'attente).
 
