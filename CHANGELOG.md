@@ -5,6 +5,19 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.16.2] - 2026-11-29
+
+### Modifié
+
+- « Ouvrir dans Plex » remplace « Disponible sur Plex » et se place à droite
+  de la bande-annonce. Sur Android, il ouvre d'abord l'app Plex (lien `plex:`),
+  puis le navigateur si l'app n'est pas là. Worker : `app_url` dans
+  `GET /v1/library/link`.
+- Réglages : le rôle (administrateur, invité) n'est plus affiché.
+- Mention TMDB reformulée, plus chaleureuse.
+- Rechercher : légende « Proposé par l'IA ».
+- Accès (APK admin) : un compte par ligne ; la ligne ouvre sa feuille.
+
 ## [0.16.1] - 2026-11-29
 
 ### Corrigé

@@ -1,6 +1,7 @@
 package app.heywatchlist.ui.discover
 
 import app.heywatchlist.core.CatalogFailure
+import app.heywatchlist.core.PlexLinks
 import app.heywatchlist.core.SeasonDetail
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
@@ -22,7 +23,7 @@ sealed interface DetailUiState {
         val detail: TitleDetail,
         val expandedSeason: Int? = null,
         val seasons: Map<Int, SeasonState> = emptyMap(),
-        val plexLink: String? = null,
+        val plexLink: PlexLinks? = null,
     ) : DetailUiState {
         override val preview: Title get() = detail.summary
     }

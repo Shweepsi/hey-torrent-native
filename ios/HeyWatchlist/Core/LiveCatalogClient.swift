@@ -120,7 +120,8 @@ actor LiveCatalogClient: CatalogClient {
         guard let catalog = try? await core(),
               let link = await catalog.plexLink(mediaType: ref.kind.core, id: UInt64(clamping: ref.id))
         else { return nil }
-        return URL(string: link)
+        // Le lien `plex:` vise l'app Plex pour Android : sur iPhone, le lien web.
+        return URL(string: link.web)
     }
 }
 

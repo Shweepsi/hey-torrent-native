@@ -211,8 +211,11 @@ describe("lien « Ouvrir dans Plex »", () => {
     const response = await linkOf(member, "movie", 603);
     expect(await response.json()).toEqual({
       url: "https://app.plex.tv/desktop/#!/server/abc123def/details?key=%2Flibrary%2Fmetadata%2F11",
+      app_url: "plex://libraries/abc123def/unmatched/%2Flibrary%2Fmetadata%2F11",
     });
-    expect(((await (await linkOf(member, "tv", 4242)).json()) as { url: string }).url).toContain("metadata%2F21");
+    const series = (await (await linkOf(member, "tv", 4242)).json()) as { url: string; app_url: string };
+    expect(series.url).toContain("metadata%2F21");
+    expect(series.app_url).toBe("plex://libraries/abc123def/unmatched/tv/%2Flibrary%2Fmetadata%2F21");
     // Le lien ne porte jamais le jeton Plex.
     expect(JSON.stringify(await (await linkOf(member, "movie", 603)).json())).not.toContain("jeton");
   });

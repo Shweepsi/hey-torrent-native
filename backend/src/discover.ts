@@ -18,7 +18,7 @@ import { loadSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import type { Env } from "./env";
 import { ApiError, json } from "./http";
-import { machineIdentifier, plexWebLink } from "./plex";
+import { machineIdentifier, plexAppLink, plexWebLink } from "./plex";
 import { authenticateCatalog } from "./sessions";
 import { cachedTmdb, readCache, writeCache } from "./tmdb";
 import type { MediaType } from "./watchlist";
@@ -101,8 +101,8 @@ export async function library(request: Request, env: Env, now: number): Promise<
 }
 
 /**
- * `GET /v1/library/link?media_type=movie&id=603` : `{url}`, le lien qui ouvre
- * ce titre dans Plex ; `not_found` s'il n'est pas sur Plex ou si l'identifiant
+ * `GET /v1/library/link?media_type=movie&id=603` : `{url, app_url}`, les liens
+ * qui ouvrent ce titre dans Plex (web, et app Plex pour Android) ; `not_found` s'il n'est pas sur Plex ou si l'identifiant
  * du serveur ne se lit pas. Sans identifiant gardé (lecture de la bibliothèque
  * pas encore passée), il est lu tout de suite chez Plex, puis gardé.
  */
@@ -121,7 +121,7 @@ export async function plexLink(request: Request, env: Env, fetcher: FetchLike, n
   if (!row?.rating_key) throw new ApiError("not_found");
   const machineId = row.plex_machine_id ?? (await readMachineId(env, fetcher));
   if (!machineId) throw new ApiError("not_found");
-  return json({ url: plexWebLink(machineId, row.rating_key) });
+  return json({ url: plexWebLink(machineId, row.rating_key), app_url: plexAppLink(machineId, row.rating_key, mediaType) });
 }
 
 /** Identifiant du serveur lu chez Plex avec la connexion de l'administrateur, gardé pour la suite. */

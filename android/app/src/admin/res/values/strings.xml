@@ -198,7 +198,7 @@
     <string name="admin_access_remove">Retirer</string>
     <string name="admin_access_plex_linked">Compte Plex : %1$s</string>
     <string name="admin_access_plex_none">Compte Plex : aucun</string>
-    <string name="admin_access_plex_choose">Choisir</string>
+    <string name="admin_access_plex_choose">Choisir le compte Plex</string>
     <string name="admin_access_plex_title">Compte Plex de %1$s</string>
     <string name="admin_access_plex_body">Ce que cette personne regarde sur Plex sert à ses suggestions. Avec son accord, donné dans ses Réglages, Claude choisit des titres pour elle chaque semaine.</string>
     <string name="admin_access_plex_empty">Aucun compte trouvé sur Plex.</string>

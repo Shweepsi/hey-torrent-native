@@ -100,8 +100,6 @@ struct SettingsView: View {
                 Text("settings.helloAnonymous")
                     .font(.title2.bold())
             }
-            Text(state.profile.isAdmin ? LocalizedStringKey("settings.roleAdmin") : "settings.roleMember")
-                .foregroundStyle(.secondary)
             if let email = state.profile.email {
                 Text(verbatim: email)
                     .font(.footnote)

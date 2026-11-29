@@ -116,6 +116,15 @@ pub struct ForYou {
     pub by_assistant: bool,
 }
 
+/// Liens « Ouvrir dans Plex » : `web` (app.plex.tv, ouvert dans le
+/// navigateur) et `app`, lien `plex:` de l'app Plex pour Android, à essayer
+/// d'abord ; l'app retombe sur `web` si l'app Plex ne l'ouvre pas.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PlexLink {
+    pub web: String,
+    pub app: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TitlePage {
     pub items: Vec<TitleSummary>,
@@ -469,22 +478,31 @@ impl Catalog {
         Ok(page)
     }
 
-    /// Lien qui ouvre un titre présent sur Plex (app Plex ou navigateur).
-    /// `None` si le titre n'y est pas, si le serveur ne connaît pas encore le
-    /// lien, ou en cas d'échec : la fiche se passe alors du bouton.
-    pub async fn plex_link(&self, media_type: MediaType, id: u64) -> Option<String> {
+    /// Liens qui ouvrent un titre présent sur Plex. `None` si le titre n'y
+    /// est pas, si le serveur ne connaît pas encore le lien, ou en cas
+    /// d'échec : la fiche se passe alors du bouton.
+    pub async fn plex_link(&self, media_type: MediaType, id: u64) -> Option<PlexLink> {
         #[derive(serde::Deserialize)]
-        struct Link {
+        struct Wire {
             url: String,
+            #[serde(default)]
+            app_url: Option<String>,
         }
         if !(1..=MAX_ID).contains(&id) {
             return None;
         }
         let target = format!("/v1/library/link?media_type={}&id={id}", media_type.wire());
         let bytes = self.account.get_bytes(&target).await.ok()?;
-        let link: Link = serde_json::from_slice(&bytes).ok()?;
-        let url = url::Url::parse(&link.url).ok()?;
-        (url.scheme() == "https").then_some(link.url)
+        let wire: Wire = serde_json::from_slice(&bytes).ok()?;
+        let web = url::Url::parse(&wire.url).ok()?;
+        if web.scheme() != "https" {
+            return None;
+        }
+        // Lien de l'app : seulement le schéma `plex:`, sinon on s'en passe.
+        let app = wire
+            .app_url
+            .filter(|app| url::Url::parse(app).is_ok_and(|parsed| parsed.scheme() == "plex"));
+        Some(PlexLink { web: wire.url, app })
     }
 
     /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une

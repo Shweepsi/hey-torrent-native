@@ -33,8 +33,8 @@ pub use admin::{
     VideoCodec,
 };
 pub use catalog::{
-    AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, SeasonDetail,
-    SeasonSummary, Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
+    AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, PlexLink,
+    SeasonDetail, SeasonSummary, Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
     ask_query_max_length,
 };
 pub use error::CoreError;

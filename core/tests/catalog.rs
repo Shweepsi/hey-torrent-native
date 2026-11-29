@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use heywatchlist_core::{
-    Account, AskError, Catalog, CatalogError, IdentityProvider, MediaType, SessionStore, Shelf,
-    SignInRequest, TitlePage, VideoKind,
+    Account, AskError, Catalog, CatalogError, IdentityProvider, MediaType, PlexLink, SessionStore,
+    Shelf, SignInRequest, TitlePage, VideoKind,
 };
 use rusqlite::Connection;
 use serde_json::json;
@@ -1898,7 +1898,7 @@ async fn plex_link_is_read_and_any_failure_means_none() {
     worker_route("/v1/library/link")
         .and(query_param("media_type", "movie"))
         .and(query_param("id", "603"))
-        .respond_with(ok(&json!({ "url": url }).to_string()))
+        .respond_with(ok(&json!({ "url": url, "app_url": "plex://libraries/abc/unmatched/%2Flibrary%2Fmetadata%2F11" }).to_string()))
         .mount(&server)
         .await;
     worker_route("/v1/library/link")
@@ -1907,13 +1907,31 @@ async fn plex_link_is_read_and_any_failure_means_none() {
         .mount(&server)
         .await;
     worker_route("/v1/library/link")
+        .and(query_param("id", "606"))
+        .respond_with(ok(
+            &json!({ "url": url, "app_url": "intent://x" }).to_string()
+        ))
+        .mount(&server)
+        .await;
+    worker_route("/v1/library/link")
         .and(query_param("id", "605"))
         .respond_with(failure(404, "not_found"))
         .mount(&server)
         .await;
     assert_eq!(
-        catalog.plex_link(MediaType::Movie, 603).await.as_deref(),
-        Some(url)
+        catalog.plex_link(MediaType::Movie, 603).await,
+        Some(PlexLink {
+            web: url.to_owned(),
+            app: Some("plex://libraries/abc/unmatched/%2Flibrary%2Fmetadata%2F11".to_owned()),
+        })
+    );
+    // Un lien d'app qui n'est pas `plex:` est écarté ; le lien web reste.
+    assert_eq!(
+        catalog.plex_link(MediaType::Movie, 606).await,
+        Some(PlexLink {
+            web: url.to_owned(),
+            app: None
+        })
     );
     assert_eq!(catalog.plex_link(MediaType::Movie, 604).await, None);
     assert_eq!(catalog.plex_link(MediaType::Movie, 605).await, None);

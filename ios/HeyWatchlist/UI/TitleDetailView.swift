@@ -36,7 +36,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons, plexLink: model.plexLink)
+                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons, hasPlexLink: plexLink != nil)
                         sections
                     }
                     .padding(.horizontal, 20)
@@ -152,21 +152,35 @@ struct TitleDetailView: View {
         }
     }
 
+    /// Lien Plex d'un titre présent sur Plex, une fois lu.
+    private var plexLink: URL? { model.shownTitle.onPlex ? model.plexLink : nil }
+
     @ViewBuilder
     private func loaded(_ sheet: TitleSheet) -> some View {
         if sheet.stale {
             StaleBanner()
         }
-        if let trailer = sheet.trailerURL {
-            Button {
-                openURL(trailer)
-            } label: {
-                Label("detail.trailer", systemImage: "play.fill")
+        if sheet.trailerURL != nil || plexLink != nil {
+            // Discrètes : l'action principale de la fiche est l'ajout à la watchlist.
+            HStack(spacing: 8) {
+                if let trailer = sheet.trailerURL {
+                    Button {
+                        openURL(trailer)
+                    } label: {
+                        Label("detail.trailer", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityHint(Text("detail.trailer.hint"))
+                }
+                // « Ouvrir dans Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
+                if let plexLink {
+                    Link(destination: plexLink) {
+                        Label("detail.openInPlex", systemImage: "play.rectangle.fill")
+                    }
+                    .buttonStyle(.glass)
+                }
             }
-            // Discrète : l'action principale de la fiche est l'ajout à la watchlist.
-            .buttonStyle(.glass)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHint(Text("detail.trailer.hint"))
         }
         if sheet.title.overview.isEmpty {
             Text("detail.overview.none").foregroundStyle(.secondary)

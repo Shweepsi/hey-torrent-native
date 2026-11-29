@@ -1,6 +1,7 @@
 package app.heywatchlist.ui.watchlist
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
 import app.heywatchlist.core.MediaKind
+import app.heywatchlist.core.PlexLinks
 import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.WatchlistEntry
@@ -63,8 +65,10 @@ import app.heywatchlist.ui.theme.HeyTheme
  * saisons attend). [busy] : un changement part. [trailer] : bouton de
  * bande-annonce (`compact` : moitié de rangée), posé à gauche de l'ajout, ou
  * en pleine largeur sous l'état de la demande une fois le titre dans la
- * watchlist. [plexLink] : lien « Ouvrir dans Plex » d'un titre présent sur
- * Plex. Le passage au choix des saisons (et le retour) est animé.
+ * watchlist. [plexLink] : liens « Ouvrir dans Plex » d'un titre présent sur
+ * Plex ; le bouton remplace l'encart « Disponible sur Plex » et se place à
+ * droite de la bande-annonce. Le passage au choix des saisons (et le retour)
+ * est animé.
  */
 @Composable
 fun WatchlistPanel(
@@ -76,7 +80,7 @@ fun WatchlistPanel(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
-    plexLink: String? = null,
+    plexLink: PlexLinks? = null,
 ) {
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
     val isSeries = title.kind == MediaKind.Tv
@@ -111,7 +115,12 @@ fun WatchlistPanel(
                     onCancel = { picking = false },
                 )
 
-                PanelMode.OnPlex -> OnPlexNotice()
+                // Avec le lien, « Ouvrir dans Plex » remplace l'encart, à droite de la bande-annonce.
+                PanelMode.OnPlex -> if (plexLink != null) {
+                    TrailerAndPlex(trailer, plexLink)
+                } else {
+                    OnPlexNotice()
+                }
 
                 // Deux moitiés égales ; à côté de la bande-annonce, l'ajout prend son libellé court.
                 PanelMode.Add -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,8 +147,28 @@ fun WatchlistPanel(
                 )
             }
         }
-        if (title.onPlex && plexLink != null) OpenInPlexButton(plexLink)
-        if (entry != null || showPicker || alreadyOnPlex) trailer?.invoke(false, Modifier.fillMaxWidth())
+        val link = plexLink.takeIf { title.onPlex }
+        when {
+            // Déjà dans la rangée du dessus.
+            mode == PanelMode.OnPlex && link != null -> Unit
+            entry != null || showPicker || alreadyOnPlex ->
+                if (link != null) TrailerAndPlex(trailer, link) else trailer?.invoke(false, Modifier.fillMaxWidth())
+            // Série sur Plex pas encore demandée : la rangée du dessus porte la bande-annonce et l'ajout.
+            link != null -> OpenInPlexButton(link, compact = false, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Bande-annonce et « Ouvrir dans Plex » côte à côte, à parts égales ; Plex seul en pleine largeur sans bande-annonce. */
+@Composable
+private fun TrailerAndPlex(trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)?, link: PlexLinks) {
+    if (trailer == null) {
+        OpenInPlexButton(link, compact = false, modifier = Modifier.fillMaxWidth())
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        trailer(true, Modifier.weight(1f))
+        OpenInPlexButton(link, compact = true, modifier = Modifier.weight(1f))
     }
 }
 
@@ -169,25 +198,42 @@ private const val PANEL_FADE_OUT_MILLIS = 90
 private const val PANEL_FADE_IN_MILLIS = 210
 private const val PANEL_SIZE_MILLIS = 300
 
-/** Ouvre le titre dans Plex : l'app Plex si elle prend le lien, sinon le navigateur. */
+/**
+ * Ouvre le titre dans l'app Plex (lien `plex:`, adressé à l'app Plex) ; sans
+ * l'app, ou si elle refuse le lien, Plex dans le navigateur.
+ */
 @Composable
-private fun OpenInPlexButton(url: String) {
+private fun OpenInPlexButton(link: PlexLinks, compact: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val unavailable = stringResource(R.string.settings_privacy_unavailable)
     HeyButton(
-        text = stringResource(R.string.detail_open_in_plex),
+        text = stringResource(if (compact) R.string.detail_open_in_plex_short else R.string.detail_open_in_plex),
         icon = HeyIcons.Play,
         kind = HeyButtonKind.Secondary,
-        modifier = Modifier.fillMaxWidth(),
+        compact = compact,
+        modifier = modifier,
         onClick = {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: ActivityNotFoundException) {
+            val inApp = link.app?.let { app ->
+                Intent(Intent.ACTION_VIEW, Uri.parse(app)).setPackage(PLEX_PACKAGE)
+            }
+            val opened = inApp != null && context.tryStart(inApp)
+            if (!opened && !context.tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(link.web)))) {
                 Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             }
         },
     )
 }
+
+/** Lance [intent] ; faux si aucune app ne le prend. */
+private fun Context.tryStart(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+/** Paquet de l'app Plex pour Android. */
+private const val PLEX_PACKAGE = "com.plexapp.android"
 
 /** Encart « Disponible sur Plex », à la place du bouton d'ajout. */
 @Composable
