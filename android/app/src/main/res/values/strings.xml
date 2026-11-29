@@ -95,6 +95,7 @@
 
     <!-- Watchlist et demandes -->
     <string name="watchlist_add">Ajouter à ma watchlist</string>
+    <string name="watchlist_add_short">Watchlist</string>
     <string name="watchlist_in_list">Dans ma watchlist</string>
     <string name="watchlist_remove">Retirer</string>
     <string name="watchlist_edit_seasons">Modifier les saisons</string>

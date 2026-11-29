@@ -5,6 +5,19 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.13.9] - 2026-11-29
+
+### Corrigé
+
+- Android : le fond du titre ne clignote plus à l'ouverture d'une fiche. Quand
+  la grande image arrive pendant le fondu de l'aperçu, l'aperçu reste dessous
+  au lieu de laisser un trou.
+
+### Modifié
+
+- Android : le bouton de bande-annonce affiche « Bande-annonce » au lieu d'un
+  rond ▶ seul. Il partage la rangée à parts égales avec « + Watchlist ».
+
 ## [0.13.8] - 2026-11-29
 
 ### Modifié

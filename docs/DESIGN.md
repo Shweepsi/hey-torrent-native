@@ -41,8 +41,10 @@ recherche).
 **Boutons (Android)** : pastilles de verre, comme la barre d'onglets. Un seul
 bouton principal par écran, en verre bleu lumineux (reflet sur la moitié haute,
 halo coloré dessous) ; les autres en verre neutre ; annuler et retirer en
-simple lien. Sur la fiche, la bande-annonce est un rond ▶ à gauche de l'ajout,
-puis un bouton pleine largeur une fois le titre dans la watchlist.
+simple lien. Sur la fiche, « ▶ Bande-annonce » (verre neutre) et « + Watchlist »
+se partagent la rangée à parts égales ; une fois le titre dans la watchlist,
+la bande-annonce passe en pleine largeur. Toujours un libellé : un rond ▶ seul
+désoriente.
 
 **En-tête des onglets** : un seul grand titre (`LargeTitle`), même marge et même
 taille sur les trois onglets, sous-titre estompé facultatif. Quand le contenu
