@@ -12,8 +12,6 @@ import app.heywatchlist.core.seasonOf
 import app.heywatchlist.core.titleOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -194,11 +192,12 @@ class DetailViewModelTest {
             link
         }
         val viewModel = DetailViewModel(catalog, movie)
-        val states = mutableListOf<DetailUiState>()
-        backgroundScope.launch(main.dispatcher) { viewModel.uiState.toList(states) }
+        // Fiche lue, lien pas encore : rien n'est publié (la fiche se remettait en page à l'arrivée du lien).
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(DetailUiState.Loading(movie), viewModel.uiState.value)
         advanceUntilIdle()
-        // Pas d'étape « fiche sans lien » : elle se remettait en page à l'arrivée du lien.
-        assertEquals(listOf(link), states.filterIsInstance<DetailUiState.Loaded>().map { it.plexLink })
+        assertEquals(link, loaded(viewModel).plexLink)
     }
 
     @Test
