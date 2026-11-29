@@ -3,9 +3,12 @@ package app.heywatchlist.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +70,18 @@ fun AppRoot(
                 targetState = state,
                 contentKey = { it.screen },
                 transitionSpec = {
-                    if (animations) {
+                    if (animations && targetState.screen == MAIN_SCREEN) {
+                        // Arrivée sur l'app (ouverture, connexion) : elle se lève doucement du bas
+                        // en apparaissant, avec un très léger zoom.
+                        val enter = tween<Float>(durationMillis = ENTRANCE_MILLIS, easing = FastOutSlowInEasing)
+                        (
+                            fadeIn(enter) +
+                                scaleIn(enter, initialScale = ENTRANCE_SCALE) +
+                                slideInVertically(
+                                    tween(durationMillis = ENTRANCE_MILLIS, easing = FastOutSlowInEasing),
+                                ) { it / ENTRANCE_SLIDE }
+                            ) togetherWith fadeOut(tween(durationMillis = 200))
+                    } else if (animations) {
                         fadeIn(tween(durationMillis = 320)) togetherWith fadeOut(tween(durationMillis = 200))
                     } else {
                         EnterTransition.None togetherWith ExitTransition.None
@@ -80,6 +94,11 @@ fun AppRoot(
         }
     }
 }
+
+private const val MAIN_SCREEN = 3
+private const val ENTRANCE_MILLIS = 520
+private const val ENTRANCE_SCALE = 0.96f
+private const val ENTRANCE_SLIDE = 20
 
 /** Les grands écrans de l'app, pour ne déclencher le fondu qu'en passant de l'un à l'autre. */
 private val AccountUiState.screen: Int

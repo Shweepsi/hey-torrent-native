@@ -71,6 +71,7 @@ import app.heywatchlist.core.Video
 import app.heywatchlist.ui.components.ErrorPanel
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.HeyButton
+import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
@@ -474,6 +475,8 @@ private fun TrailerButton(video: Video, modifier: Modifier = Modifier) {
     HeyButton(
         text = stringResource(R.string.detail_trailer),
         icon = HeyIcons.Play,
+        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste en retrait.
+        kind = HeyButtonKind.Tinted,
         modifier = modifier.fillMaxWidth(),
         onClick = {
             // YouTube s'ouvre dans l'app ou le navigateur du système.
@@ -575,6 +578,8 @@ private const val STILL_ASPECT_RATIO = 16f / 9f
 
 @Composable
 private fun CastSection(cast: List<CastMember>, modifier: Modifier = Modifier) {
+    // Hauteur de légende fixe : la rangée ne saute pas selon les noms sur une ou deux lignes.
+    val line = with(LocalDensity.current) { HeyTheme.typography.caption.lineHeight.toDp() }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle(text = stringResource(R.string.detail_cast), modifier = Modifier.screenPadding())
         LazyRow(
@@ -599,17 +604,17 @@ private fun CastSection(cast: List<CastMember>, modifier: Modifier = Modifier) {
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.heightIn(min = line * 2),
                     )
-                    member.character?.takeIf { it.isNotBlank() }?.let {
-                        HeyText(
-                            text = it,
-                            style = HeyTheme.typography.caption,
-                            color = HeyTheme.colors.onBackgroundMuted,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    HeyText(
+                        text = member.character.orEmpty(),
+                        style = HeyTheme.typography.caption,
+                        color = HeyTheme.colors.onBackgroundMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.heightIn(min = line * 2),
+                    )
                 }
             }
         }

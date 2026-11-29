@@ -6,6 +6,8 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/hey_window_background</item>
         <item name="android:windowSplashScreenBackground">@color/hey_window_background</item>
+        <!-- Pas d'icône : Android met sinon celle de l'app. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

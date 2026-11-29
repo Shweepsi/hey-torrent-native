@@ -256,15 +256,13 @@ private struct CastCard: View {
                 .clipShape(Circle())
             Text(verbatim: person.name)
                 .font(.caption.weight(.semibold))
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
                 .multilineTextAlignment(.center)
-            if let character = person.character {
-                Text(verbatim: character)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
+            Text(verbatim: person.character ?? " ")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .multilineTextAlignment(.center)
         }
         .frame(width: 88)
         .accessibilityElement(children: .combine)
