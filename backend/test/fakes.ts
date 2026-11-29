@@ -36,6 +36,7 @@ export const fetchCalls: {
   body: string;
   headers: Record<string, string>;
   signal: AbortSignal | undefined;
+  redirect: RequestInit["redirect"];
 }[] = [];
 type FetchReply = (url: string, init: RequestInit) => Response | Promise<Response>;
 let fetchReply: FetchReply = () => new Response("{}", { status: 500 });
@@ -65,6 +66,7 @@ export const deps: Deps = {
       body: String(init.body ?? ""),
       headers: Object.fromEntries(new Headers(init.headers).entries()),
       signal: init.signal ?? undefined,
+      redirect: init.redirect,
     });
     return fetchReply(url, init);
   },

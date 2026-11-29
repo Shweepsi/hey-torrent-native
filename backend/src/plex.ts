@@ -51,6 +51,8 @@ async function get(fetcher: FetchLike, connection: PlexConnection, path: string,
   try {
     response = await fetcher(url.toString(), {
       headers: { accept: "application/json", "x-plex-token": connection.token.trim() },
+      // Jamais de redirection, comme dans le cœur : le jeton ne part pas ailleurs.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {

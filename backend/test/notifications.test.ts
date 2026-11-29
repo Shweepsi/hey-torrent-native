@@ -174,6 +174,20 @@ describe("réglage du webhook", () => {
 });
 
 describe("arrivée d'un film", () => {
+  it("ne prévient pas un compte dont l'accès a été retiré", async () => {
+    const urls = await webhookUrls();
+    const alice = await member();
+    const removed = await member();
+    await follow(alice, "movie", 604, "Matrix Reloaded");
+    await follow(removed, "movie", 604, "Matrix Reloaded");
+    await register(alice, "ios", IOS_TOKEN);
+    await register(removed, "android", ANDROID_TOKEN);
+    expect((await call("POST", `/v1/admin/members/${removed.user.id}/refuse`, {}, admin.access_token)).status).toBe(204);
+
+    expect(await statusOf(await plexHook(urls.plex_url, plexMovie(["tmdb://604"], "Matrix Reloaded")))).toBe("notified");
+    expect(pushes.map((p) => p.token)).toEqual([IOS_TOKEN]);
+  });
+
   it("passe la demande en disponible et prévient chaque personne qui l'attend", async () => {
     const urls = await webhookUrls();
     const alice = await member();

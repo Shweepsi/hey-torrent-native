@@ -82,14 +82,19 @@ export function searchUrl(source: TorznabSource, mode: Mode, text: string): URL 
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
+/** Caractère d'une entité numérique ; `undefined` si le code n'en désigne aucun. */
+function codePoint(code: number): string | undefined {
+  return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : undefined;
+}
+
 /** Texte d'un nœud XML : CDATA et entités décodés. */
 function decode(raw: string): string {
   const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(raw);
   if (cdata?.[1] !== undefined) return cdata[1].trim();
   return raw
     .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, code: string) => {
-      if (code.startsWith("#x") || code.startsWith("#X")) return String.fromCodePoint(parseInt(code.slice(2), 16));
-      if (code.startsWith("#")) return String.fromCodePoint(parseInt(code.slice(1), 10));
+      if (code.startsWith("#x") || code.startsWith("#X")) return codePoint(parseInt(code.slice(2), 16)) ?? whole;
+      if (code.startsWith("#")) return codePoint(parseInt(code.slice(1), 10)) ?? whole;
       return ENTITIES[code.toLowerCase()] ?? whole;
     })
     .trim();
@@ -153,7 +158,8 @@ export function parseFeed(body: string): FeedItem[] {
 async function fetchFeed(fetcher: FetchLike, url: URL): Promise<FeedItem[]> {
   let response: Response;
   try {
-    response = await fetcher(url.toString(), { signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
+    // Jamais de redirection, comme dans le cœur : la clé ne part pas ailleurs.
+    response = await fetcher(url.toString(), { redirect: "manual", signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
   } catch (error) {
     throw new FeedError(error instanceof Error && error.name === "TimeoutError" ? "timeout" : "unreachable");
   }

@@ -76,13 +76,14 @@ interface DeviceRow {
   platform: Platform;
 }
 
-/** Appareils des personnes `users` dont la session est encore valable. */
+/** Appareils des personnes `users` dont l'accès est actif et la session encore valable. */
 async function devicesOf(env: Env, users: string[], now: number): Promise<DeviceRow[]> {
   if (users.length === 0) return [];
   const { results } = await env.DB.prepare(
     `SELECT d.token AS token, d.platform AS platform
-     FROM devices d JOIN sessions s ON s.id = d.session_id
-     WHERE d.user_id IN (SELECT value FROM json_each(?1)) AND s.revoked_at IS NULL AND s.expires_at > ?2`,
+     FROM devices d JOIN sessions s ON s.id = d.session_id JOIN users u ON u.id = d.user_id
+     WHERE d.user_id IN (SELECT value FROM json_each(?1)) AND u.status = 'active'
+       AND s.revoked_at IS NULL AND s.expires_at > ?2`,
   )
     .bind(JSON.stringify(users), now)
     .all<DeviceRow>();

@@ -124,6 +124,11 @@ describe("lecture Torznab", () => {
     expect(JSON.stringify(items)).not.toContain("x.test");
   });
 
+  it("garde le flux quand une entité numérique ne désigne aucun caractère", () => {
+    const items = parseFeed("<rss><channel><item><title>Film &#x110000; &#9999999; &#233;</title></item></channel></rss>");
+    expect(items.map((item) => item.title)).toEqual(["Film &#x110000; &#9999999; é"]);
+  });
+
   it("traduit les erreurs Torznab et refuse un document illisible", () => {
     expect(() => parseFeed('<error code="100" description="Clé"/>')).toThrow("auth_failed");
     expect(() => parseFeed('<error code="429"/>')).toThrow("rate_limited");
@@ -246,6 +251,27 @@ describe("recherche automatique", () => {
     };
     expect(status.assistant_status).toBe("auth_failed");
     expect(status.sources).toContainEqual({ id: "src-2", failure: "invalid_response" });
+
+    // Aux passages suivants, ni les sources ni Claude ne sont rappelés…
+    fetchCalls.length = 0;
+    await run(NOW + 3600);
+    expect(callsTo("source.test")).toHaveLength(0);
+    expect(callsTo("api.anthropic.com")).toHaveLength(0);
+    // … jusqu'à ce que les réglages soient enregistrés de nouveau.
+    await saveSettings(AUTO);
+    await run(NOW + 7200);
+    expect(callsTo("api.anthropic.com")).toHaveLength(1);
+  });
+
+  it("ne suit aucune redirection d'une source ni de Plex", async () => {
+    await saveSettings({ ...AUTO, plex: PLEX });
+    await request("r-redir", "movie", 120, "Redirigé");
+    world({ feed: () => rss([]), plex: () => new Response(null, { status: 302, headers: { location: "https://ailleurs.test/" } }) });
+    await run();
+    expect(callsTo("ailleurs.test")).toHaveLength(0);
+    for (const sent of [...callsTo("source.test"), ...callsTo("plex.test")]) expect(sent.redirect).toBe("manual");
+    expect(callsTo("source.test").length).toBeGreaterThan(0);
+    expect(callsTo("plex.test").length).toBeGreaterThan(0);
   });
 
   it("un échec de Claude sur une demande ne bloque pas les suivantes, et la laisse « à traiter »", async () => {

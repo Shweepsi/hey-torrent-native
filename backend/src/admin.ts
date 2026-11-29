@@ -506,7 +506,8 @@ async function announceGranted(env: Env, push: PushSender, userIds: string[], no
 
 /**
  * `POST /v1/admin/members/{id}/approve` ou `…/refuse` : accepte, refuse ou
- * retire l'accès d'un compte. Un administrateur ne change pas d'état.
+ * retire l'accès d'un compte. Un administrateur ne change pas d'état. Un
+ * refus retire aussi l'adresse du compte des adresses acceptées d'avance.
  */
 async function decide(
   request: Request,
@@ -527,6 +528,13 @@ async function decide(
       .bind(status, now, now, id)
       .run();
     if (status === "active") await announceGranted(env, push, [id], now);
+  }
+  if (status === "refused") {
+    // Sinon la personne supprimerait son compte puis se reconnecterait,
+    // acceptée d'office par son adresse.
+    await env.DB.prepare("DELETE FROM allowed_emails WHERE email IN (SELECT email FROM identities WHERE user_id = ? AND email IS NOT NULL)")
+      .bind(id)
+      .run();
   }
   return noContent();
 }

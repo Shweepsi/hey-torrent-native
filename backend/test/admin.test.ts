@@ -349,6 +349,17 @@ describe("accès des comptes", () => {
     expect(await errorOf(await call("GET", "/v1/watchlist", undefined, removed.access_token))).toBe("access_refused");
   });
 
+  it("un accès retiré ne revient pas par l'adresse acceptée d'avance", async () => {
+    await call("POST", "/v1/admin/allowed-emails", { email: "retire@example.com" }, admin.access_token);
+    const friend = (await (await signIn("google", { subject: "retire", email: "retire@example.com" })).json()) as SessionBody;
+    expect(friend.user.status).toBe("active");
+    expect((await decide(friend.user.id, "refuse")).status).toBe(204);
+    // La personne supprime son compte et se reconnecte : elle attend, comme une inconnue.
+    expect((await call("DELETE", "/v1/me", {}, friend.access_token)).status).toBe(204);
+    const again = (await (await signIn("google", { subject: "retire", email: "retire@example.com" })).json()) as SessionBody;
+    expect(again.user.status).toBe("pending");
+  });
+
   it("ne change pas l'état d'un administrateur ni d'un compte inconnu", async () => {
     expect(await errorOf(await decide(admin.user.id, "refuse"))).toBe("conflict");
     expect(await errorOf(await decide(UNKNOWN_ID, "approve"))).toBe("not_found");

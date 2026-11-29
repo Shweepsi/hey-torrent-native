@@ -15,8 +15,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 
 use crate::api::{
-    self, ApiFailure, BaseUrl, ConfigResponse, MeResponse, PostersResponse, SignInResponse,
-    TokenPair, WireUser,
+    self, ApiFailure, BaseUrl, ConfigResponse, MeResponse, PostersResponse, RefreshError,
+    SignInResponse, TokenPair, WireUser,
 };
 
 /// Erreur d'une opération de compte. L'interface traduit chaque cas en
@@ -433,7 +433,7 @@ impl Account {
             .send()
             .await
             .map_err(api::transport_error)?;
-        match api::read::<TokenPair>(response).await {
+        match api::read_refresh(response).await {
             Ok(tokens) => {
                 let user = session.user.clone();
                 let renewed = self.session_from(tokens, user);
@@ -442,13 +442,13 @@ impl Account {
                 self.persist(Some(session));
                 token.ok_or(AccountError::Internal)
             }
-            Err(AccountError::SignedOut) => {
+            Err(RefreshError::Ended) => {
                 // Session révoquée ou expirée : on l'oublie.
                 *guard = None;
                 self.store.clear();
                 Err(AccountError::SignedOut)
             }
-            Err(other) => Err(other),
+            Err(RefreshError::Other(error)) => Err(error),
         }
     }
 
