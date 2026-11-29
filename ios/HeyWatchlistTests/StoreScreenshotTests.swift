@@ -94,7 +94,7 @@ final class StoreScreenshotTests: XCTestCase {
         let ready = directory.appending(path: "\(name).ready")
         try Data().write(to: ready)
         var waits = 0
-        while FileManager.default.fileExists(atPath: ready.path), waits < 60 {
+        while FileManager.default.fileExists(atPath: ready.path), waits < 180 {
             try await Task.sleep(for: .milliseconds(500))
             waits += 1
         }

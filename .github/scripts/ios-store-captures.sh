@@ -25,6 +25,11 @@ xcrun simctl bootstatus "$udid" -b
 xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
+# Une première capture jetée : la première de simctl peut prendre plusieurs
+# dizaines de secondes, et le test passerait alors au repli.
+xcrun simctl io "$udid" screenshot "$dir/chauffe.png" >/dev/null
+rm -f "$dir/chauffe.png"
+
 # Prend la capture dès qu'un test la demande.
 (
   while true; do
