@@ -529,6 +529,43 @@ describe("connexion Plex", () => {
     expect((await row(HELD_ID))?.status).toBe("available");
   });
 
+  const libraryRows = async () =>
+    (await env.DB.prepare("SELECT media_type, tmdb_id, added_at FROM library ORDER BY tmdb_id").all<{ media_type: string; tmdb_id: number; added_at: number | null }>())
+      .results;
+
+  it("note la date d'ajout donnée par Plex et oublie un titre retiré de Plex", async () => {
+    await saveSettings({ plex: PLEX });
+    // Connus avant la lecture : Matrix (sans date), et un film que Plex n'a plus.
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES ('movie', 603, ?1, ?1)").bind(NOW - 86_400),
+      env.DB.prepare("INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at) VALUES ('movie', 11, ?1, ?1, ?1)").bind(NOW - 86_400),
+    ]);
+    world({
+      plex: (url) =>
+        url.pathname === "/library/sections/1/all"
+          ? Response.json({ MediaContainer: { Metadata: [{ ratingKey: "11", title: "Matrix", addedAt: 1_700_000_000, Guid: [{ id: "tmdb://603" }] }] } })
+          : plex(url),
+    });
+    await run();
+    expect(await libraryRows()).toEqual([
+      { media_type: "movie", tmdb_id: 603, added_at: 1_700_000_000 },
+      // Sans date chez Plex : l'heure de la lecture.
+      { media_type: "tv", tmdb_id: 4242, added_at: NOW },
+    ]);
+  });
+
+  it("une lecture presque vide n'efface pas la bibliothèque connue", async () => {
+    await saveSettings({ plex: PLEX });
+    const known = [101, 102, 103, 104, 105].map((id) =>
+      env.DB.prepare("INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES ('movie', ?1, ?2, ?2)").bind(id, NOW - 86_400),
+    );
+    await env.DB.batch(known);
+    world({ plex });
+    await run();
+    // Deux titres lus pour sept connus : rien n'est oublié.
+    expect((await libraryRows()).map((r) => r.tmdb_id)).toEqual([101, 102, 103, 104, 105, 603, 4242]);
+  });
+
   it("Plex injoignable : rien ne change et l'état est noté", async () => {
     await saveSettings({ plex: PLEX });
     await request("r-matrix", "movie", 603, "Matrix");

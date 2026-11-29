@@ -202,6 +202,7 @@ private fun DiscoverList(
         (trending as? ShelfState.Loaded)?.titles.orEmpty().filter { it.backdropUrl != null }.take(HERO_COUNT)
     }
     // Une rangée lue mais vide (rien de lisible) disparaît au lieu d'afficher un titre sans rien dessous.
+    val personal = PersonalRow.entries.filter { !state.personal[it].isNullOrEmpty() }
     val shelves = DiscoverShelves.filter { (state.shelf(it) as? ShelfState.Loaded)?.titles?.isEmpty() != true }
     LazyColumn(
         state = listState,
@@ -219,8 +220,23 @@ private fun DiscoverList(
             }
         }
         item(key = "genres") { GenresSection(state.genres, onOpenGenre, onRetryGenres) }
+        items(personal, key = { it.name }) { row ->
+            ShelfRow(
+                heading = stringResource(personalTitleRes(row)),
+                state = ShelfState.Loaded(state.personal[row].orEmpty(), stale = false),
+                onOpen = onOpenTitle,
+                onRetry = {},
+                caption = ::mixedCaption,
+            )
+        }
         items(shelves, key = { it.name }) { shelf ->
-            ShelfRow(shelf, state.shelf(shelf), onOpenTitle, onRetry = { onRetryShelf(shelf) })
+            ShelfRow(
+                heading = stringResource(shelfTitleRes(shelf)),
+                state = state.shelf(shelf),
+                onOpen = onOpenTitle,
+                onRetry = { onRetryShelf(shelf) },
+                caption = { title, kind -> shelfCaption(shelf, title, kind) },
+            )
         }
     }
 }
@@ -362,10 +378,17 @@ private fun GenresSection(state: GenresState, onOpenGenre: (Genre) -> Unit, onRe
     }
 }
 
+/** Une rangée de titres. [caption] : légende d'un titre, à partir de son type en toutes lettres. */
 @Composable
-private fun ShelfRow(shelf: Shelf, state: ShelfState, onOpen: (Title) -> Unit, onRetry: () -> Unit) {
+private fun ShelfRow(
+    heading: String,
+    state: ShelfState,
+    onOpen: (Title) -> Unit,
+    onRetry: () -> Unit,
+    caption: (Title, kindLabel: String) -> String?,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(text = stringResource(shelfTitleRes(shelf)), modifier = Modifier.screenPadding())
+        SectionTitle(text = heading, modifier = Modifier.screenPadding())
         when (state) {
             ShelfState.Loading -> {
                 val loading = stringResource(R.string.status_loading)
@@ -392,7 +415,7 @@ private fun ShelfRow(shelf: Shelf, state: ShelfState, onOpen: (Title) -> Unit, o
                             title = title,
                             onClick = { onOpen(title) },
                             modifier = Modifier.width(CardWidth),
-                            caption = shelfCaption(shelf, title, kind),
+                            caption = caption(title, kind),
                         )
                     }
                 }
@@ -409,8 +432,18 @@ private fun ShelfRow(shelf: Shelf, state: ShelfState, onOpen: (Title) -> Unit, o
  */
 private fun shelfCaption(shelf: Shelf, title: Title, kindLabel: String): String? = when (shelf) {
     Shelf.UpcomingMovies -> formatDate(title.releaseDate) ?: title.year?.toString()
-    Shelf.TrendingWeek -> listOfNotNull(kindLabel, title.year?.toString()).joinToString(META_SEPARATOR)
+    Shelf.TrendingWeek -> mixedCaption(title, kindLabel)
     else -> title.year?.toString()
+}
+
+/** Légende d'une rangée qui mêle films et séries : le type, puis l'année. */
+private fun mixedCaption(title: Title, kindLabel: String): String =
+    listOfNotNull(kindLabel, title.year?.toString()).joinToString(META_SEPARATOR)
+
+@StringRes
+private fun personalTitleRes(row: PersonalRow): Int = when (row) {
+    PersonalRow.ForYou -> R.string.shelf_for_you
+    PersonalRow.RecentlyOnPlex -> R.string.shelf_recently_on_plex
 }
 
 @StringRes

@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 /**
  * Écran Découvrir : une page de chaque liste du catalogue et les genres de
  * films. Chaque rangée charge à part : l'échec de l'une n'empêche pas les
- * autres. Il vit autant que l'activité, donc les données survivent au
+ * autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
+ * Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Il vit autant que l'activité, donc les données survivent au
  * changement d'onglet et à la rotation.
  */
 class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
@@ -29,9 +30,11 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
     private val shelfJobs = mutableMapOf<Shelf, Job>()
+    private val personalJobs = mutableMapOf<PersonalRow, Job>()
     private var genresJob: Job? = null
 
     init {
+        PersonalRow.entries.forEach { loadPersonal(it) }
         DiscoverShelves.forEach { loadShelf(it) }
         loadGenres()
     }
@@ -58,11 +61,30 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     fun refresh() {
         if (_uiState.value.refreshing) return
         _uiState.update { it.copy(refreshing = true) }
-        val jobs = DiscoverShelves.map { loadShelf(it) } + loadGenres()
+        val jobs = PersonalRow.entries.map { loadPersonal(it) } + DiscoverShelves.map { loadShelf(it) } + loadGenres()
         viewModelScope.launch {
             jobs.joinAll()
             _uiState.update { it.copy(refreshing = false) }
         }
+    }
+
+    private fun loadPersonal(row: PersonalRow): Job {
+        personalJobs[row]?.cancel()
+        val job = viewModelScope.launch {
+            val read = attempt {
+                when (row) {
+                    PersonalRow.ForYou -> catalog.forYou()
+                    PersonalRow.RecentlyOnPlex -> catalog.recentlyAdded()
+                }
+            }
+            // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
+            if (read is CatalogResult.Success) {
+                val titles = read.value.items.distinctBy { it.key }
+                _uiState.update { it.copy(personal = it.personal + (row to titles)) }
+            }
+        }
+        personalJobs[row] = job
+        return job
     }
 
     private fun loadShelf(shelf: Shelf): Job {

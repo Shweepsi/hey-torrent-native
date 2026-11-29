@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -330,8 +331,15 @@ private fun LazyListScope.loadedSections(
     if (detail.cast.isNotEmpty()) {
         item(key = "cast") { CastSection(detail.cast, Modifier.padding(top = SectionGap)) }
     }
+    if (detail.collection.isNotEmpty()) {
+        item(key = "collection") {
+            TitlesSection(R.string.detail_collection, detail.collection, onOpenTitle, Modifier.padding(top = SectionGap))
+        }
+    }
     if (detail.similar.isNotEmpty()) {
-        item(key = "similar") { SimilarSection(detail.similar, onOpenTitle, Modifier.padding(top = SectionGap)) }
+        item(key = "similar") {
+            TitlesSection(R.string.detail_similar, detail.similar, onOpenTitle, Modifier.padding(top = SectionGap))
+        }
     }
 }
 
@@ -640,10 +648,16 @@ private fun CastSection(cast: List<CastMember>, modifier: Modifier = Modifier) {
     }
 }
 
+/** Rangée d'affiches de la fiche : la saga, les titres similaires. */
 @Composable
-private fun SimilarSection(titles: List<Title>, onOpenTitle: (Title) -> Unit, modifier: Modifier = Modifier) {
+private fun TitlesSection(
+    @StringRes heading: Int,
+    titles: List<Title>,
+    onOpenTitle: (Title) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(text = stringResource(R.string.detail_similar), modifier = Modifier.screenPadding())
+        SectionTitle(text = stringResource(heading), modifier = Modifier.screenPadding())
         LazyRow(
             contentPadding = PaddingValues(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -26,6 +26,32 @@ struct DiscoverModelTests {
         #expect(await client.genreCalls == [.movie])
     }
 
+    @Test func personalRowsShowOnlyWhenTheyHaveTitles() async {
+        let client = FakeCatalogClient()
+        await client.set(personal: { row in row == .forYou ? .sample([7, 8]) : .sample([]) })
+        let model = DiscoverModel(client: client)
+        #expect(model.personalRows.isEmpty)
+        await model.start()
+        #expect(model.personalRows == [.forYou])
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [7, 8])
+        #expect(Set(await client.personalCalls) == Set(PersonalRow.allCases))
+    }
+
+    @Test func aFailingPersonalRowStaysHiddenAndKeepsWhatWasShown() async {
+        let client = FakeCatalogClient()
+        await client.set(personal: { _ in throw CatalogFailure.unavailable })
+        let model = DiscoverModel(client: client)
+        await model.start()
+        #expect(model.personalRows.isEmpty)
+        #expect(model.state(of: .trending).value != nil)
+
+        await client.set(personal: { _ in .sample([3]) })
+        await model.refresh()
+        await client.set(personal: { _ in throw CatalogFailure.network })
+        await model.refresh()
+        #expect(model.personalRows == PersonalRow.allCases)
+    }
+
     @Test func comingBackToTheTabDoesNotReload() async {
         let client = FakeCatalogClient()
         let model = DiscoverModel(client: client)

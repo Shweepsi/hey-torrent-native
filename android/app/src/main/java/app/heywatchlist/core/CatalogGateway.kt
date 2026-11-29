@@ -35,6 +35,8 @@ data class Title(
     val rating: Double,
     val voteCount: Int,
     val genreIds: List<Int>,
+    /** Présent sur Plex : badge « Sur Plex ». */
+    val onPlex: Boolean = false,
 ) {
     /** Clé stable et unique d'un titre dans une liste (un film et une série peuvent partager un numéro). */
     val key: String get() = "${kind.name}-$id"
@@ -74,8 +76,11 @@ data class TitleDetail(
     val directors: List<String>,
     /** Bandes-annonces d'abord. */
     val videos: List<Video>,
+    /** Titres recommandés, ceux présents sur Plex d'abord. */
     val similar: List<Title>,
     val stale: Boolean,
+    /** Autres films de la même saga, par date de sortie ; vide hors saga. */
+    val collection: List<Title> = emptyList(),
 ) {
     /** La vidéo à proposer : une bande-annonce, à défaut un teaser. */
     val trailer: Video?
@@ -137,6 +142,12 @@ interface CatalogGateway {
 
     /** Une requête vide rend une page vide sans appel réseau. */
     suspend fun search(query: String, page: Int): TitlePage
+
+    /** Titres recommandés au compte à partir de sa watchlist ; vide si elle est vide. */
+    suspend fun forYou(): TitlePage
+
+    /** Derniers titres arrivés sur Plex, du plus récent au plus ancien. */
+    suspend fun recentlyAdded(): TitlePage
 
     suspend fun detail(kind: MediaKind, id: Long): TitleDetail
 

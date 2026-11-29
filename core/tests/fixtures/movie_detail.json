@@ -74,7 +74,7 @@
   "similar": {
     "page": 1,
     "results": [
-      { "adult": false, "backdrop_path": "/fondSimilaire1.jpg", "genre_ids": [18], "id": 940010, "original_language": "fr", "original_title": "Le Lac gelé", "overview": "Un hiver au bord du lac.", "popularity": 20.0, "poster_path": "/afficheSimilaire1.jpg", "release_date": "2017-12-20", "title": "Le Lac gelé", "video": false, "vote_average": 6.1, "vote_count": 40 },
+      { "adult": false, "backdrop_path": "/fondSimilaire1.jpg", "genre_ids": [18], "id": 940010, "original_language": "fr", "original_title": "Le Lac gelé", "overview": "Un hiver au bord du lac.", "popularity": 20.0, "poster_path": "/afficheSimilaire1.jpg", "release_date": "2017-12-20", "title": "Le Lac gelé", "video": false, "vote_average": 6.1, "vote_count": 140 },
       { "id": 940011, "overview": "Sans titre." }
     ],
     "total_pages": 1,

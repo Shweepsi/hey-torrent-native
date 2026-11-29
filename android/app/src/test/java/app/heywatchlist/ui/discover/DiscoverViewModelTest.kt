@@ -63,6 +63,55 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun personalRowsLoadAtStartWithoutDuplicates() = runTest(main.dispatcher) {
+        catalog.onForYou = { pageOf(titleOf(1), titleOf(1), titleOf(2, MediaKind.Tv)) }
+        catalog.onRecentlyAdded = { pageOf(titleOf(3)) }
+
+        val viewModel = DiscoverViewModel(catalog)
+        assertTrue(viewModel.uiState.value.personal.isEmpty())
+        advanceUntilIdle()
+
+        val personal = viewModel.uiState.value.personal
+        assertEquals(listOf(titleOf(1), titleOf(2, MediaKind.Tv)), personal[PersonalRow.ForYou])
+        assertEquals(listOf(titleOf(3)), personal[PersonalRow.RecentlyOnPlex])
+        assertEquals(1, catalog.forYouCalls)
+        assertEquals(1, catalog.recentlyAddedCalls)
+    }
+
+    @Test
+    fun aFailingPersonalRowStaysAbsentAndDoesNotStopTheRest() = runTest(main.dispatcher) {
+        catalog.onForYou = { failing(CatalogFailure.Server) }
+        catalog.onRecentlyAdded = { pageOf(titleOf(3)) }
+        catalog.onShelf = { _, _ -> pageOf(titleOf(1)) }
+
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(PersonalRow.ForYou in state.personal)
+        assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
+        DiscoverShelves.forEach { loaded(state, it) }
+    }
+
+    @Test
+    fun refreshRereadsPersonalRowsAndKeepsThemOnFailure() = runTest(main.dispatcher) {
+        catalog.onForYou = { pageOf(titleOf(1)) }
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        catalog.onForYou = { failing(CatalogFailure.Network) }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(titleOf(1)), viewModel.uiState.value.personal[PersonalRow.ForYou])
+
+        catalog.onForYou = { pageOf() }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(emptyList<Any>(), viewModel.uiState.value.personal[PersonalRow.ForYou])
+        assertEquals(3, catalog.forYouCalls)
+    }
+
+    @Test
     fun aFailingShelfDoesNotStopTheOthers() = runTest(main.dispatcher) {
         catalog.onShelf = { shelf, _ ->
             if (shelf == Shelf.UpcomingMovies) failing(CatalogFailure.Server) else pageOf(titleOf(1))

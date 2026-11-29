@@ -97,6 +97,7 @@ actor FakeCatalogClient: CatalogClient {
     typealias ShelfHandler = @Sendable (DiscoverShelf, Int) async throws -> TitleList
     typealias TitlesHandler = @Sendable (TitleKind, Int, Int) async throws -> TitleList
     typealias SearchHandler = @Sendable (String, Int) async throws -> TitleList
+    typealias PersonalHandler = @Sendable (PersonalRow) async throws -> TitleList
     typealias SheetHandler = @Sendable (TitleRef) async throws -> TitleSheet
     typealias SeasonHandler = @Sendable (Int, Int) async throws -> SeasonEpisodes
     typealias GenresHandler = @Sendable (TitleKind) async throws -> [TitleGenre]
@@ -110,6 +111,7 @@ actor FakeCatalogClient: CatalogClient {
     }
     private var titlesHandler: TitlesHandler = { _, _, _ in .sample([1, 2, 3]) }
     private var searchHandler: SearchHandler = { _, _ in .sample([1, 2, 3]) }
+    private var personalHandler: PersonalHandler = { _ in .sample([]) }
     private var sheetHandler: SheetHandler = { ref in .sample(ref) }
     private var seasonHandler: SeasonHandler = { _, number in .sample(number) }
 
@@ -117,6 +119,7 @@ actor FakeCatalogClient: CatalogClient {
     private(set) var genreCalls: [TitleKind] = []
     private(set) var titlesCalls: [TitlesCall] = []
     private(set) var searchCalls: [SearchCall] = []
+    private(set) var personalCalls: [PersonalRow] = []
     private(set) var sheetCalls: [TitleRef] = []
     private(set) var seasonCalls: [SeasonCall] = []
 
@@ -124,6 +127,7 @@ actor FakeCatalogClient: CatalogClient {
     func set(genres: Result<[TitleGenre], CatalogFailure>) { genresHandler = { _ in try genres.get() } }
     func set(titles: @escaping TitlesHandler) { titlesHandler = titles }
     func set(search: @escaping SearchHandler) { searchHandler = search }
+    func set(personal: @escaping PersonalHandler) { personalHandler = personal }
     func set(sheet: @escaping SheetHandler) { sheetHandler = sheet }
     func set(season: @escaping SeasonHandler) { seasonHandler = season }
 
@@ -145,6 +149,11 @@ actor FakeCatalogClient: CatalogClient {
     func search(_ query: String, page: Int) async throws -> TitleList {
         searchCalls.append(SearchCall(query: query, page: page))
         return try await searchHandler(query, page)
+    }
+
+    func personal(_ row: PersonalRow) async throws -> TitleList {
+        personalCalls.append(row)
+        return try await personalHandler(row)
     }
 
     func sheet(of ref: TitleRef) async throws -> TitleSheet {

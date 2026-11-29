@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import app.heywatchlist.core.Access
 import app.heywatchlist.core.Profile
+import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.discover.DetailContent
@@ -17,6 +18,7 @@ import app.heywatchlist.ui.discover.DiscoverContent
 import app.heywatchlist.ui.discover.DiscoverShelves
 import app.heywatchlist.ui.discover.DiscoverUiState
 import app.heywatchlist.ui.discover.GenresState
+import app.heywatchlist.ui.discover.PersonalRow
 import app.heywatchlist.ui.discover.SearchContent
 import app.heywatchlist.ui.discover.SearchState
 import app.heywatchlist.ui.discover.SearchUiState
@@ -59,6 +61,10 @@ class PublicScreenshots {
         shelves = DiscoverShelves.mapIndexed { i, shelf -> shelf to ShelfState.Loaded(SampleData.titles(8, offset = i), stale = false) }
             .toMap(),
         genres = GenresState.Loaded(SampleData.genres),
+        personal = mapOf(
+            PersonalRow.ForYou to SampleData.titles(8, offset = 5),
+            PersonalRow.RecentlyOnPlex to SampleData.titles(6, offset = 2).map { it.copy(onPlex = true) },
+        ),
     )
 
     @Test
@@ -126,10 +132,15 @@ class PublicScreenshots {
         DetailScene(entries = emptyList())
     }
 
+    @Test
+    fun ficheSurPlex() = Screenshots.capture(rule, "06f-fiche-sur-plex") {
+        DetailScene(entries = emptyList(), detail = SampleData.movieOnPlexDetail)
+    }
+
     @Composable
-    private fun DetailScene(entries: List<WatchlistEntry> = SampleData.watchlist) {
+    private fun DetailScene(entries: List<WatchlistEntry> = SampleData.watchlist, detail: TitleDetail = SampleData.seriesDetail) {
         DetailContent(
-            state = DetailUiState.Loaded(SampleData.seriesDetail),
+            state = DetailUiState.Loaded(detail),
             watchlist = WatchlistUiState(entries = entries, loaded = true),
             onBack = {},
             onOpenTitle = {},

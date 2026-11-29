@@ -5,6 +5,33 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.14.0] - 2026-11-29
+
+### Ajouté
+
+- Badge « Sur Plex » sur l'affiche des titres déjà présents sur Plex, partout
+  où une affiche apparaît en liste (Découvrir, genres, recherche, fiche).
+- Fiche d'un film déjà sur Plex : « Disponible sur Plex » remplace le bouton
+  d'ajout à la watchlist. Une série garde son bouton : elle est sur Plex dès
+  son premier épisode, et on peut vouloir d'autres saisons.
+- Découvrir : rangée « Pour toi », calculée sans IA à partir des cinq derniers
+  ajouts de la watchlist et des recommandations de TMDB (jamais un titre déjà
+  dans la watchlist). Elle n'apparaît pas tant qu'elle est vide.
+- Découvrir : rangée « Arrivé récemment sur Plex » (les 20 derniers ajouts).
+- Fiche d'un film d'une saga : rangée « De la même saga », par date de sortie.
+- Worker : `GET /v1/library`, `GET /v1/library/recent` et
+  `GET /v1/discover/for-you` ; migration `0009_decouverte.sql` (date d'ajout
+  sur Plex).
+
+### Modifié
+
+- « Titres similaires » : les recommandations de TMDB d'abord, complétées par
+  les titres similaires seulement s'il y en a moins de 10. Les titres sans
+  affiche ou avec moins de 50 votes sont écartés, 20 titres au plus, ceux déjà
+  sur Plex en premier.
+- Worker : la lecture complète de Plex (toutes les 6 h) note la date d'ajout de
+  chaque titre et oublie ceux qui ont été retirés de Plex.
+
 ## [0.13.9] - 2026-11-29
 
 ### Corrigé

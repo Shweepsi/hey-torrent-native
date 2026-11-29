@@ -338,8 +338,41 @@ facile.
   s'ouvre quelle que soit sa langue. Tri fait par le cœur
   (`core/src/tmdb.rs`, `Origin`).
 
+## Décidé le 2026-11-29 : découverte personnalisée
+
+Choisi par le propriétaire, en deux PR. La première (v0.14.0) est sans IA :
+
+- **« Sur Plex »** (jamais « Sur le Plex ») : badge sur les affiches, lu dans
+  la table `library` (`GET /v1/library`, identifiants seulement ; le cœur
+  marque les titres qu'il affiche et garde la liste cinq minutes en mémoire).
+  Un **film** déjà sur Plex ne se demande plus : « Disponible sur Plex »
+  remplace le bouton. Une **série** garde son bouton (elle est sur Plex dès
+  son premier épisode).
+- `library` suit Plex : la lecture complète (toutes les 6 h) note la date
+  d'ajout (`added_at`, le `addedAt` de Plex) et supprime les titres qu'elle n'a
+  pas revus. Elle ne supprime rien si elle n'a rien lu ou moins de la moitié
+  de ce qui était connu (bibliothèque momentanément injoignable). Limite
+  connue : un titre connu seulement par le webhook, sans identifiant TMDB dans
+  Plex, est oublié à la lecture suivante.
+- **« Pour toi »** : recommandations TMDB des cinq derniers ajouts de la
+  watchlist, classées par le Worker (un titre recommandé par plusieurs ajouts
+  passe devant), sans les titres déjà dans la watchlist, sans affiche ou à
+  moins de 50 votes. Rangée masquée quand elle est vide ou en échec.
+- **« Arrivé récemment sur Plex »** : les 20 derniers `added_at`, même liste
+  pour tous, gardée une heure.
+- **Titres similaires** : recommandations TMDB d'abord, « similar » seulement
+  pour compléter sous 10 titres ; 20 au plus, ceux sur Plex en premier.
+  **« De la même saga »** pour un film d'une collection TMDB.
+- **Pas de rangée « cercle »** (ce que les autres invités attendent) : écartée.
+- Seconde PR, à venir : le propriétaire relie chaque invité à son compte Plex
+  dans l'APK admin (choix dans une liste) ; l'historique Plex sert sans IA à
+  tous les invités reliés ; avec l'accord de l'invité, Claude choisit chaque
+  semaine une quinzaine de titres (« Choisi pour toi », affiches seules, sans
+  phrase), avec les recommandations TMDB en secours.
+- Reportés : recherche en langage naturel, mode « Ce soir ».
+
 ## Par défaut, à confirmer par le propriétaire
 
-2. « Sur Plex » pour les invités : table `library` dans D1, remplie par les
-   webhooks et par une synchronisation complète chaque nuit.
+2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le
+   2026-11-29 : découverte personnalisée ».
 3. Dépôt privé (budget de minutes macOS à surveiller).

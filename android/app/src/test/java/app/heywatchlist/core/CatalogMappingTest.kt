@@ -2,6 +2,7 @@ package app.heywatchlist.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.heywatchlist_core.CatalogException
 import uniffi.heywatchlist_core.MediaType
@@ -22,6 +23,7 @@ class CatalogMappingTest {
         rating = 8.25,
         voteCount = 1234u,
         genreIds = listOf(18u, 35u),
+        onPlex = true,
     )
 
     @Test
@@ -37,6 +39,8 @@ class CatalogMappingTest {
         assertEquals(8.25, title.rating, 0.0)
         assertEquals(1234, title.voteCount)
         assertEquals(listOf(18, 35), title.genreIds)
+        assertTrue(title.onPlex)
+        assertEquals(summary, title.toCore())
     }
 
     @Test

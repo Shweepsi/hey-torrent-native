@@ -1,7 +1,8 @@
 /**
  * Connexion directe à Plex Media Server (adresse HTTPS + jeton de
  * l'administrateur), en plus des webhooks : le Worker lit la bibliothèque
- * toutes les 6 h, note ce qui s'y trouve (`library`) et passe « disponible »
+ * toutes les 6 h, note ce qui s'y trouve (`library`, les titres retirés de
+ * Plex en sortent) et passe « disponible »
  * les demandes déjà servies, par le même chemin qu'une arrivée de webhook
  * (`processArrival` : dédoublonnage, saisons complètes, push). Une série
  * compte par saisons complètes ; les épisodes isolés restent aux webhooks.
@@ -105,6 +106,8 @@ interface LibraryItem {
   /** Identifiant Plex, pour lire les épisodes d'une série. */
   ratingKey: string;
   title: string;
+  /** Date d'ajout dans Plex (secondes Unix), si Plex la donne. */
+  addedAt: number | null;
 }
 
 async function libraryItems(fetcher: FetchLike, connection: PlexConnection): Promise<LibraryItem[]> {
@@ -121,6 +124,7 @@ async function libraryItems(fetcher: FetchLike, connection: PlexConnection): Pro
         tmdbId,
         ratingKey,
         title: typeof metadata.title === "string" ? metadata.title : "",
+        addedAt: typeof metadata.addedAt === "number" && Number.isInteger(metadata.addedAt) && metadata.addedAt > 0 ? metadata.addedAt : null,
       });
     }
   }
@@ -137,6 +141,18 @@ async function episodesOf(fetcher: FetchLike, connection: PlexConnection, rating
       const episode = nonNegative(m.index);
       return season === undefined || episode === undefined ? [] : [{ season, episode }];
     });
+}
+
+/**
+ * Efface de `library` les titres que cette lecture complète n'a pas revus :
+ * ils ont été retirés de Plex. Par prudence, rien n'est effacé si la lecture
+ * rend moins de la moitié de ce qui était connu (bibliothèque débranchée,
+ * réponse partielle) : mieux vaut un badge de trop qu'une bibliothèque vidée.
+ */
+async function forgetRemoved(env: Env, seen: number, now: number): Promise<void> {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS known FROM library").first<{ known: number }>();
+  if (seen === 0 || seen * 2 < (row?.known ?? 0)) return;
+  await env.DB.prepare("DELETE FROM library WHERE last_seen_at < ?").bind(now).run();
 }
 
 export interface PlexSync {
@@ -166,12 +182,13 @@ export async function syncPlex(
     await env.DB.batch(
       items.slice(start, start + 100).map((item) =>
         env.DB.prepare(
-          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES (?1, ?2, ?3, ?3)
-           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3`,
-        ).bind(item.mediaType, item.tmdbId, now),
+          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3))
+           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3)`,
+        ).bind(item.mediaType, item.tmdbId, now, item.addedAt),
       ),
     );
   }
+  await forgetRemoved(env, items.length, now);
   const { results: open } = await env.DB.prepare(
     "SELECT media_type, tmdb_id FROM requests WHERE status IN ('requested', 'in_progress')",
   ).all<{ media_type: MediaType; tmdb_id: number }>();

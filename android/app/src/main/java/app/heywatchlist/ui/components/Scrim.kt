@@ -10,7 +10,8 @@ import androidx.compose.ui.graphics.Color
 /** Texte posé sur une image : toujours clair, car le dégradé en dessous est sombre dans les deux thèmes. */
 val OnScrim = Color(0xFFF5F5F8)
 
-private val ScrimColor = Color(0xFF0C0C0F)
+/** Fond sombre et opaque d'une pastille posée sur une image. */
+val ScrimColor = Color(0xFF0C0C0F)
 
 /**
  * Dégradé sombre, transparent en haut et presque opaque en bas, à poser sous un

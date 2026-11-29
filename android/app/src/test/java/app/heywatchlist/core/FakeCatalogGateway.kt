@@ -10,6 +10,8 @@ class FakeCatalogGateway : CatalogGateway {
     var onGenres: suspend (MediaKind) -> List<Genre> = { emptyList() }
     var onByGenre: suspend (MediaKind, Int, Int) -> TitlePage = { _, _, _ -> pageOf() }
     var onSearch: suspend (String, Int) -> TitlePage = { _, _ -> pageOf() }
+    var onForYou: suspend () -> TitlePage = { pageOf() }
+    var onRecentlyAdded: suspend () -> TitlePage = { pageOf() }
     var onDetail: suspend (MediaKind, Long) -> TitleDetail = { kind, id -> detailOf(titleOf(id, kind)) }
     var onSeason: suspend (Long, Int) -> SeasonDetail = { _, number -> seasonOf(number) }
 
@@ -17,6 +19,8 @@ class FakeCatalogGateway : CatalogGateway {
     val genreCalls = mutableListOf<MediaKind>()
     val byGenreCalls = mutableListOf<Triple<MediaKind, Int, Int>>()
     val searchCalls = mutableListOf<Pair<String, Int>>()
+    var forYouCalls = 0
+    var recentlyAddedCalls = 0
     val detailCalls = mutableListOf<Pair<MediaKind, Long>>()
     val seasonCalls = mutableListOf<Pair<Long, Int>>()
 
@@ -38,6 +42,16 @@ class FakeCatalogGateway : CatalogGateway {
     override suspend fun search(query: String, page: Int): TitlePage {
         searchCalls += query to page
         return onSearch(query, page)
+    }
+
+    override suspend fun forYou(): TitlePage {
+        forYouCalls += 1
+        return onForYou()
+    }
+
+    override suspend fun recentlyAdded(): TitlePage {
+        recentlyAddedCalls += 1
+        return onRecentlyAdded()
     }
 
     override suspend fun detail(kind: MediaKind, id: Long): TitleDetail {

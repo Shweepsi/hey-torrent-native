@@ -32,6 +32,12 @@ lancés avec les captures d'écran de la CI Android.
   « Retirer »), puis « Modifier les saisons » pour une série, puis la
   bande-annonce en pleine largeur. Toujours un libellé sur la bande-annonce : un
   rond ▶ seul désoriente.
+- **Ajouts demandés par le propriétaire en v0.14.0** : pastille « Sur Plex »
+  en haut à gauche de l'affiche (fond sombre opaque, coche et texte clairs,
+  sans flou) ; sur la fiche d'un film déjà sur Plex, un encart « Disponible sur
+  Plex » à la place de la rangée d'ajout, la bande-annonce libellée en pleine
+  largeur dessous ; sur Découvrir, « Pour toi » et « Arrivé récemment sur
+  Plex » entre les genres et les tendances, masquées quand elles sont vides.
 - **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de

@@ -17,6 +17,15 @@ val DiscoverShelves: List<Shelf> = listOf(
     Shelf.TopRatedSeries,
 )
 
+/** Rangées propres au compte ou à Plex, affichées avant celles du catalogue et seulement si elles ont des titres. */
+enum class PersonalRow {
+    /** Recommandations tirées de la watchlist du compte. */
+    ForYou,
+
+    /** Derniers titres arrivés sur Plex. */
+    RecentlyOnPlex,
+}
+
 /** État d'une rangée : chacune charge, réussit ou échoue indépendamment des autres. */
 sealed interface ShelfState {
     data object Loading : ShelfState
@@ -38,6 +47,8 @@ sealed interface GenresState {
 
 data class DiscoverUiState(
     val shelves: Map<Shelf, ShelfState> = DiscoverShelves.associateWith { ShelfState.Loading },
+    /** Titres des rangées personnelles ; une rangée absente, vide ou en échec ne s'affiche pas. */
+    val personal: Map<PersonalRow, List<Title>> = emptyMap(),
     val genres: GenresState = GenresState.Loading,
     /** Un geste « tirer pour rafraîchir » est en cours. */
     val refreshing: Boolean = false,

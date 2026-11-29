@@ -103,6 +103,9 @@ font partie des réglages chiffrés de l'administrateur.
 | `POST /v1/notifications/webhook` | administrateur | Nouvelle URL, l'ancienne est révoquée (201, `{plex_url, tautulli_url, tautulli_body}`, montrées une seule fois) |
 | `POST /v1/hooks/{plex\|tautulli}/<jeton>` | jeton de l'URL | Nouvel ajout sur Plex → `{status}` : `notified`, `grouped`, `duplicate`, `no_request`, `ignored` ou `unknown_media`. Jeton inconnu : `404 not_found` |
 | `GET /v1/tmdb/<chemin>` | jeton d'accès | Relais du catalogue TMDB : liste blanche de chemins et de paramètres (voir « Relais TMDB »), réponse TMDB telle quelle |
+| `GET /v1/library` | jeton d'accès | `{"movie": [id…], "tv": [id…]}` : identifiants TMDB des titres présents sur Plex (badge « Sur Plex ») |
+| `GET /v1/library/recent` | jeton d'accès | `{results}` : les 20 derniers titres ajoutés à Plex, au format d'une liste TMDB (chaque titre avec `media_type`) ; gardé 1 h |
+| `GET /v1/discover/for-you` | jeton d'accès | `{results}` : 30 titres au plus, recommandés par TMDB à partir des 5 derniers ajouts de ma watchlist, sans ceux qui y sont déjà ; liste vide si la watchlist est vide |
 | `GET /v1/admin/requests?status=open\|all\|requested\|in_progress\|available\|refused` | administrateur | Demandes de tous les comptes, avec leurs abonnés et saisons (`open` par défaut : demandées puis en cours, les plus anciennes d'abord) |
 | `POST /v1/admin/requests/<id>/start` | administrateur | `{release_title, torrent_hash?}` : passe la demande « en cours » |
 | `POST /v1/admin/requests/<id>/refuse` | administrateur | `{reason?}` (200 caractères au plus) : refuse la demande |
@@ -137,6 +140,7 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
 | `discover/{movie\|tv}` | `page`, `with_genres`, `sort_by` | 6 h |
 | `search/multi` | `query` (obligatoire), `page` | aucun |
 | `movie/{id}`, `tv/{id}` | | 24 h |
+| `collection/{id}` | | 7 j |
 | `tv/{id}/season/{n}` | | 12 h |
 | `find/{id}` | `external_source` (`imdb_id` ou `tvdb_id`, obligatoire) | 7 j |
 
@@ -152,7 +156,7 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
 - Le Worker impose `language=fr-FR` partout, `include_adult=false` (tendances,
   listes, `discover`, recherche), `region=FR` (listes de films et de séries),
   `watch_region=FR` (`discover`), et pour une fiche
-  `append_to_response=credits,videos,similar` et
+  `append_to_response=credits,videos,similar,recommendations` et
   `include_video_language=fr,en,null`.
 - Réponse : le JSON de TMDB, tel quel (200). TMDB répond 404 : `404 not_found`.
   Tout autre échec (429, 5xx, autre refus, délai de 10 s dépassé, réseau, JSON

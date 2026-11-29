@@ -75,9 +75,11 @@ struct RemoteImage: View {
     }
 }
 
-/// Affiche en 2:3, coins arrondis et filet clair. Aucun texte dessus.
+/// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
+/// seule la pastille « Sur Plex », sur son fond sombre opaque.
 struct PosterView: View {
     let url: URL?
+    var onPlex = false
 
     private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
@@ -87,7 +89,23 @@ struct PosterView: View {
             .overlay { RemoteImage(url: url) }
             .clipShape(shape)
             .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+            .overlay(alignment: .topLeading) {
+                if onPlex { OnPlexBadge().padding(6) }
+            }
             .accessibilityHidden(true)
+    }
+}
+
+/// Pastille « Sur Plex » posée sur une affiche. Fond uni, pas de verre : elle
+/// se répète dans des listes qui défilent.
+struct OnPlexBadge: View {
+    var body: some View {
+        Label("badge.onPlex", systemImage: "checkmark")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Color(red: 0.05, green: 0.05, blue: 0.06), in: Capsule())
     }
 }
 
@@ -114,7 +132,7 @@ struct PosterCard: View {
         let route = TitleRoute(title, in: context)
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 8) {
-                PosterView(url: title.posterURL)
+                PosterView(url: title.posterURL, onPlex: title.onPlex)
                     .matchedTransitionSource(id: route.source, in: zoom)
                 // Hauteur fixe (deux lignes de titre, une de légende) : la rangée ne
                 // saute pas. L'année suit le titre, la place libre reste en bas.
@@ -142,6 +160,8 @@ struct PosterCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // L'affiche est muette pour VoiceOver : la présence sur Plex se dit ici.
+        .accessibilityValue(title.onPlex ? Text("badge.onPlex") : Text(verbatim: ""))
     }
 }
 

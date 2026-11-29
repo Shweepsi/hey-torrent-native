@@ -49,6 +49,9 @@
 
     <string name="discover_subtitle">Films et séries du moment</string>
     <string name="discover_genres">Genres</string>
+    <string name="shelf_for_you">Pour toi</string>
+    <string name="shelf_recently_on_plex">Arrivé récemment sur Plex</string>
+    <string name="badge_on_plex">Sur Plex</string>
     <string name="shelf_trending">Tendances</string>
     <string name="shelf_now_playing">Au cinéma</string>
     <string name="shelf_upcoming">À venir</string>
@@ -79,6 +82,8 @@
     <string name="detail_episode_default">Épisode %1$d</string>
     <string name="detail_no_episodes">Aucun épisode n’est indiqué pour cette saison.</string>
     <string name="detail_similar">Titres similaires</string>
+    <string name="detail_collection">De la même saga</string>
+    <string name="detail_on_plex">Disponible sur Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
