@@ -47,14 +47,19 @@ fun HeyPoster(
     placeholderIcon: ImageVector = HeyIcons.Film,
 ) {
     val colors = HeyTheme.colors
-    // Dernière adresse dont l'image est entièrement affichée.
+    // Dernière adresse dont l'image est arrivée, notée dès l'arrivée : si l'adresse change
+    // pendant un fondu (aperçu de la liste puis grande taille de la fiche), l'image en cours
+    // reste dessous au lieu de laisser un trou.
     var shown by remember { mutableStateOf<String?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
+    var covered by remember(url) { mutableStateOf(false) }
     val animations = rememberAnimationsEnabled()
     // Opacité de l'image : lue au dessin seulement, le fondu ne recompose rien.
     val fade = remember(url) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val previous = if (url != null) shown?.takeIf { it != url } else null
+    // Image d'avant le changement d'adresse, gardée jusqu'à ce que la nouvelle la couvre.
+    val before = remember(url) { shown }
+    val previous = if (url != null && !covered) before?.takeIf { it != url } else null
     Box(
         modifier = modifier.clip(shape).background(colors.glassFillFallback),
         contentAlignment = Alignment.Center,
@@ -77,13 +82,14 @@ fun HeyPoster(
                 contentScale = ContentScale.Crop,
                 onSuccess = { success ->
                     val fromMemory = success.result.dataSource == DataSource.MEMORY_CACHE
+                    shown = url
                     scope.launch {
                         if (fromMemory || !animations) {
                             fade.snapTo(1f)
                         } else {
                             fade.animateTo(1f, tween(durationMillis = FADE_MILLIS))
                         }
-                        shown = url
+                        covered = true
                     }
                 },
                 onError = { failed = true },

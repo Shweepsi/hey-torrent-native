@@ -43,7 +43,7 @@ import app.heywatchlist.ui.theme.HeyTheme
  *
  * [seasons] : saisons de la fiche, `null` tant qu'elle se charge (le choix des
  * saisons attend). [busy] : un changement part. [trailer] : bouton de
- * bande-annonce (`compact` : rond, icône seule), posé à gauche de l'ajout, ou
+ * bande-annonce (`compact` : moitié de rangée), posé à gauche de l'ajout, ou
  * en pleine largeur sous l'état de la demande une fois le titre dans la
  * watchlist.
  */
@@ -75,11 +75,12 @@ fun WatchlistPanel(
                 onCancel = { picking = false },
             )
 
-            // Les deux libellés ne tiennent pas côte à côte : la bande-annonce passe en rond.
-            entry == null -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                trailer?.invoke(true, Modifier)
+            // Deux moitiés égales ; à côté de la bande-annonce, l'ajout prend son libellé court.
+            entry == null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                trailer?.invoke(true, Modifier.weight(1f))
                 HeyButton(
-                    text = stringResource(R.string.watchlist_add),
+                    text = stringResource(if (trailer != null) R.string.watchlist_add_short else R.string.watchlist_add),
+                    compact = trailer != null,
                     icon = HeyIcons.Plus,
                     enabled = !busy && !(isSeries && seasons == null),
                     modifier = Modifier.weight(1f),

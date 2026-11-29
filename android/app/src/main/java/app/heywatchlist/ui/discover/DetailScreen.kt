@@ -490,14 +490,16 @@ private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = M
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
         }
     }
-    if (compact) {
-        // Rond de la hauteur du bouton d'ajout, à sa gauche.
-        HeyIconButton(icon = HeyIcons.Play, contentDescription = label, onClick = open, modifier = modifier.size(52.dp))
-    } else {
-        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste
-        // discrète, en verre neutre.
-        HeyButton(text = label, icon = HeyIcons.Play, kind = HeyButtonKind.Secondary, modifier = modifier, onClick = open)
-    }
+    // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste
+    // discrète, en verre neutre, mais garde son libellé.
+    HeyButton(
+        text = label,
+        icon = HeyIcons.Play,
+        kind = HeyButtonKind.Secondary,
+        compact = compact,
+        modifier = modifier,
+        onClick = open,
+    )
 }
 
 @Composable

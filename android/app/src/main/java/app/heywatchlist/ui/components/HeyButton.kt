@@ -59,6 +59,7 @@ fun HeyButton(
     kind: HeyButtonKind = HeyButtonKind.Primary,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    compact: Boolean = false,
 ) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.pill
@@ -114,7 +115,7 @@ fun HeyButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = if (compact) 16.dp else 24.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
