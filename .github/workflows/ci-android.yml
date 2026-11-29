@@ -196,7 +196,12 @@ jobs:
           }
           for f in android/app/build/captures/*.png; do
             name="$(basename "$f" .png)"
-            convert "$f" -resize 50% -quality 82 "$RUNNER_TEMP/$name.jpg"
+            # Captures des stores (store-*) en pleine taille ; les autres réduites.
+            if [[ "$name" == store-* ]]; then
+              convert "$f" -quality 92 "$RUNNER_TEMP/$name.jpg"
+            else
+              convert "$f" -resize 50% -quality 82 "$RUNNER_TEMP/$name.jpg"
+            fi
             echo "=== capture $name ==="
             # Une ligne par capture : le journal reste court en nombre de lignes.
             base64 -w 0 "$RUNNER_TEMP/$name.jpg"

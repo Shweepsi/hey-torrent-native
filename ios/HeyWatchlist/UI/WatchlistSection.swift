@@ -113,7 +113,7 @@ struct WatchlistSection: View {
 
 /// Choix entre la série entière et des saisons précises. `initial` : saisons
 /// déjà demandées (`nil` : série entière, ou première demande).
-private struct SeasonPickerSheet: View {
+struct SeasonPickerSheet: View {
     let seasons: [SeasonEntry]
     let onSubmit: ([Int]?) -> Void
 

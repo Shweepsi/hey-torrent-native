@@ -56,6 +56,10 @@ on:
         description: Envoyer le build sur TestFlight (secrets requis), sinon seulement les tests
         type: boolean
         default: true
+      store_captures:
+        description: Seulement les captures App Store (iPhone 6,9 pouces), écrites dans le journal ; ni tests ni envoi
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,7 +99,8 @@ jobs:
     timeout-minutes: 60
     env:
       # Un push (main ou tag) ou un lancement manuel avec la case cochée.
-      ENVOI_TESTFLIGHT: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight) }}
+      ENVOI_TESTFLIGHT: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight && !inputs.store_captures) }}
+      CAPTURES_STORE: ${{ github.event_name == 'workflow_dispatch' && inputs.store_captures }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -140,9 +145,16 @@ jobs:
         run: xcodegen generate
 
       - name: Tests sur simulateur iPhone
-        if: env.ENVOI_TESTFLIGHT != 'true'
+        if: env.ENVOI_TESTFLIGHT != 'true' && env.CAPTURES_STORE != 'true'
         working-directory: ios
         run: bundle exec fastlane test
+
+      - name: Captures App Store dans le journal
+        if: env.CAPTURES_STORE == 'true'
+        working-directory: ios
+        env:
+          TEST_RUNNER_STORE_CAPTURES_DIR: ${{ runner.temp }}/store-captures
+        run: bash ../.github/scripts/ios-store-captures.sh
 
       - name: Publier le résultat des tests (en cas d'échec)
         if: failure()
