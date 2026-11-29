@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.13.8] - 2026-11-29
+
+### Modifié
+
+- Android : transition entre écrans en fondu enchaîné. L'écran quitté s'efface
+  vite en glissant un peu, puis le nouveau apparaît en glissant de l'autre côté
+  (300 ms en tout). Les deux ne se superposent jamais, et le glissement sur
+  toute la largeur de la 0.13.7, qui clignotait, disparaît.
+
 ## [0.13.7] - 2026-11-29
 
 ### Modifié

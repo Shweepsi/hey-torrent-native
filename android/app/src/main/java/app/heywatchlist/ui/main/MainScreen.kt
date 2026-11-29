@@ -8,9 +8,11 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -168,23 +170,25 @@ fun MainScreen(
 private data class Shown(val entry: DiscoverEntry?, val depth: Int)
 
 /**
- * Ouverture : le nouvel écran, opaque, arrive en glissant depuis la droite et
- * recouvre l'ancien, qui reste en place dessous. Retour : l'écran quitté repart
- * vers la droite et découvre celui du dessous, déjà là. Aucun fondu : deux
- * écrans à moitié transparents l'un sur l'autre se lisaient en surimpression.
+ * Fondu enchaîné sur l'axe horizontal : l'écran quitté s'efface vite
+ * ([FADE_OUT_MILLIS]) en glissant un peu, puis le nouveau apparaît en glissant
+ * de l'autre côté. Les deux ne sont jamais visibles en même temps, donc pas de
+ * surimpression, et rien ne traverse tout l'écran. Le décor entre les deux est
+ * le même que celui des écrans : pas de flash.
  */
 private fun stackTransition(forward: Boolean, animations: Boolean): ContentTransform {
     if (!animations) return EnterTransition.None togetherWith ExitTransition.None
-    val slide = tween<IntOffset>(durationMillis = SLIDE_MILLIS, easing = FastOutSlowInEasing)
-    return if (forward) {
-        slideInHorizontally(slide) { it } togetherWith fadeOut(snap(delayMillis = SLIDE_MILLIS))
-    } else {
-        (EnterTransition.None togetherWith slideOutHorizontally(slide) { it })
-            .apply { targetContentZIndex = -1f }
-    }
+    val direction = if (forward) 1 else -1
+    val slide = tween<IntOffset>(durationMillis = TRANSITION_MILLIS, easing = FastOutSlowInEasing)
+    val fadeIn = tween<Float>(durationMillis = TRANSITION_MILLIS - FADE_OUT_MILLIS, delayMillis = FADE_OUT_MILLIS, easing = LinearOutSlowInEasing)
+    val fadeOut = tween<Float>(durationMillis = FADE_OUT_MILLIS, easing = FastOutLinearInEasing)
+    return (slideInHorizontally(slide) { direction * it / SLIDE_FRACTION } + fadeIn(fadeIn)) togetherWith
+        (slideOutHorizontally(slide) { -direction * it / SLIDE_FRACTION } + fadeOut(fadeOut))
 }
 
-private const val SLIDE_MILLIS = 300
+private const val TRANSITION_MILLIS = 300
+private const val FADE_OUT_MILLIS = 90
+private const val SLIDE_FRACTION = 12
 
 /**
  * Écran de la pile, posé sur son propre décor opaque : pendant une transition,
