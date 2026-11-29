@@ -5,6 +5,12 @@
 # AAB public (Play Store). Sur un tag de version `v*`, ou à la main,
 # l'AAB part sur Google Play (test fermé) si la clé du compte de service existe.
 # Linux seulement (aucune minute macOS).
+#
+# Durée : les jobs tournent en parallèle. Tests, contrôle R8 et captures
+# séparés ; sur main, les versions signées partent tout de suite (une machine
+# par édition), sans attendre les tests, que le code fusionné a déjà passés
+# dans sa pull request. Un lancement à la main sans case cochée ne fait que les
+# captures.
 name: CI Android
 
 on:
@@ -78,6 +84,8 @@ env:
 jobs:
   build:
     name: Tests et APK admin de debug
+    # Lancement à la main sans case cochée : captures seulement.
+    if: github.event_name != 'workflow_dispatch' || inputs.release || inputs.play
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -87,26 +95,12 @@ jobs:
 
       - uses: ./.github/actions/setup-android
 
-      # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
-      # tests ; Gradle ne les lance pas avec ceux de l'app.
-      - name: Tests de buildSrc
-        working-directory: android
-        run: ./gradlew -p buildSrc test --stacktrace
-
       - name: Tests du script d'envoi Google Play
         run: node --test .github/scripts/play-upload.test.mjs
 
       - name: Tests des deux éditions et APK admin de debug
         working-directory: android
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest assembleAdminDebug --stacktrace
-
-      # R8 (minification) et la lint de release ne tournent que sur les builds de
-      # release : sans cette étape, une règle R8 manquante ne se verrait qu'après
-      # la fusion. Sans keystore (pull request), la release est signée avec la clé
-      # de debug : cet APK n'est pas publié.
-      - name: Vérifier la release de l'édition publique (R8)
-        working-directory: android
-        run: ./gradlew assemblePublicRelease --stacktrace
 
       - name: Publier les rapports de tests (en cas d'échec)
         if: failure()
@@ -116,6 +110,45 @@ jobs:
           path: |
             android/app/build/reports/tests
             android/app/build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # R8 (minification) et la lint de release ne tournent que sur les builds de
+  # release : sans ce job, une règle R8 manquante ne se verrait qu'après la
+  # fusion. Sans keystore (pull request), la release est signée avec la clé de
+  # debug : cet APK n'est pas publié. Sur main, le job « APK et AAB signés » de
+  # l'édition publique fait le même contrôle. En parallèle des tests.
+  release-check:
+    name: Contrôle de la release publique (R8)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-android
+        with:
+          rust-cache-key: android-release
+
+      # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
+      # tests ; Gradle ne les lance pas avec ceux de l'app. Ici, le job le plus
+      # court des deux.
+      - name: Tests de buildSrc
+        working-directory: android
+        run: ./gradlew -p buildSrc test --stacktrace
+
+      - name: Vérifier la release de l'édition publique (R8)
+        working-directory: android
+        run: ./gradlew assemblePublicRelease --stacktrace
+
+      - name: Publier les rapports de tests (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-rapports-buildsrc
+          path: |
             android/buildSrc/build/reports/tests
             android/buildSrc/build/test-results
           if-no-files-found: ignore
@@ -190,12 +223,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Une machine par édition, en parallèle : chacune compile son cœur Rust et
+  # passe R8 de son côté, au lieu des deux à la suite.
   release:
-    name: APK signés et AAB public
-    needs: build
+    name: Versions signées (${{ matrix.edition }})
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.release || inputs.play))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      # Un échec d'une édition n'interrompt pas l'envoi de l'autre.
+      fail-fast: false
+      matrix:
+        include:
+          - edition: admin
+            tasks: assembleAdminRelease
+          - edition: public
+            tasks: assemblePublicRelease bundlePublicRelease
     steps:
       - uses: actions/checkout@v7
         with:
@@ -213,6 +256,8 @@ jobs:
       - name: Préparer la compilation Android
         if: steps.secrets.outputs.ready == 'true'
         uses: ./.github/actions/setup-android
+        with:
+          rust-cache-key: android-release
 
       - name: Compiler les versions signées
         if: steps.secrets.outputs.ready == 'true'
@@ -223,10 +268,12 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GRADLE_TASKS: ${{ matrix.tasks }}
         run: |
           set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$ANDROID_KEYSTORE_PATH"
-          ./gradlew assembleAdminRelease assemblePublicRelease bundlePublicRelease --stacktrace
+          # shellcheck disable=SC2086 # une tâche Gradle par mot
+          ./gradlew $GRADLE_TASKS --stacktrace
 
       - name: Supprimer le keystore du runner
         if: always() && steps.secrets.outputs.ready == 'true'
@@ -238,19 +285,19 @@ jobs:
       - name: Afficher les empreintes de signature
         if: steps.secrets.outputs.ready == 'true'
         working-directory: android/app/build/outputs/apk
+        env:
+          FLAVOR: ${{ matrix.edition }}
         run: |
           set -euo pipefail
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          apk="$(find "$FLAVOR/release" -name '*.apk' | head -n 1)"
           {
-            echo "### Empreintes de signature (console Google, client OAuth Android)"
-            for flavor in admin public; do
-              apk="$(find "$flavor/release" -name '*.apk' | head -n 1)"
-              echo
-              echo "**$flavor** \`$apk\`"
-              echo '```'
-              "$apksigner" verify --print-certs "$apk" | grep -E 'SHA-(1|256) digest'
-              echo '```'
-            done
+            echo "### Empreintes de signature, $FLAVOR (console Google, client OAuth Android)"
+            echo
+            echo "\`$apk\`"
+            echo '```'
+            "$apksigner" verify --print-certs "$apk" | grep -E 'SHA-(1|256) digest'
+            echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Le dépôt est public : tout compte GitHub peut télécharger les artefacts.
@@ -259,7 +306,7 @@ jobs:
       # avant, le temps de la créer (docs/CI.md, « APK admin privé »).
       - name: Vérifier la clé Firebase App Distribution
         id: distribution
-        if: steps.secrets.outputs.ready == 'true'
+        if: matrix.edition == 'admin' && steps.secrets.outputs.ready == 'true'
         env:
           FIREBASE_DISTRIBUTION_KEY: ${{ secrets.FIREBASE_DISTRIBUTION_KEY }}
           FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
@@ -296,7 +343,7 @@ jobs:
             --release-notes "HeyWatchlist Admin, commit ${GITHUB_SHA::7}"
 
       - name: Publier l'APK admin signé (sans App Distribution)
-        if: steps.secrets.outputs.ready == 'true' && steps.distribution.outputs.ready != 'true'
+        if: matrix.edition == 'admin' && steps.secrets.outputs.ready == 'true' && steps.distribution.outputs.ready != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: heywatchlist-admin-release-apk
@@ -307,7 +354,7 @@ jobs:
       # APK de l'édition publique, signé avec la même clé que l'AAB : il
       # s'installe directement sur un téléphone, sans passer par le Play Store.
       - name: Publier l'APK public signé
-        if: steps.secrets.outputs.ready == 'true'
+        if: matrix.edition == 'public' && steps.secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: heywatchlist-public-release-apk
@@ -316,7 +363,7 @@ jobs:
           retention-days: 30
 
       - name: Publier l'AAB public
-        if: steps.secrets.outputs.ready == 'true'
+        if: matrix.edition == 'public' && steps.secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: heywatchlist-public-release-aab
@@ -329,7 +376,7 @@ jobs:
       # (versionCode tiré de Cargo.toml) : un tag par version.
       - name: Vérifier la clé Google Play
         id: play
-        if: steps.secrets.outputs.ready == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.play)
+        if: matrix.edition == 'public' && steps.secrets.outputs.ready == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.play)
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bash .github/scripts/check-secrets.sh PLAY_SERVICE_ACCOUNT_JSON

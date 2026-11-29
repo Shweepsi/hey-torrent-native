@@ -4,7 +4,10 @@
 # Les minutes macOS coûtent 10 fois celles de Linux : le workflow ne tourne que
 # si le cœur, l'app iOS, les scripts ou les fichiers Cargo changent (pas pour de
 # la documentation), jamais sur une pull request en brouillon, et fait tests et
-# envoi dans un seul job.
+# envoi dans un seul job. Les tests sur simulateur tournent sur les pull
+# requests (et à la main sans envoi) ; un envoi TestFlight (main, tag) ne les
+# refait pas : le code fusionné les a déjà passés, et la compilation Release de
+# l'envoi vérifie qu'il compile toujours. Gain : 13 minutes macOS par fusion.
 name: CI iOS
 
 on:
@@ -137,6 +140,7 @@ jobs:
         run: xcodegen generate
 
       - name: Tests sur simulateur iPhone
+        if: env.ENVOI_TESTFLIGHT != 'true'
         working-directory: ios
         run: bundle exec fastlane test
 

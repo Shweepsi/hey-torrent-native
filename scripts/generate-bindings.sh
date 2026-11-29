@@ -49,7 +49,10 @@ mkdir -p "$out_dir"
 
 # `--no-format` : les liaisons ne sont pas versionnées, inutile de dépendre de
 # ktlint ou de swiftformat, et la sortie reste identique d'une machine à l'autre.
-if ! cargo run --release -p uniffi-bindgen -- generate \
+# Outil compilé en debug : le profil release (LTO, une seule unité de code)
+# coûtait près d'une minute d'édition de liens à chaque CI, pour un outil qui
+# s'exécute en une seconde et produit les mêmes liaisons.
+if ! cargo run -p uniffi-bindgen -- generate \
   --library "$library" \
   --language "$language" \
   --out-dir "$out_dir" \
