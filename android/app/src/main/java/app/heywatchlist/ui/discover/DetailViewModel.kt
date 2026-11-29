@@ -10,11 +10,13 @@ import app.heywatchlist.core.CatalogResult
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.attempt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Fiche d'un film ou d'une série, et épisodes des saisons que l'on ouvre. */
 class DetailViewModel(private val catalog: CatalogGateway, private val title: Title) : ViewModel() {
@@ -50,21 +52,38 @@ class DetailViewModel(private val catalog: CatalogGateway, private val title: Ti
         if (current.seasons[number] is SeasonState.Failed) loadSeason(number)
     }
 
+    /**
+     * Lit la fiche et, pour un titre sur Plex, son lien en même temps : la fiche
+     * se publie en une fois, au lieu de se remettre en page à l'arrivée du lien.
+     * Un lien plus lent qu'un court délai arrive ensuite, sans retenir la fiche.
+     */
     private fun load() {
         viewModelScope.launch {
+            val early = if (title.onPlex) async { catalog.plexLink(title.kind, title.id) } else null
             val result = attempt { catalog.detail(title.kind, title.id) }
-            _uiState.value = when (result) {
-                is CatalogResult.Success -> DetailUiState.Loaded(result.value)
-                is CatalogResult.Failure -> DetailUiState.Failed(title, result.failure)
+            val detail = when (result) {
+                is CatalogResult.Success -> result.value
+                is CatalogResult.Failure -> {
+                    early?.cancel()
+                    _uiState.value = DetailUiState.Failed(title, result.failure)
+                    return@launch
+                }
             }
-            if (result is CatalogResult.Success && result.value.summary.onPlex) loadPlexLink()
+            if (!detail.summary.onPlex) {
+                early?.cancel()
+                _uiState.value = DetailUiState.Loaded(detail, opened = title)
+                return@launch
+            }
+            val link = early ?: async { catalog.plexLink(title.kind, title.id) }
+            val inTime = withTimeoutOrNull(PLEX_LINK_WAIT_MILLIS) { link.await() }
+            _uiState.value = DetailUiState.Loaded(detail, plexLink = inTime, opened = title)
+            if (inTime == null) {
+                val late = link.await() ?: return@launch
+                _uiState.update { current ->
+                    if (current is DetailUiState.Loaded) current.copy(plexLink = late) else current
+                }
+            }
         }
-    }
-
-    /** Lien « Ouvrir dans Plex » ; sans lien, la fiche reste telle quelle. */
-    private suspend fun loadPlexLink() {
-        val link = catalog.plexLink(title.kind, title.id) ?: return
-        _uiState.update { current -> if (current is DetailUiState.Loaded) current.copy(plexLink = link) else current }
     }
 
     private fun loadSeason(number: Int) {
@@ -86,6 +105,9 @@ class DetailViewModel(private val catalog: CatalogGateway, private val title: Ti
     }
 
     companion object {
+        /** Attente du lien Plex après la fiche, avant de la montrer sans lui. */
+        private const val PLEX_LINK_WAIT_MILLIS = 1_500L
+
         fun factory(catalog: CatalogGateway, title: Title): ViewModelProvider.Factory = viewModelFactory {
             initializer { DetailViewModel(catalog, title) }
         }

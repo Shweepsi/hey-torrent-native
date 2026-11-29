@@ -5,6 +5,26 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.16.3] - 2026-11-29
+
+### Corrigé
+
+- La fiche d'un titre sautait et clignotait en se chargeant. Elle se mettait
+  en page trois fois (aperçu, fiche, puis lien Plex), et chaque fois des
+  éléments apparaissaient au-dessus du reste (genres, bande-annonce, bouton
+  Plex) ; ses images étaient rechargées en plus grand, avec un nouveau fondu
+  (un fond vide sur iPhone). Désormais la fiche et le lien Plex arrivent
+  ensemble, la place des genres et des boutons est gardée pendant le
+  chargement, et les images de la liste restent jusqu'au bout.
+
+### Modifié
+
+- Libellé « Sur Plex » à côté de la bande-annonce.
+- Rechercher : « Proposés par l'IA ».
+- Mention TMDB : « Informations et affiches fournies par TMDB. »
+- Réglages : « Choisi pour toi » sur une rangée, avec une phrase simple qui
+  parle d'IA ; la demande d'accord dit qu'un service d'IA reçoit la liste.
+
 ## [0.16.2] - 2026-11-29
 
 ### Modifié

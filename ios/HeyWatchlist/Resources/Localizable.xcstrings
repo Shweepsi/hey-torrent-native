@@ -217,6 +217,18 @@
         }
       }
     },
+    "consent.ai.body" : {
+      "comment" : "Texte de la demande d'accord pour « Choisi pour toi » : ce qui part au service d'IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque semaine, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez."
+          }
+        }
+      }
+    },
     "consent.decline" : {
       "comment" : "Refus de la demande d'accord pour « Choisi pour toi ».",
       "extractionState" : "manual",
@@ -380,7 +392,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir dans Plex"
+            "value" : "Sur Plex"
           }
         }
       }
@@ -968,7 +980,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proposé par l’IA"
+            "value" : "Proposés par l’IA"
           }
         }
       }
@@ -1052,7 +1064,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude (l’IA d’Anthropic) choisit chaque semaine des titres pour vous, d’après ce que vous avez vu sur Plex et votre watchlist. Sans votre accord, rien ne lui est envoyé."
+            "value" : "Chaque semaine, l’IA vous propose des titres selon ce que vous regardez."
           }
         }
       }
@@ -1208,7 +1220,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Informations et affiches fournies par TMDB, merci à eux. HeyWatchlist utilise l’API de TMDB, sans être une app officielle de TMDB."
+            "value" : "Informations et affiches fournies par TMDB."
           }
         }
       }

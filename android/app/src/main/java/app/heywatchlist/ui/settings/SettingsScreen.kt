@@ -186,29 +186,33 @@ private fun SettingsPage(
 }
 
 /**
- * Accord pour « Choisi pour toi » : dit ce qui part chez Claude, et permet de
- * donner ou de retirer l'accord. Montrée seulement quand l'administrateur a
- * relié le compte à un compte Plex.
+ * « Choisi pour toi » sur une rangée : le nom, une phrase, et le bouton qui
+ * donne ou retire l'accord (« Désactiver » dit que c'est activé). Montrée
+ * seulement quand l'administrateur a relié le compte à un compte Plex.
  */
 @Composable
 internal fun AssistantPicksCard(granted: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
     GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HeyText(text = stringResource(R.string.settings_ai_title), style = HeyTheme.typography.title)
-            HeyText(text = stringResource(R.string.settings_ai_body), color = HeyTheme.colors.onBackgroundMuted)
-            if (granted) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                HeyText(text = stringResource(R.string.settings_ai_title), style = HeyTheme.typography.label)
                 HeyText(
-                    text = stringResource(R.string.settings_ai_on),
-                    style = HeyTheme.typography.label,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    text = stringResource(R.string.settings_ai_body),
+                    style = HeyTheme.typography.caption,
+                    color = HeyTheme.colors.onBackgroundMuted,
                 )
             }
             HeyButton(
                 text = stringResource(if (granted) R.string.settings_ai_disable else R.string.settings_ai_enable),
                 onClick = { onChange(!granted) },
                 kind = if (granted) HeyButtonKind.Secondary else HeyButtonKind.Primary,
+                compact = true,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }

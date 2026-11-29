@@ -81,10 +81,13 @@ fun HeyPoster(
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
                 contentScale = ContentScale.Crop,
                 onSuccess = { success ->
-                    val fromMemory = success.result.dataSource == DataSource.MEMORY_CACHE
+                    // Seule une image venue du réseau se fond. Déjà sur l'appareil (mémoire ou disque),
+                    // elle apparaît d'un coup : la fiche ouverte depuis une liste ne refait pas
+                    // apparaître en fondu une affiche déjà vue, ni son fond d'ambiance.
+                    val fromDevice = success.result.dataSource != DataSource.NETWORK
                     shown = url
                     scope.launch {
-                        if (fromMemory || !animations) {
+                        if (fromDevice || !animations) {
                             fade.snapTo(1f)
                         } else {
                             fade.animateTo(1f, tween(durationMillis = FADE_MILLIS))

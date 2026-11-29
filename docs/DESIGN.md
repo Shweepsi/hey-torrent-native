@@ -60,6 +60,15 @@ lancés avec les captures d'écran de la CI Android.
   légende « Proposé par l'IA » au-dessus des résultats de l'IA ; dans Accès
   (APK admin), les comptes tiennent sur une ligne chacun dans un seul bloc, la
   ligne ouvre une feuille (adresse, date, compte Plex, retirer l'accès).
+- **Ajouts de la v0.16.3** (demandés par le propriétaire) : libellé court
+  « Sur Plex » ; légende « Proposés par l'IA » ; mention « Informations et
+  affiches fournies par TMDB. » seule ; « Choisi pour toi » tient sur une
+  rangée dans Réglages (nom, une phrase, bouton ou interrupteur). Fiche : rien
+  ne bouge à l'arrivée des données. Elle garde les images de la liste toute la
+  visite ; pendant le chargement, la place des genres et de la rangée de
+  boutons est réservée (pulsation), et le fond garde sa hauteur ; le lien Plex
+  est lu avec la fiche et publié en même temps. Sur iPhone, l'accroche passe
+  au-dessus du synopsis. Une image déjà sur l'appareil apparaît sans fondu.
 - **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de
