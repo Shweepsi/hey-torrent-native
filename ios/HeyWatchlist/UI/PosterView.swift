@@ -116,15 +116,27 @@ struct PosterCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 PosterView(url: title.posterURL)
                     .matchedTransitionSource(id: route.source, in: zoom)
-                Text(verbatim: title.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading)
-                Text(verbatim: title.caption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                // Hauteur fixe (deux lignes de titre, une de légende) : la rangée ne
+                // saute pas. L'année suit le titre, la place libre reste en bas.
+                ZStack(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: " ").font(.subheadline.weight(.semibold))
+                            .lineLimit(2, reservesSpace: true)
+                        Text(verbatim: " ").font(.caption)
+                    }
+                    .hidden()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: title.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Text(verbatim: title.caption)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(Rectangle())

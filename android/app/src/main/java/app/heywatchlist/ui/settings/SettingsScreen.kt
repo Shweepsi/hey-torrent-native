@@ -85,7 +85,7 @@ internal fun SettingsContent(
     // Bord à bord : la page passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
         SettingsPage(state, privacyUrl, scroll, onSignOut, onDelete, extras)
-        FloatingTopBar(title = stringResource(R.string.tab_settings), revealed = { scroll.scrolledFraction() })
+        FloatingTopBar(title = null, revealed = { scroll.scrolledFraction() })
     }
     if (state.confirmingDeletion) {
         DeleteDialog(busy = state.busy, onConfirm = onConfirmDelete, onCancel = onCancelDelete)

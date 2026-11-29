@@ -475,9 +475,10 @@ private fun TrailerButton(video: Video, modifier: Modifier = Modifier) {
     HeyButton(
         text = stringResource(R.string.detail_trailer),
         icon = HeyIcons.Play,
-        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste en retrait.
-        kind = HeyButtonKind.Tinted,
-        modifier = modifier.fillMaxWidth(),
+        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste
+        // discrète, en verre neutre, à la largeur de son texte.
+        kind = HeyButtonKind.Secondary,
+        modifier = modifier,
         onClick = {
             // YouTube s'ouvre dans l'app ou le navigateur du système.
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl(video.youtubeKey)))
@@ -598,23 +599,30 @@ private fun CastSection(cast: List<CastMember>, modifier: Modifier = Modifier) {
                         shape = CircleShape,
                         placeholderIcon = HeyIcons.Person,
                     )
-                    HeyText(
-                        text = member.name,
-                        style = HeyTheme.typography.caption,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.heightIn(min = line * 2),
-                    )
-                    HeyText(
-                        text = member.character.orEmpty(),
-                        style = HeyTheme.typography.caption,
-                        color = HeyTheme.colors.onBackgroundMuted,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.heightIn(min = line * 2),
-                    )
+                    // Nom puis rôle collés ; la place libre reste en bas.
+                    Column(
+                        modifier = Modifier.height(line * 4 + 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        HeyText(
+                            text = member.name,
+                            style = HeyTheme.typography.caption,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        member.character?.takeIf { it.isNotBlank() }?.let {
+                            HeyText(
+                                text = it,
+                                style = HeyTheme.typography.caption,
+                                color = HeyTheme.colors.onBackgroundMuted,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -5,6 +5,24 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.13.5] - 2026-11-29
+
+### Modifié
+
+- Sous les affiches, l'année suit directement le titre ; la place réservée pour
+  un titre court reste en bas, plus entre le titre et l'année. Même chose pour
+  le nom et le rôle dans la distribution. La rangée ne saute toujours pas
+  (Android et iPhone).
+- Android : en faisant défiler un onglet, la barre du haut ne répète plus son
+  nom (déjà dans la barre d'onglets). Il ne reste qu'un fondu de verre sous la
+  barre d'état, et la loupe sur Découvrir. Le contenu s'efface aussi en fondu
+  vers la barre d'onglets, en bas.
+- Fiche : « Bande-annonce » devient un bouton de verre neutre à la largeur de
+  son texte, plus discret (Android et iPhone).
+- Android : l'encart « Dans ma watchlist » de la fiche tient sur une ligne,
+  avec l'état de la demande à gauche et « Retirer » en lien rouge à droite, au
+  lieu d'un grand bloc à moitié vide.
+
 ## [0.13.4] - 2026-11-28
 
 Retours de Loïc sur la 0.13.2.

@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -43,27 +41,34 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 .aspectRatio(POSTER_ASPECT_RATIO)
                 .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
         )
-        // Légende de hauteur fixe : deux lignes de titre et une de légende, toujours. Dans une
-        // rangée qui défile, une carte à titre court puis une à deux lignes feraient grandir la
-        // rangée (et sauter tout ce qui est dessous) quand elle entre à l'écran.
+        // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
+        // défile, une carte à titre court puis une à deux lignes feraient sinon sauter la rangée.
+        // L'année suit le titre ; la place libre reste en bas, pas entre les deux.
         val line = with(LocalDensity.current) { HeyTheme.typography.caption.lineHeight.toDp() }
-        HeyText(
-            text = title.title,
-            style = HeyTheme.typography.caption,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(min = line * 2),
-        )
-        HeyText(
-            text = caption.orEmpty(),
-            style = HeyTheme.typography.caption,
-            color = HeyTheme.colors.onBackgroundMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.heightIn(min = line),
-        )
+        Column(
+            modifier = Modifier.height(line * 3 + LegendGap),
+            verticalArrangement = Arrangement.spacedBy(LegendGap),
+        ) {
+            HeyText(
+                text = title.title,
+                style = HeyTheme.typography.caption,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            caption?.let {
+                HeyText(
+                    text = it,
+                    style = HeyTheme.typography.caption,
+                    color = HeyTheme.colors.onBackgroundMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
+
+private val LegendGap = 2.dp
 
 /** Squelette d'une [TitleCard]. */
 @Composable
@@ -72,8 +77,12 @@ fun TitleCardSkeleton(modifier: Modifier = Modifier) {
         Skeleton(modifier = Modifier.fillMaxWidth().aspectRatio(POSTER_ASPECT_RATIO))
         // Même hauteur que la légende d'une carte : rien ne saute quand les titres arrivent.
         val line = with(LocalDensity.current) { HeyTheme.typography.caption.lineHeight.toDp() }
-        Skeleton(modifier = Modifier.fillMaxWidth(0.8f).height(12.dp), shape = HeyTheme.shapes.button)
-        Spacer(Modifier.height(line * 2 - 12.dp - 6.dp))
-        Skeleton(modifier = Modifier.fillMaxWidth(0.5f).height(12.dp), shape = HeyTheme.shapes.button)
+        Column(
+            modifier = Modifier.height(line * 3 + LegendGap),
+            verticalArrangement = Arrangement.spacedBy(LegendGap),
+        ) {
+            Skeleton(modifier = Modifier.fillMaxWidth(0.8f).height(12.dp), shape = HeyTheme.shapes.button)
+            Skeleton(modifier = Modifier.fillMaxWidth(0.5f).height(12.dp), shape = HeyTheme.shapes.button)
+        }
     }
 }

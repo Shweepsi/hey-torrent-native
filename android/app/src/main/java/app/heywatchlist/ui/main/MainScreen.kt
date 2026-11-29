@@ -20,8 +20,11 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -55,6 +58,7 @@ import app.heywatchlist.core.WatchlistGateway
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.account.AccountViewModel
 import app.heywatchlist.ui.components.AuroraBackground
+import app.heywatchlist.ui.components.BottomFade
 import app.heywatchlist.ui.components.GlassTab
 import app.heywatchlist.ui.components.GlassTabBar
 import app.heywatchlist.ui.components.HeyIcons
@@ -221,6 +225,12 @@ internal fun TabsScaffold(selected: Tab, onSelect: (Tab) -> Unit, content: @Comp
                 FadeIn(enabled = switched) { content(selected) }
             }
         }
+        // Le contenu s'efface en douceur vers la barre d'onglets, comme sous la barre d'état.
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        BottomFade(
+            height = navigationBar + TabBarSpace + BottomFadeExtra,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         TabBar(
             selected = selected,
             onSelect = onSelect,
@@ -242,6 +252,9 @@ private const val TAB_FADE_MILLIS = 150
 
 /** Barre d'onglets (56 dp + 12 dp de marge intérieure) et ses marges de 8 dp. */
 private val TabBarSpace = 84.dp
+
+/** Hauteur du fondu du bas au-dessus de la barre d'onglets. */
+private val BottomFadeExtra = 24.dp
 
 /** Clé sous laquelle l'état sauvegardé d'un écran de la pile est rangé. */
 private fun entryStateKey(id: String) = "entry-$id"
