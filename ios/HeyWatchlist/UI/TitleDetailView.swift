@@ -254,15 +254,29 @@ private struct CastCard: View {
             RemoteImage(url: person.profileURL, fallbackSymbol: "person.fill")
                 .frame(width: 76, height: 76)
                 .clipShape(Circle())
-            Text(verbatim: person.name)
-                .font(.caption.weight(.semibold))
-                .lineLimit(2, reservesSpace: true)
-                .multilineTextAlignment(.center)
-            Text(verbatim: person.character ?? " ")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
-                .multilineTextAlignment(.center)
+            // Nom puis rôle collés, place libre en bas : la rangée ne saute pas.
+            ZStack(alignment: .top) {
+                VStack(spacing: 2) {
+                    Text(verbatim: " ").font(.caption.weight(.semibold))
+                        .lineLimit(2, reservesSpace: true)
+                    Text(verbatim: " ").font(.caption2)
+                        .lineLimit(2, reservesSpace: true)
+                }
+                .hidden()
+                VStack(spacing: 2) {
+                    Text(verbatim: person.name)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                    if let character = person.character {
+                        Text(verbatim: character)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+            }
         }
         .frame(width: 88)
         .accessibilityElement(children: .combine)
