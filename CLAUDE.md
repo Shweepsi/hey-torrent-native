@@ -39,6 +39,9 @@ doute, ses §9 « Décisions » priment), `README.fr.md`, `CONTRIBUTING.md`,
   admin sur iOS.
 - Textes de l'interface : **français uniquement**, dans les fichiers de
   ressources (`strings.xml`, `Localizable.xcstrings`), jamais en dur.
+- **Design validé** (Android v0.13.9, `docs/DESIGN.md` « Design validé ») :
+  on n'y change rien sans demande explicite du propriétaire ; les garde-fous
+  `DesignGuard.kt` ne s'assouplissent pas pour faire passer une PR.
 - Style visuel : verre dépoli (`docs/DESIGN.md`). Android sans Material 3 (pas
   de dépendance `material3`) ; iOS avec le Liquid Glass du système, sans flou
   recréé à la main.
