@@ -217,6 +217,17 @@ describe("lien « Ouvrir dans Plex »", () => {
     expect(JSON.stringify(await (await linkOf(member, "movie", 603)).json())).not.toContain("jeton");
   });
 
+  it("lit l'identifiant du serveur sur le moment s'il n'est pas encore gardé", async () => {
+    await saveSettings({ plex: PLEX });
+    await run();
+    // Bibliothèque lue avant que l'identifiant soit gardé (mise à jour du Worker).
+    await env.DB.prepare("UPDATE automation SET plex_machine_id = NULL").run();
+    const response = await linkOf(member, "movie", 603);
+    expect(((await response.json()) as { url: string }).url).toContain("/server/abc123def/");
+    const row = await env.DB.prepare("SELECT plex_machine_id FROM automation WHERE id = 1").first<{ plex_machine_id: string }>();
+    expect(row?.plex_machine_id).toBe("abc123def");
+  });
+
   it("refuse un titre absent de Plex, une requête illisible et un appel sans session", async () => {
     await saveSettings({ plex: PLEX });
     await run();

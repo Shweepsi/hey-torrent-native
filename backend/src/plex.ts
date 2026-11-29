@@ -222,7 +222,7 @@ async function libraryItems(fetcher: FetchLike, connection: PlexConnection): Pro
 }
 
 /** Identifiant du serveur (`/identity`) ; `null` s'il ne se lit pas (la lecture continue sans). */
-async function machineIdentifier(fetcher: FetchLike, connection: PlexConnection): Promise<string | null> {
+export async function machineIdentifier(fetcher: FetchLike, connection: PlexConnection): Promise<string | null> {
   try {
     const id = (await get(fetcher, connection, "/identity")).machineIdentifier;
     return typeof id === "string" && /^[A-Za-z0-9-]{1,128}$/.test(id) ? id : null;

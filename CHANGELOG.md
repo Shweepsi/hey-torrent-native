@@ -5,6 +5,14 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.16.1] - 2026-11-29
+
+### Corrigé
+
+- « Ouvrir dans Plex » n'apparaissait qu'après la lecture suivante de la
+  bibliothèque (toutes les 6 h) : sans identifiant du serveur gardé, le Worker
+  le lit tout de suite chez Plex, puis le garde.
+
 ## [0.16.0] - 2026-11-29
 
 ### Ajouté

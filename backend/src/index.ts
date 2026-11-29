@@ -165,7 +165,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
     DELETE: (request, env, deps) => unregisterDevice(request, env, deps.now()),
   },
   [LIBRARY_PATH]: { GET: (request, env, deps) => library(request, env, deps.now()) },
-  [PLEX_LINK_PATH]: { GET: (request, env, deps) => plexLink(request, env, deps.now()) },
+  [PLEX_LINK_PATH]: { GET: (request, env, deps) => plexLink(request, env, deps.fetch, deps.now()) },
   [RECENT_PATH]: { GET: (request, env, deps) => recentlyAdded(request, env, deps.fetch, deps.now()) },
   [FOR_YOU_PATH]: { GET: (request, env, deps) => forYou(request, env, deps.fetch, deps.now()) },
   [ASK_PATH]: { POST: (request, env, deps) => askSearch(request, env, deps.fetch, deps.now()) },
