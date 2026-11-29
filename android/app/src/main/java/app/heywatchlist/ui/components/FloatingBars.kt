@@ -34,16 +34,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.heywatchlist.ui.theme.HeyTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -95,6 +92,13 @@ fun barsPadding(horizontal: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp, topBar
         bottom = system.calculateBottomPadding() + LocalTabBarSpace.current + bottom,
     )
 }
+
+/** Hauteur de la barre système du bas (navigation). */
+@Composable
+fun navigationBarHeight(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+/** Hauteur du fondu du bas au-dessus de la barre système, hors onglets. */
+val BottomFadeHeight = 40.dp
 
 /** Hauteur de la barre d'état, pour placer un élément juste dessous. */
 @Composable
@@ -212,36 +216,20 @@ private val BarFade = 28.dp
 
 /**
  * Barre du haut flottante. Au repos, seuls [navigation] et [actions] s'y
- * voient : le grand titre de l'écran est dans le contenu. Dès que le contenu
- * passe dessous, le verre apparaît avec [title] en petit, centré. Sans [title]
- * (onglets, dont le nom est déjà dans la barre d'onglets), il n'y a qu'un fondu
- * sous la barre d'état, pour la garder lisible.
+ * voient : le titre de l'écran est dans le contenu, jamais répété ici. Dès que
+ * le contenu passe dessous, un fondu de verre apparaît sous la barre d'état
+ * pour la garder lisible, comme [BottomFade] en bas.
  */
 @Composable
 fun FloatingTopBar(
-    title: String?,
     revealed: () -> Float,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalHazeState.current,
     navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    GlassBar(revealed = revealed, modifier = modifier, hazeState = hazeState, fadeOnly = title == null) {
+    GlassBar(revealed = revealed, modifier = modifier, hazeState = hazeState, fadeOnly = true) {
         Box(modifier = Modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = 8.dp)) {
-            // Le grand titre du contenu est déjà lu par TalkBack : celui-ci est décoratif.
-            if (title != null) {
-                HeyText(
-                    text = title,
-                    style = HeyTheme.typography.title.copy(fontSize = 17.sp, lineHeight = 22.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 56.dp)
-                        .graphicsLayer { alpha = revealed() }
-                        .clearAndSetSemantics { },
-                )
-            }
             Box(modifier = Modifier.align(Alignment.CenterStart)) { navigation?.invoke() }
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),

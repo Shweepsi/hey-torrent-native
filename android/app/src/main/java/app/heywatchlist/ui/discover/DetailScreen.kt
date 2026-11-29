@@ -68,6 +68,8 @@ import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.Video
+import app.heywatchlist.ui.components.BottomFade
+import app.heywatchlist.ui.components.BottomFadeHeight
 import app.heywatchlist.ui.components.ErrorPanel
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.HeyButton
@@ -85,6 +87,7 @@ import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TopBarHeight
+import app.heywatchlist.ui.components.navigationBarHeight
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistPanel
@@ -193,8 +196,12 @@ internal fun DetailContent(
                         ((listState.firstVisibleItemScrollOffset - revealStart) / revealLength).coerceIn(0f, 1f)
                     }
                 }
+                BottomFade(
+                    height = navigationBarHeight() + BottomFadeHeight,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    hazeState = barHaze,
+                )
                 FloatingTopBar(
-                    title = state.preview.title,
                     revealed = revealed,
                     hazeState = barHaze,
                     navigation = {
@@ -280,6 +287,10 @@ private fun DetailList(
                 onAdd = onAddToWatchlist,
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
+                // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
+                trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
+                    { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }
+                },
             )
         }
         when (state) {
@@ -302,9 +313,6 @@ private fun LazyListScope.loadedSections(
     val detail = state.detail
     if (detail.stale) {
         item(key = "stale") { StaleBanner(Modifier.screenPadding().padding(top = SectionGap)) }
-    }
-    detail.trailer?.let { trailer ->
-        item(key = "trailer") { TrailerButton(trailer, Modifier.screenPadding().padding(top = SectionGap)) }
     }
     item(key = "overview") { OverviewSection(detail, Modifier.padding(top = SectionGap)) }
 
@@ -469,26 +477,27 @@ private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () ->
 }
 
 @Composable
-private fun TrailerButton(video: Video, modifier: Modifier = Modifier) {
+private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val label = stringResource(R.string.detail_trailer)
     val unavailable = stringResource(R.string.detail_trailer_unavailable)
-    HeyButton(
-        text = stringResource(R.string.detail_trailer),
-        icon = HeyIcons.Play,
+    val open = {
+        // YouTube s'ouvre dans l'app ou le navigateur du système.
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl(video.youtubeKey)))
+        try {
+            context.startActivity(intent)
+        } catch (error: ActivityNotFoundException) {
+            Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+    if (compact) {
+        // Rond de la hauteur du bouton d'ajout, à sa gauche.
+        HeyIconButton(icon = HeyIcons.Play, contentDescription = label, onClick = open, modifier = modifier.size(52.dp))
+    } else {
         // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste
-        // discrète, en verre neutre, à la largeur de son texte.
-        kind = HeyButtonKind.Secondary,
-        modifier = modifier,
-        onClick = {
-            // YouTube s'ouvre dans l'app ou le navigateur du système.
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl(video.youtubeKey)))
-            try {
-                context.startActivity(intent)
-            } catch (error: ActivityNotFoundException) {
-                Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
-            }
-        },
-    )
+        // discrète, en verre neutre.
+        HeyButton(text = label, icon = HeyIcons.Play, kind = HeyButtonKind.Secondary, modifier = modifier, onClick = open)
+    }
 }
 
 @Composable
