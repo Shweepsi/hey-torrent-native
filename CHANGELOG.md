@@ -10,10 +10,10 @@ récentes sont en tête.
 ### Ajouté
 
 - Captures des fiches Google Play et App Store, sans rien de Plex (ni badge,
-  ni bouton, ni rangée, ni Réglages) et sans écran admin, avec des titres et
-  des affiches inventés (`tools/store-images`) : `StoreScreenshots` (Android,
-  1242 × 2484, thème clair) et `StoreScreenshotTests` (iPhone 6,9 pouces),
-  lancées à la main par la CI, qui les écrit en pleine taille dans le journal.
+  ni bouton, ni rangée, ni état « Disponible », ni Réglages) et sans écran
+  admin : `StoreScreenshots` (Android, 1242 × 2484, thème clair) et
+  `StoreScreenshotTests` (iPhone 6,9 pouces, sans barre d'état), lancées à la
+  main par la CI, qui les écrit en pleine taille dans le journal.
   Aucun changement visible dans les apps.
 
 ## [0.16.3] - 2026-11-29

@@ -6,13 +6,12 @@ import XCTest
 
 /// Captures des fiches App Store, sur un iPhone 6,9 pouces, avec des titres et
 /// des affiches inventés (`tools/store-images`, dossier `StoreImages`). Rien de
-/// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni Réglages.
+/// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni état
+/// « Disponible », ni Réglages. Sans barre d'état : seule la fenêtre de l'app
+/// est dessinée.
 ///
 /// Lancées seulement par la CI iOS à la main (case « captures des stores »),
-/// qui fournit `STORE_CAPTURES_DIR` ; sinon ignorées. Pour chaque écran, le test
-/// pose `<nom>.ready` dans ce dossier ; la CI prend alors la capture du
-/// simulateur (`simctl io screenshot`) et retire le repère. Sans réponse, le
-/// test dessine la fenêtre lui-même.
+/// qui fournit `STORE_CAPTURES_DIR` ; sinon ignorées.
 @MainActor
 final class StoreScreenshotTests: XCTestCase {
     private var directory = URL(fileURLWithPath: "/")
@@ -39,23 +38,14 @@ final class StoreScreenshotTests: XCTestCase {
         try await capture("store-2-fiche") { DetailScene(catalog: catalog) }
     }
 
-    func test3Seasons() async throws {
-        let catalog = await StoreData.catalog()
-        try await capture("store-3-saisons") {
-            DetailScene(catalog: catalog).sheet(isPresented: .constant(true)) {
-                SeasonPickerSheet(seasons: StoreData.seasons, initial: [1, 2]) { _ in }
-            }
-        }
-    }
-
-    func test4Watchlist() async throws {
+    func test3Watchlist() async throws {
         let tabs = await tabs(.watchlist)
-        try await capture("store-4-watchlist") { tabs }
+        try await capture("store-3-watchlist") { tabs }
     }
 
-    func test5Search() async throws {
+    func test4Search() async throws {
         let tabs = await tabs(.search, query: "les")
-        try await capture("store-5-recherche") { tabs }
+        try await capture("store-4-recherche") { tabs }
     }
 
     // MARK: Mise en scène
@@ -91,16 +81,6 @@ final class StoreScreenshotTests: XCTestCase {
         // Données, images et fondus.
         try await Task.sleep(for: .seconds(4))
 
-        let ready = directory.appending(path: "\(name).ready")
-        try Data().write(to: ready)
-        var waits = 0
-        while FileManager.default.fileExists(atPath: ready.path), waits < 180 {
-            try await Task.sleep(for: .milliseconds(500))
-            waits += 1
-        }
-        guard FileManager.default.fileExists(atPath: ready.path) else { return }
-        // Personne n'a pris la capture : la fenêtre dessinée par l'app.
-        try? FileManager.default.removeItem(at: ready)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -221,9 +201,9 @@ private enum StoreData {
         )
     }
 
+    /// Sans « Disponible », qui veut dire arrivé sur Plex.
     static let entries: [WatchlistEntry] = [
-        (RequestState.available, nil as String?),
-        (.inProgress, nil),
+        (RequestState.inProgress, nil as String?),
         (.requested, nil),
         (.refused, "Pas encore sorti en France"),
         (.requested, nil),
