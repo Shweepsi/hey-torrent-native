@@ -156,7 +156,6 @@ internal fun DiscoverContent(
             // La recherche n'apparaît dans la barre qu'une fois le champ de l'en-tête passé dessous : jamais deux à la fois.
             val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
             FloatingTopBar(
-                title = null,
                 revealed = { listState.scrolledFraction() },
                 actions = {
                     AnimatedVisibility(visible = headerGone, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {

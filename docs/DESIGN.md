@@ -40,15 +40,17 @@ recherche).
 
 **Boutons (Android)** : pastilles de verre, comme la barre d'onglets. Un seul
 bouton principal par écran, en verre bleu lumineux (reflet sur la moitié haute,
-halo coloré dessous) ; les autres en verre neutre (la bande-annonce aussi, à la
-largeur de son texte) ; annuler et retirer en simple lien.
+halo coloré dessous) ; les autres en verre neutre ; annuler et retirer en
+simple lien. Sur la fiche, la bande-annonce est un rond ▶ à gauche de l'ajout,
+puis un bouton pleine largeur une fois le titre dans la watchlist.
 
 **En-tête des onglets** : un seul grand titre (`LargeTitle`), même marge et même
 taille sur les trois onglets, sous-titre estompé facultatif. Quand le contenu
 passe dessous, la barre flottante des onglets ne reprend pas le titre (il est
 déjà dans la barre d'onglets) : seulement un fondu de verre sous la barre
 d'état, et la loupe sur Découvrir. Le même fondu efface le contenu vers la barre
-d'onglets en bas. Les écrans de la pile (fiche) gardent leur petit titre. Une action
+d'onglets en bas. La fiche suit la même règle : jamais de titre dans la barre
+du haut, fondus en haut et en bas. Une action
 n'apparaît jamais deux fois : la loupe de la barre de Découvrir ne se montre
 qu'une fois le champ de recherche passé dessous.
 

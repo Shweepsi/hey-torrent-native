@@ -5,6 +5,18 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.13.6] - 2026-11-29
+
+### Modifié
+
+- Android, fiche : « Ajouter à ma watchlist » passe à droite de la
+  bande-annonce, sur la même ligne (la bande-annonce y devient un rond ▶, les
+  deux libellés ne tenant pas côte à côte). Une fois le titre dans la
+  watchlist, « Bande-annonce » s'affiche en pleine largeur sous l'encart.
+- Android : même fondu de verre en haut et en bas sur tous les écrans. La fiche
+  ne reprend plus le titre dans la barre du haut au défilement, et le bas de la
+  fiche s'efface aussi en fondu.
+
 ## [0.13.5] - 2026-11-29
 
 ### Modifié

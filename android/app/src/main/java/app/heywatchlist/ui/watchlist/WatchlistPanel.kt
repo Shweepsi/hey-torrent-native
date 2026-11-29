@@ -42,7 +42,10 @@ import app.heywatchlist.ui.theme.HeyTheme
  * puis l'état de la demande. Une série se demande entière ou par saisons.
  *
  * [seasons] : saisons de la fiche, `null` tant qu'elle se charge (le choix des
- * saisons attend). [busy] : un changement part.
+ * saisons attend). [busy] : un changement part. [trailer] : bouton de
+ * bande-annonce (`compact` : rond, icône seule), posé à gauche de l'ajout, ou
+ * en pleine largeur sous l'état de la demande une fois le titre dans la
+ * watchlist.
  */
 @Composable
 fun WatchlistPanel(
@@ -53,13 +56,15 @@ fun WatchlistPanel(
     onAdd: (seasons: List<Int>?) -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
 ) {
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
     val isSeries = title.kind == MediaKind.Tv
     val choices = seasons.orEmpty().distinctBy { it.number }
+    val showPicker = picking && isSeries && choices.isNotEmpty()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
-            picking && isSeries && choices.isNotEmpty() -> SeasonPicker(
+            showPicker -> SeasonPicker(
                 seasons = choices,
                 initial = entry?.seasons,
                 busy = busy,
@@ -70,16 +75,20 @@ fun WatchlistPanel(
                 onCancel = { picking = false },
             )
 
-            entry == null -> HeyButton(
-                text = stringResource(R.string.watchlist_add),
-                icon = HeyIcons.Plus,
-                enabled = !busy && !(isSeries && seasons == null),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    // Une série sans saison connue se demande entière.
-                    if (isSeries && choices.isNotEmpty()) picking = true else onAdd(null)
-                },
-            )
+            // Les deux libellés ne tiennent pas côte à côte : la bande-annonce passe en rond.
+            entry == null -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                trailer?.invoke(true, Modifier)
+                HeyButton(
+                    text = stringResource(R.string.watchlist_add),
+                    icon = HeyIcons.Plus,
+                    enabled = !busy && !(isSeries && seasons == null),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        // Une série sans saison connue se demande entière.
+                        if (isSeries && choices.isNotEmpty()) picking = true else onAdd(null)
+                    },
+                )
+            }
 
             else -> InWatchlist(
                 entry = entry,
@@ -89,6 +98,7 @@ fun WatchlistPanel(
                 onRemove = onRemove,
             )
         }
+        if (entry != null || showPicker) trailer?.invoke(false, Modifier.fillMaxWidth())
     }
 }
 
