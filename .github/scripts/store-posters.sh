@@ -29,8 +29,12 @@ while read -r n kind id word; do
   poster="$(grep -oE '<meta property="og:image" content="[^"]+\.jpg"' "$page" | head -1 | sed -E 's#.*/##; s/"$//')"
   [[ -n "$poster" ]] || poster="$(grep -oE '/t/p/w[0-9]+_and_h[0-9]+_bestv2/[A-Za-z0-9]+\.jpg' "$page" | head -1 | sed -E 's#.*/##')"
   backdrop="$(grep -oE '/t/p/w1920_and_h800_multi_faces/[A-Za-z0-9]+\.jpg' "$page" | head -1 | sed -E 's#.*/##')"
-  [[ -n "$poster" ]] && curl -fsSL --retry 2 "https://image.tmdb.org/t/p/w500/$poster" -o "$work/poster-$n.jpg" || true
-  [[ -n "$backdrop" ]] && curl -fsSL --retry 2 "https://image.tmdb.org/t/p/w1280/$backdrop" -o "$work/backdrop-$n.jpg" || true
+  if [[ -n "$poster" ]]; then
+    curl -fsSL --retry 2 "https://image.tmdb.org/t/p/w500/$poster" -o "$work/poster-$n.jpg" || true
+  fi
+  if [[ -n "$backdrop" ]]; then
+    curl -fsSL --retry 2 "https://image.tmdb.org/t/p/w1280/$backdrop" -o "$work/backdrop-$n.jpg" || true
+  fi
   echo "Image $n : $title (affiche ${poster:-absente}, fond ${backdrop:-absent})"
   sleep 1
 done <"$list"
