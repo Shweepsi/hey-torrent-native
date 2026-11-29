@@ -16,8 +16,12 @@ agent="Mozilla/5.0 (X11; Linux x86_64) HeyWatchlist-captures"
 while read -r n kind id word; do
   [[ -z "$n" || "$n" == \#* ]] && continue
   page="$work/page.html"
-  if ! curl -fsSL --retry 2 -A "$agent" "https://www.themoviedb.org/$kind/$id?language=fr-FR" -o "$page"; then
-    echo "::warning::Image $n : page TMDB illisible, image inventée gardée."
+  # Le site limite les requêtes rapprochées : nouvelles tentatives espacées.
+  code="$(curl -sSL --retry 4 --retry-delay 15 --retry-all-errors -A "$agent" \
+    -w '%{http_code}' "https://www.themoviedb.org/$kind/$id?language=fr-FR" -o "$page" || true)"
+  if [[ "$code" != 200 ]]; then
+    echo "::warning::Image $n : page TMDB illisible (HTTP ${code:-aucune réponse}), image inventée gardée."
+    sleep 10
     continue
   fi
   title="$(grep -o '<meta property="og:title" content="[^"]*"' "$page" | head -1 | sed 's/.*content="//; s/"$//')"
@@ -36,7 +40,7 @@ while read -r n kind id word; do
     curl -fsSL --retry 2 "https://image.tmdb.org/t/p/w1280/$backdrop" -o "$work/backdrop-$n.jpg" || true
   fi
   echo "Image $n : $title (affiche ${poster:-absente}, fond ${backdrop:-absent})"
-  sleep 1
+  sleep 5
 done <"$list"
 
 # Saisons de la série de la fiche (image 3) : son affiche.
