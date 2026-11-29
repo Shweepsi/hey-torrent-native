@@ -89,6 +89,16 @@ pub struct Member {
     pub created_at: i64,
     /// Dernière décision de l'administrateur.
     pub status_changed_at: Option<i64>,
+    /// Compte Plex relié à ce compte, pour ses recommandations.
+    #[uniffi(default = None)]
+    pub plex_account: Option<PlexAccount>,
+}
+
+/// Un compte du serveur Plex de l'administrateur.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, uniffi::Record)]
+pub struct PlexAccount {
+    pub id: u32,
+    pub name: String,
 }
 
 /// Adresse acceptée d'avance : son compte sera actif dès sa création.
@@ -196,6 +206,10 @@ struct WireMember {
     #[serde(default)]
     created_at: i64,
     status_changed_at: Option<i64>,
+    #[serde(default)]
+    plex_account_id: Option<u32>,
+    #[serde(default)]
+    plex_account_name: Option<String>,
 }
 
 impl WireMember {
@@ -214,6 +228,10 @@ impl WireMember {
             is_admin: self.role == "admin",
             created_at: self.created_at,
             status_changed_at: self.status_changed_at,
+            plex_account: self.plex_account_id.map(|id| PlexAccount {
+                id,
+                name: self.plex_account_name.unwrap_or_default(),
+            }),
         })
     }
 }
@@ -738,6 +756,48 @@ pub(crate) async fn test_plex(account: &Account, plex: &PlexSettings) -> Result<
     .await?;
     let body: PlexTestBody = serde_json::from_slice(&bytes).map_err(|_| AdminError::Unexpected)?;
     Ok(body.sections)
+}
+
+#[derive(Deserialize)]
+struct PlexAccountsBody {
+    accounts: Vec<serde_json::Value>,
+}
+
+/// Comptes du serveur Plex réglé dans Serveurs, lus à l'instant par le Worker.
+pub(crate) async fn plex_accounts(account: &Account) -> Result<Vec<PlexAccount>, AdminError> {
+    let bytes = call(
+        account,
+        reqwest::Method::GET,
+        "/v1/admin/plex/accounts",
+        None,
+    )
+    .await?;
+    let body: PlexAccountsBody =
+        serde_json::from_slice(&bytes).map_err(|_| AdminError::Unexpected)?;
+    Ok(body
+        .accounts
+        .into_iter()
+        .filter_map(|v| serde_json::from_value::<PlexAccount>(v).ok())
+        .filter(|account| account.id > 0 && !account.name.trim().is_empty())
+        .collect())
+}
+
+/// Relie un compte de l'app à un compte Plex (`Some`), ou retire le lien (`None`).
+pub(crate) async fn set_plex_account(
+    account: &Account,
+    member_id: &str,
+    plex: Option<&PlexAccount>,
+) -> Result<(), AdminError> {
+    let target = format!("/v1/admin/members/{}/plex", path_id(member_id)?);
+    let result = match plex {
+        Some(plex) => {
+            let body =
+                serde_json::json!({ "account_id": plex.id, "account_name": plex.name.trim() });
+            call(account, reqwest::Method::PUT, &target, Some(&body)).await
+        }
+        None => call(account, reqwest::Method::DELETE, &target, None).await,
+    };
+    result.map(|_| ())
 }
 
 #[cfg(test)]

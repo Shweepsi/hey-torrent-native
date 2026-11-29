@@ -17,6 +17,8 @@ final class DiscoverModel {
     )
     /// Titres des rangées personnelles déjà lues.
     private(set) var personal: [PersonalRow: [Title]] = [:]
+    /// La rangée « Pour toi » vient de l'assistant : elle change de titre.
+    private(set) var chosenByAssistant = false
     private(set) var genres: Loadable<[TitleGenre]> = .loading
 
     private let client: any CatalogClient
@@ -88,6 +90,7 @@ final class DiscoverModel {
         // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
         if let list = try? await client.personal(row) {
             personal[row] = list.items
+            if row == .forYou { chosenByAssistant = list.byAssistant }
         }
     }
 

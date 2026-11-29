@@ -28,7 +28,8 @@ pub use settings::{PlexSettings, QbitAuth, QbitSettings, ServerSettings, Torznab
 pub use space::AdminSpace;
 pub use worker::{
     AdminRequest, AllowedEmail, AssistantStatus, AutoSourceReport, AutomationStatus,
-    ClearedRequests, Member, PlexStatus, Recommendation, RequestFilter, RequestFollower,
+    ClearedRequests, Member, PlexAccount, PlexStatus, Recommendation, RequestFilter,
+    RequestFollower,
 };
 
 /// Erreur d'une opération d'administration. L'app traduit chaque cas en

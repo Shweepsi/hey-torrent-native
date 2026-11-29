@@ -106,6 +106,16 @@ pub struct TitleSummary {
 }
 
 /// Une page de titres. `stale` : lue dans le cache faute de réseau.
+/// Titres proposés au compte sur Découvrir.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ForYou {
+    pub page: TitlePage,
+    /// Titres choisis par Claude d'après l'historique Plex (accord donné) :
+    /// la rangée s'appelle « Choisi pour toi ». Sinon, recommandations de
+    /// TMDB : « Pour toi ».
+    pub by_assistant: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TitlePage {
     pub items: Vec<TitleSummary>,
@@ -356,9 +366,16 @@ impl Catalog {
     /// « Pour toi » : titres recommandés par TMDB à partir des derniers ajouts
     /// de la watchlist du compte (calcul du Worker), jamais un titre déjà dans
     /// sa watchlist. Une seule page ; vide tant que la watchlist est vide.
-    pub async fn for_you(&self) -> Result<TitlePage, CatalogError> {
-        self.single_page("/v1/discover/for-you", Origin::European)
-            .await
+    pub async fn for_you(&self) -> Result<ForYou, CatalogError> {
+        let target = "/v1/discover/for-you";
+        let (mut for_you, stale) = self
+            .fetch(target.to_owned(), true, tmdb::decode_for_you)
+            .await?;
+        for_you.page.stale = stale;
+        if !for_you.page.items.is_empty() {
+            mark(self.library().await.as_ref(), &mut for_you.page.items);
+        }
+        Ok(for_you)
     }
 
     /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une
@@ -453,7 +470,7 @@ impl Catalog {
     }
 
     /// Liste d'une seule page servie par le Worker hors du relais TMDB
-    /// (« Pour toi », « Arrivé récemment »), au format d'une page TMDB.
+    /// (« Arrivé récemment »), au format d'une page TMDB.
     async fn single_page(&self, target: &str, origin: Origin) -> Result<TitlePage, CatalogError> {
         let (mut titles, stale) = self
             .fetch(target.to_owned(), true, |body| {

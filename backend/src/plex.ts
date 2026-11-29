@@ -1,7 +1,7 @@
 /**
  * Connexion directe à Plex Media Server (adresse HTTPS + jeton de
  * l'administrateur), en plus des webhooks : le Worker lit la bibliothèque
- * toutes les 6 h, note ce qui s'y trouve (`library`, les titres retirés de
+ * toutes les 6 h (puis l'historique des invités reliés, `history.ts`), note ce qui s'y trouve (`library`, les titres retirés de
  * Plex en sortent) et passe « disponible »
  * les demandes déjà servies, par le même chemin qu'une arrivée de webhook
  * (`processArrival` : dédoublonnage, saisons complètes, push). Une série
@@ -87,6 +87,74 @@ async function sections(fetcher: FetchLike, connection: PlexConnection): Promise
     if (dir.type === "movie") return [{ key, mediaType: "movie" }];
     if (dir.type === "show") return [{ key, mediaType: "tv" }];
     return [];
+  });
+}
+
+export interface PlexAccount {
+  id: number;
+  name: string;
+}
+
+/**
+ * Comptes connus du serveur (`/accounts`) : le propriétaire et les personnes
+ * avec qui il partage. Le compte 0 (sans nom, interne à Plex) est écarté.
+ */
+export async function plexAccounts(connection: PlexConnection, fetcher: FetchLike): Promise<PlexAccount[]> {
+  let container: Record<string, unknown>;
+  try {
+    container = await get(fetcher, connection, "/accounts");
+  } catch (error) {
+    if (error instanceof PlexError && error.status === "auth_failed") throw new ApiError("plex_auth_failed");
+    throw new ApiError("plex_unreachable");
+  }
+  return list(container, "Account")
+    .flatMap((account): PlexAccount[] => {
+      const id = account.id;
+      const name = typeof account.name === "string" ? account.name.trim().slice(0, 100) : "";
+      return typeof id === "number" && Number.isInteger(id) && id > 0 && name ? [{ id, name }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** Lectures rendues au plus par appel à l'historique. */
+const HISTORY_PAGE = 500;
+
+export interface PlexView {
+  /** Identifiant Plex du film, ou de la série d'un épisode. */
+  ratingKey: string;
+  viewedAt: number;
+}
+
+const ratingKeyOf = (value: unknown): string | undefined => {
+  const key = typeof value === "number" ? String(value) : typeof value === "string" ? value : "";
+  return /^[0-9]+$/.test(key) ? key : undefined;
+};
+
+/**
+ * Dernières lectures d'un compte Plex (`/status/sessions/history/all`), de la
+ * plus récente à la plus ancienne, après `since`. Un épisode compte pour sa
+ * série. Plex note une lecture dès qu'elle commence : l'historique dit « vu
+ * ou commencé », pas « vu en entier ». Une entrée d'un autre compte est
+ * écartée même si Plex ignore le filtre.
+ */
+export async function plexHistory(fetcher: FetchLike, connection: PlexConnection, accountId: number, since: number): Promise<PlexView[]> {
+  const container = await get(fetcher, connection, "/status/sessions/history/all", {
+    accountID: String(accountId),
+    sort: "viewedAt:desc",
+    "X-Plex-Container-Start": "0",
+    "X-Plex-Container-Size": String(HISTORY_PAGE),
+  });
+  return list(container, "Metadata").flatMap((entry): PlexView[] => {
+    const viewedAt = entry.viewedAt;
+    if (entry.accountID !== accountId || typeof viewedAt !== "number" || !Number.isInteger(viewedAt) || viewedAt <= since) return [];
+    let ratingKey: string | undefined;
+    if (entry.type === "movie") {
+      ratingKey = ratingKeyOf(entry.ratingKey);
+    } else if (entry.type === "episode") {
+      const fromKey = typeof entry.grandparentKey === "string" ? /^\/library\/metadata\/([0-9]+)$/.exec(entry.grandparentKey)?.[1] : undefined;
+      ratingKey = ratingKeyOf(entry.grandparentRatingKey) ?? fromKey;
+    }
+    return ratingKey ? [{ ratingKey, viewedAt }] : [];
   });
 }
 
@@ -182,9 +250,9 @@ export async function syncPlex(
     await env.DB.batch(
       items.slice(start, start + 100).map((item) =>
         env.DB.prepare(
-          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3))
-           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3)`,
-        ).bind(item.mediaType, item.tmdbId, now, item.addedAt),
+          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at, rating_key) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3), ?5)
+           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3), rating_key = ?5`,
+        ).bind(item.mediaType, item.tmdbId, now, item.addedAt, item.ratingKey),
       ),
     );
   }

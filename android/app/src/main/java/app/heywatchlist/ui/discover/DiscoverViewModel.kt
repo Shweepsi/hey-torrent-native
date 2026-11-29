@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.heywatchlist.core.CatalogGateway
 import app.heywatchlist.core.CatalogResult
+import app.heywatchlist.core.ForYou
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
 import app.heywatchlist.core.attempt
@@ -74,13 +75,18 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
             val read = attempt {
                 when (row) {
                     PersonalRow.ForYou -> catalog.forYou()
-                    PersonalRow.RecentlyOnPlex -> catalog.recentlyAdded()
+                    PersonalRow.RecentlyOnPlex -> ForYou(catalog.recentlyAdded(), byAssistant = false)
                 }
             }
             // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
             if (read is CatalogResult.Success) {
-                val titles = read.value.items.distinctBy { it.key }
-                _uiState.update { it.copy(personal = it.personal + (row to titles)) }
+                val titles = read.value.titles.items.distinctBy { it.key }
+                _uiState.update {
+                    it.copy(
+                        personal = it.personal + (row to titles),
+                        chosenByAssistant = if (row == PersonalRow.ForYou) read.value.byAssistant else it.chosenByAssistant,
+                    )
+                }
             }
         }
         personalJobs[row] = job

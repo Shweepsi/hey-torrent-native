@@ -19,7 +19,7 @@ class SessionAwareCatalogGateway(
 
     override suspend fun search(query: String, page: Int): TitlePage = watched { delegate.search(query, page) }
 
-    override suspend fun forYou(): TitlePage = watched { delegate.forYou() }
+    override suspend fun forYou(): ForYou = watched { delegate.forYou() }
 
     override suspend fun recentlyAdded(): TitlePage = watched { delegate.recentlyAdded() }
 

@@ -15,7 +15,7 @@ export const PRIVACY_PATH = "/confidentialite";
 export const ACCOUNT_DELETION_PATH = "/suppression-du-compte";
 
 /** Date de la dernière modification du texte, affichée en tête des pages. */
-const UPDATED = "27 novembre 2026";
+const UPDATED = "29 novembre 2026";
 
 function escape(text: string): string {
   return text
@@ -83,17 +83,29 @@ directement.</li>
 état, et les dates d’ajout.</li>
 <li><strong>Notifications</strong> : le jeton de notification de votre appareil (Apple ou Google), pour
 vous prévenir qu’un titre demandé est arrivé ou que votre accès est validé.</li>
+<li><strong>Historique Plex</strong> : si l’administrateur a relié votre compte à votre compte sur son
+serveur Plex, la liste des films et des séries que vous y avez regardés ou commencés, avec la date. Elle
+sert à ne pas vous proposer ce que vous avez déjà vu et à calculer vos suggestions.</li>
 <li><strong>Diagnostics de plantage</strong> (Android) : en cas de plantage, Firebase Crashlytics (Google)
 reçoit la trace technique de l’erreur, le modèle de l’appareil, la version d’Android et de l’app. Aucune
 donnée de compte n’y est jointe.</li>
 </ul>
 <p>Aucune publicité, aucun pistage entre apps ou sites, aucune revente de données.</p>
 
+<h2>Suggestions par intelligence artificielle</h2>
+<p>La rangée « Choisi pour toi » est facultative et demande votre accord, dans les Réglages de l’app.
+Si vous le donnez, une fois par semaine, la liste des titres que vous avez regardés sur Plex, celle de
+votre watchlist et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
+d’Anthropic, qui choisit parmi ces candidats. Ni votre nom, ni votre adresse e-mail, ni aucun identifiant
+ne lui sont transmis. Sans accord, rien ne lui est envoyé : les suggestions viennent de TMDB. Vous
+pouvez retirer l’accord à tout moment au même endroit ; les choix gardés sont alors effacés.</p>
+
 <h2>Où sont-elles gardées</h2>
 <p>Sur les serveurs Cloudflare (Worker et base D1) de l’administrateur, transmises chiffrées (HTTPS).
 Les sessions sont protégées par des jetons dont seul un condensé est gardé. Les affiches et les fiches
 des films viennent de TMDB : votre appareil les télécharge directement depuis TMDB, qui voit alors son
-adresse IP. Les notifications passent par Apple (APNs) ou Google (Firebase Cloud Messaging).</p>
+adresse IP. Les notifications passent par Apple (APNs) ou Google (Firebase Cloud Messaging). Avec votre
+accord seulement, Anthropic reçoit les listes de titres décrites ci-dessus.</p>
 
 <h2>Qui y a accès</h2>
 <p>L’administrateur voit les demandes d’accès, les comptes (prénom, adresse e-mail), et les demandes de
@@ -102,7 +114,8 @@ prestataires techniques cités ci-dessus, pour le seul fonctionnement du service
 
 <h2>Durée et suppression</h2>
 <p>Les données sont gardées tant que le compte existe. « Supprimer mon compte », dans les Réglages de
-l’app, efface immédiatement le compte, sa watchlist, ses sessions et ses appareils ; les demandes que
+l’app, efface immédiatement le compte, sa watchlist, son historique Plex gardé par l’app, ses
+suggestions, ses sessions et ses appareils ; les demandes que
 plus personne n’attend sont effacées avec lui. Voir aussi
 <a href="${ACCOUNT_DELETION_PATH}">la suppression du compte</a>.</p>
 
@@ -130,8 +143,8 @@ export function accountDeletion(env: Env): Response {
 <p>Écrivez à ${who} en indiquant l’adresse e-mail de votre compte Apple ou Google : le compte est supprimé
 sous 30 jours.</p>
 <h2>Ce qui est supprimé</h2>
-<p>Le compte (identifiant Apple ou Google, adresse e-mail, prénom), la watchlist, les sessions et les
-jetons de notification, immédiatement et définitivement. Les demandes que plus personne n’attend sont
+<p>Le compte (identifiant Apple ou Google, adresse e-mail, prénom), la watchlist, l’historique Plex gardé
+par l’app, les suggestions, les sessions et les jetons de notification, immédiatement et définitivement. Les demandes que plus personne n’attend sont
 supprimées aussi. Une demande qu’une autre personne attend toujours reste, sans lien avec vous.</p>`,
   );
 }

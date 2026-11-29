@@ -188,6 +188,24 @@ final class AccountModel {
         }
     }
 
+    /// Donne ou retire l'accord pour les choix de l'assistant.
+    func setAiConsent(_ granted: Bool) async {
+        guard case .signedIn(var signedIn) = state, !signedIn.busy else { return }
+        signedIn.busy = true
+        signedIn.failure = nil
+        state = .signedIn(signedIn)
+        do {
+            signedIn.profile = try await client.setAiConsent(granted)
+        } catch AccountFailure.signedOut {
+            await prepareSignedOut(SignedOut(failure: .signedOut))
+            return
+        } catch {
+            signedIn.failure = AccountFailure(error)
+        }
+        signedIn.busy = false
+        state = .signedIn(signedIn)
+    }
+
     /// L'autorisation Apple demandée avant la suppression a échoué.
     func deletionAuthorizationFailed(cancelled: Bool) {
         guard case .signedIn(var signedIn) = state, !cancelled else { return }

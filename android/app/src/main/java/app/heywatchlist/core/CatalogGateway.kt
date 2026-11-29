@@ -45,6 +45,9 @@ data class Title(
 /** Une page de titres. [stale] : lue dans le cache de l'appareil faute de réseau. */
 data class TitlePage(val items: List<Title>, val page: Int, val totalPages: Int, val stale: Boolean)
 
+/** Titres proposés au compte. [byAssistant] : choisis par Claude (« Choisi pour toi »), sinon par TMDB (« Pour toi »). */
+data class ForYou(val titles: TitlePage, val byAssistant: Boolean)
+
 data class Genre(val id: Int, val name: String)
 
 data class CastMember(val name: String, val character: String?, val profileUrl: String?)
@@ -143,8 +146,8 @@ interface CatalogGateway {
     /** Une requête vide rend une page vide sans appel réseau. */
     suspend fun search(query: String, page: Int): TitlePage
 
-    /** Titres recommandés au compte à partir de sa watchlist ; vide si elle est vide. */
-    suspend fun forYou(): TitlePage
+    /** Titres proposés au compte (watchlist, historique Plex) ; vide s'il n'y a rien à proposer. */
+    suspend fun forYou(): ForYou
 
     /** Derniers titres arrivés sur Plex, du plus récent au plus ancien. */
     suspend fun recentlyAdded(): TitlePage

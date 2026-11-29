@@ -26,7 +26,7 @@ struct DiscoverView: View {
                         genreSection
                         ForEach(model.personalRows, id: \.self) { row in
                             ShelfRow(
-                                title: row.title,
+                                title: row.title(chosenByAssistant: model.chosenByAssistant),
                                 context: "personal.\(row)",
                                 state: .loaded(TitleList(items: model.personal[row] ?? [], totalPages: 1, stale: false)),
                                 zoom: zoom,

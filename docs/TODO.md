@@ -75,8 +75,13 @@ appareil.
       cœur passés en local ; Android et iPhone compilés par la CI seulement.
 - [ ] Voir ces nouveautés sur le téléphone du propriétaire (badge lisible sur
       affiche claire, rangées, fiche d'un film déjà sur Plex).
-- [ ] Seconde PR de la découverte personnalisée : historique Plex par invité
-      et « Choisi pour toi » par Claude (`docs/DECISIONS.md`).
+- [x] Historique Plex par invité et « Choisi pour toi » par Claude (v0.15.0,
+      `docs/DECISIONS.md`). Tests du Worker et du cœur passés en local ;
+      Android et iPhone compilés par la CI seulement.
+- [ ] Vérifier sur le serveur Plex du propriétaire : la liste des comptes
+      s'affiche dans Accès, l'historique d'un invité relié est bien lu (les
+      titres vus sortent de « Pour toi »), puis « Choisi pour toi » apparaît
+      dans la semaine après l'accord.
 - [ ] Régler le Liquid Glass et le contraste des affiches claires sur appareil
       (allers et retours TestFlight) ; vérifier R8 avec Coil (`assemblePublicRelease`).
 - [ ] Vérifier sur iOS 26 : `.searchable` dans `Tab(role: .search)`, transition

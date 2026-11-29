@@ -39,6 +39,7 @@ import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.AccessStatus
 import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 
 /**
  * Accès : le lien de l'app sert d'invitation, chaque nouveau compte attend
@@ -49,6 +50,7 @@ import uniffi.heywatchlist_core.Member
 fun AccessScreen(viewModel: AccessViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var linking by rememberSaveable { mutableStateOf<String?>(null) }
     val pending = state.members.filter { it.access == AccessStatus.PENDING }
     val others = state.members.filter { it.access != AccessStatus.PENDING }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -88,6 +90,10 @@ fun AccessScreen(viewModel: AccessViewModel) {
                         busy = member.id in state.busy,
                         onRemove = { removing = member.id },
                         onRestore = { viewModel.decide(member, granted = true) },
+                        onChoosePlex = {
+                            linking = member.id
+                            viewModel.loadPlexAccounts()
+                        },
                     )
                 }
                 item {
@@ -126,6 +132,65 @@ fun AccessScreen(viewModel: AccessViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+    val linked = linking?.let { id -> state.members.firstOrNull { it.id == id } }
+    if (linked != null) {
+        PlexAccountDialog(
+            member = linked,
+            accounts = state.plexAccounts,
+            failure = state.plexFailure,
+            onPick = { account ->
+                viewModel.setPlexAccount(linked, account)
+                linking = null
+            },
+            onDismiss = { linking = null },
+        )
+    }
+}
+
+/** Choix du compte Plex d'un invité, dans la liste des comptes du serveur. */
+@Composable
+private fun PlexAccountDialog(
+    member: Member,
+    accounts: List<PlexAccount>?,
+    failure: AdminFailure?,
+    onPick: (PlexAccount?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AdminDialog(
+        title = stringResource(R.string.admin_access_plex_title, displayName(member)),
+        body = stringResource(R.string.admin_access_plex_body),
+        onDismiss = onDismiss,
+    ) {
+        when {
+            failure != null -> FailureText(failure)
+            accounts == null -> LoadingRow(stringResource(R.string.status_loading))
+            accounts.isEmpty() -> EmptyText(stringResource(R.string.admin_access_plex_empty))
+            else -> accounts.forEach { account ->
+                val current = account.id == member.plexAccount?.id
+                HeyButton(
+                    text = account.name,
+                    icon = if (current) HeyIcons.Check else null,
+                    kind = if (current) HeyButtonKind.Primary else HeyButtonKind.Secondary,
+                    onClick = { onPick(account) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        if (member.plexAccount != null) {
+            HeyButton(
+                text = stringResource(R.string.admin_access_plex_unlink),
+                kind = HeyButtonKind.Danger,
+                onClick = { onPick(null) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        HeyButton(
+            text = stringResource(R.string.admin_cancel),
+            kind = HeyButtonKind.Link,
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -199,7 +264,7 @@ private fun PendingRow(member: Member, busy: Boolean, onApprove: () -> Unit, onR
 }
 
 @Composable
-private fun MemberRow(member: Member, busy: Boolean, onRemove: () -> Unit, onRestore: () -> Unit) {
+private fun MemberRow(member: Member, busy: Boolean, onRemove: () -> Unit, onRestore: () -> Unit, onChoosePlex: () -> Unit) {
     AdminCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val refused = member.access == AccessStatus.REFUSED
@@ -221,6 +286,24 @@ private fun MemberRow(member: Member, busy: Boolean, onRemove: () -> Unit, onRes
                     text = stringResource(R.string.admin_access_remove),
                     onClick = onRemove,
                     kind = HeyButtonKind.Danger,
+                    enabled = !busy,
+                )
+            }
+        }
+        // Compte Plex relié : ses lectures servent aux recommandations de la personne.
+        if (member.access == AccessStatus.ACTIVE) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HeyText(
+                    text = member.plexAccount?.let { stringResource(R.string.admin_access_plex_linked, it.name) }
+                        ?: stringResource(R.string.admin_access_plex_none),
+                    style = HeyTheme.typography.caption,
+                    color = HeyTheme.colors.onBackgroundMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                HeyButton(
+                    text = stringResource(R.string.admin_access_plex_choose),
+                    onClick = onChoosePlex,
+                    kind = HeyButtonKind.Link,
                     enabled = !busy,
                 )
             }

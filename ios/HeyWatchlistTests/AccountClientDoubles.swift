@@ -19,6 +19,8 @@ actor FakeAccountClient: AccountClient {
     private var signInResult: Result<Profile, AccountFailure> = .success(.camillePending)
     private var deleteResult: Result<Void, AccountFailure> = .success(())
     private var googleIosClient = true
+    private var consentResult: Result<Profile, AccountFailure> = .failure(.network)
+    private(set) var consents: [Bool] = []
     private(set) var deletedWithCode: String??
     private(set) var signedOut = false
 
@@ -30,6 +32,7 @@ actor FakeAccountClient: AccountClient {
     func set(signIn: Result<Profile, AccountFailure>) { signInResult = signIn }
     func set(delete: Result<Void, AccountFailure>) { deleteResult = delete }
     func set(googleIosClient: Bool) { self.googleIosClient = googleIosClient }
+    func set(consent: Result<Profile, AccountFailure>) { consentResult = consent }
 
     func coreVersion() async -> String { "0.2.0" }
     func currentUser() async throws -> Profile? { stored }
@@ -60,6 +63,11 @@ actor FakeAccountClient: AccountClient {
     func deleteAccount(appleAuthorizationCode: String?) async throws {
         deletedWithCode = .some(appleAuthorizationCode)
         try deleteResult.get()
+    }
+
+    func setAiConsent(_ granted: Bool) async throws -> Profile {
+        consents.append(granted)
+        return try consentResult.get()
     }
 }
 

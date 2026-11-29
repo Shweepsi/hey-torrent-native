@@ -121,4 +121,25 @@ struct AccountModelTests {
         await model.deleteAccount(appleAuthorizationCode: nil)
         #expect(model.state == .signedIn(.init(profile: .camille, coreVersion: "0.2.0", failure: .network)))
     }
+
+    @Test func consentIsSentAndTheProfileFollows() async {
+        let linked = Profile(firstName: "Camille", isAdmin: false, hasApple: true, plexLinked: true)
+        var agreed = linked
+        agreed.aiConsent = true
+        let client = FakeAccountClient(stored: linked)
+        await client.set(consent: .success(agreed))
+        let model = AccountModel(client: client)
+        await model.start()
+        await model.setAiConsent(true)
+        #expect(await client.consents == [true])
+        #expect(model.state == .signedIn(.init(profile: agreed, coreVersion: "0.2.0")))
+    }
+
+    @Test func aFailedConsentKeepsTheProfileAndExplains() async {
+        let client = FakeAccountClient(stored: .camille)
+        let model = AccountModel(client: client)
+        await model.start()
+        await model.setAiConsent(true)
+        #expect(model.state == .signedIn(.init(profile: .camille, coreVersion: "0.2.0", failure: .network)))
+    }
 }

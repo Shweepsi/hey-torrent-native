@@ -9,7 +9,10 @@
  *   une recherche qui n'a pas pu se faire laisse la demande « à traiter » ;
  * - alerte : une demande sans release convenable depuis 3 semaines prévient
  *   l'administrateur, une fois ;
- * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée.
+ * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
+ *   puis l'historique des invités reliés à un compte Plex ;
+ * - choix de Claude : chaque semaine, pour les invités qui ont donné leur
+ *   accord, deux au plus par passage (`history.ts`).
  *
  * Rien n'est journalisé qui contienne une adresse, une clé ou un nom de release.
  */
@@ -21,6 +24,7 @@ import { MAX_CANDIDATES, recommend, type Candidate, type Wanted } from "./claude
 import { sha256Hex } from "./crypto";
 import type { Env } from "./env";
 import { ApiError } from "./http";
+import { picksDue, syncHistory } from "./history";
 import { syncPlex } from "./plex";
 import { wantedSeasons } from "./seasons";
 import type { PushSender } from "./push";
@@ -264,6 +268,8 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
   await env.DB.prepare("UPDATE automation SET plex_synced_at = ?, plex_status = ?, plex_items = ? WHERE id = 1")
     .bind(now, sync.status, sync.items)
     .run();
+  // L'historique se ramène à TMDB par `library` : lu juste après elle.
+  if (sync.status === "ok") await syncHistory(env, fetcher, settings.plex);
 }
 
 /** Un passage planifié. Chaque partie est indépendante : l'échec de l'une n'arrête pas les autres. */
@@ -272,7 +278,10 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
   if (!adminId) return;
   const settings = await loadSettings(env, adminId);
   if (!settings) return;
-  const parts: [string, () => Promise<void>][] = [["plex", () => plexDue(env, fetcher, sender, settings, now)]];
+  const parts: [string, () => Promise<void>][] = [
+    ["plex", () => plexDue(env, fetcher, sender, settings, now)],
+    ["picks", () => picksDue(env, fetcher, settings, now)],
+  ];
   if (automationEnabled(settings)) {
     parts.push(["search", () => searchDue(env, fetcher, settings, now)], ["stale", () => alertStale(env, sender, now)]);
   }

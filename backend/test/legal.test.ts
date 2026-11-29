@@ -12,6 +12,8 @@ describe("pages publiques des stores", () => {
     const html = await response.text();
     expect(html).toContain("Politique de confidentialité");
     expect(html).toContain("Crashlytics");
+    expect(html).toContain("Anthropic");
+    expect(html).toContain("Historique Plex");
     expect(html).toContain('href="/suppression-du-compte"');
   });
 

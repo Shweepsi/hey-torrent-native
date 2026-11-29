@@ -18,6 +18,7 @@ import uniffi.heywatchlist_core.ClearedRequests
 import uniffi.heywatchlist_core.Download
 import uniffi.heywatchlist_core.InternalException
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.PlexSettings
 import uniffi.heywatchlist_core.QbitSettings
 import uniffi.heywatchlist_core.Recommendation
@@ -113,6 +114,12 @@ class UniffiAdminGateway(
 
     override suspend fun decide(memberId: String, granted: Boolean) = space().let { space ->
         call { if (granted) space.approveMember(memberId) else space.refuseMember(memberId) }
+    }
+
+    override suspend fun plexAccounts(): List<PlexAccount> = space().let { call { it.plexAccounts() } }
+
+    override suspend fun setPlexAccount(memberId: String, account: PlexAccount?) = space().let { space ->
+        call { if (account != null) space.linkPlexAccount(memberId, account) else space.unlinkPlexAccount(memberId) }
     }
 
     override suspend fun allowedEmails(): List<AllowedEmail> = space().let { call { it.allowedEmails() } }

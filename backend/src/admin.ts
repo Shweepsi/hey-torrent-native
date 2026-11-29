@@ -12,6 +12,7 @@ import type { FetchLike } from "./apple";
 import { automationEnabled, loadSettings, settingsAad } from "./adminsettings";
 import { RESET_SEARCH } from "./autosearch";
 import { MAX_CANDIDATES, recommend, type Candidate, type Wanted } from "./claude";
+import { linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
 import { testPlex } from "./plex";
 import { devicesOfUsers, pushTo } from "./availability";
 import { decryptText, encryptText } from "./crypto";
@@ -444,6 +445,12 @@ async function plexTest(request: Request, env: Env, now: number, _push: PushSend
   return json({ sections: await testPlex({ url, token }, fetcher) });
 }
 
+/** `GET /v1/admin/plex/accounts` : comptes du serveur Plex réglé dans Serveurs. */
+async function plexAccountList(request: Request, env: Env, now: number, _push: PushSender, fetcher: FetchLike): Promise<Response> {
+  const admin = await requireAdmin(request, env, now);
+  return listPlexAccounts((await loadSettings(env, admin.id))?.plex ?? null, fetcher);
+}
+
 // ── Accès des comptes ────────────────────────────────────────────
 
 interface MemberRow {
@@ -455,6 +462,9 @@ interface MemberRow {
   email: string | null;
   created_at: number;
   status_changed_at: number | null;
+  /** Compte Plex relié par l'administrateur, pour les recommandations. */
+  plex_account_id: number | null;
+  plex_account_name: string | null;
 }
 
 /**
@@ -465,6 +475,7 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
   await requireAdmin(request, env, now);
   const rows = await env.DB.prepare(
     `SELECT u.id, u.role, u.display_name, u.status, u.created_at, u.status_changed_at,
+       u.plex_account_id, u.plex_account_name,
        (SELECT i.email FROM identities i WHERE i.user_id = u.id AND i.email IS NOT NULL
         ORDER BY i.created_at LIMIT 1) AS email
      FROM users u
@@ -579,6 +590,7 @@ type AdminHandler = (request: Request, env: Env, now: number, push: PushSender, 
 /** Identifiant tel que le Worker les crée (UUID). */
 const ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
 const REQUEST_ACTION = new RegExp(`^/v1/admin/requests/${ID}/(start|refuse|reopen|available)$`);
+const MEMBER_PLEX = new RegExp(`^/v1/admin/members/${ID}/plex$`);
 const MEMBER_ACTION = new RegExp(`^/v1/admin/members/${ID}/(approve|refuse)$`);
 
 /** Route `/v1/admin/…` ; `undefined` si la méthode ou le chemin n'existe pas. */
@@ -595,6 +607,23 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
   if (pathname === "/v1/admin/recommend") return method === "POST" ? recommendRelease : undefined;
   if (pathname === "/v1/admin/automation") return method === "GET" ? automationStatus : undefined;
   if (pathname === "/v1/admin/plex/test") return method === "POST" ? plexTest : undefined;
+  if (pathname === "/v1/admin/plex/accounts") return method === "GET" ? plexAccountList : undefined;
+  const plexLink = MEMBER_PLEX.exec(pathname)?.[1];
+  if (plexLink) {
+    if (method === "PUT") {
+      return async (request, env, now) => {
+        await requireAdmin(request, env, now);
+        return linkPlexAccount(request, env, plexLink);
+      };
+    }
+    if (method === "DELETE") {
+      return async (request, env, now) => {
+        await requireAdmin(request, env, now);
+        return unlinkPlexAccount(env, plexLink);
+      };
+    }
+    return undefined;
+  }
   if (pathname === "/v1/admin/allowed-emails") {
     if (method === "GET") return listAllowedEmails;
     if (method === "POST") return allowEmail;

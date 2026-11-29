@@ -1,0 +1,354 @@
+import { env } from "cloudflare:workers";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runAutomation } from "../src/autosearch";
+import { MAX_PICKS, RECOMMEND_MODEL } from "../src/claude";
+import { MAX_PICKS_PER_RUN, PICKS_INTERVAL, PICKS_RETRY } from "../src/history";
+import { NOW, bootstrapAdmin, call, deps, fetchCalls, replyToFetch, setNow, signInMember, type SessionBody } from "./fakes";
+
+// Plex, TMDB et Claude sont simulés : adresses en `.test`, clés factices.
+
+const PLEX = { url: "https://plex.test", token: "jeton-plex" };
+const KEY = "cle-de-test";
+
+let admin: SessionBody;
+let member: SessionBody;
+let other: SessionBody;
+
+/** Ce que Plex, TMDB et Claude répondent pendant un test. */
+let accounts: unknown[];
+let history: Record<string, unknown>[];
+let titles: Record<string, unknown>;
+let claude: (body: { messages: { content: string }[] }) => Response;
+
+const rec = (id: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  media_type: "movie",
+  title: `Film ${id}`,
+  poster_path: `/p${id}.jpg`,
+  vote_count: 500,
+  overview: `Résumé ${id}`,
+  ...extra,
+});
+
+function claudePicks(picks: string[]): Response {
+  return Response.json({
+    id: "msg_test",
+    type: "message",
+    role: "assistant",
+    model: RECOMMEND_MODEL,
+    content: [{ type: "text", text: JSON.stringify({ picks }) }],
+    stop_reason: "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: 500, output_tokens: 40 },
+  });
+}
+
+beforeAll(async () => {
+  admin = await bootstrapAdmin();
+  member = await signInMember("google", { subject: "historique-1" });
+  other = await signInMember("google", { subject: "historique-2" });
+});
+
+beforeEach(async () => {
+  setNow(NOW);
+  fetchCalls.length = 0;
+  accounts = [{ id: 0, name: "" }, { id: 1, name: "proprio" }, { id: 7, name: "Zoé" }, { id: 5, name: "alex" }];
+  history = [];
+  titles = {};
+  claude = () => new Response("{}", { status: 500 });
+  replyToFetch((raw, init) => {
+    const url = new URL(raw);
+    if (url.hostname === "api.anthropic.com") return claude(JSON.parse(String(init.body)) as { messages: { content: string }[] });
+    if (url.hostname === "api.themoviedb.org") {
+      const body = titles[url.pathname];
+      return body ? Response.json(body) : new Response('{"status_code":34}', { status: 404 });
+    }
+    if (url.hostname !== "plex.test") return new Response("{}", { status: 404 });
+    switch (url.pathname) {
+      case "/accounts":
+        return Response.json({ MediaContainer: { Account: accounts } });
+      case "/library/sections":
+        return Response.json({ MediaContainer: { Directory: [{ key: "1", type: "movie" }, { key: "2", type: "show" }] } });
+      case "/library/sections/1/all":
+        return Response.json({
+          MediaContainer: {
+            Metadata: [
+              { ratingKey: "11", title: "Film 603", Guid: [{ id: "tmdb://603" }] },
+              { ratingKey: "12", title: "Film 604", Guid: [{ id: "tmdb://604" }] },
+            ],
+          },
+        });
+      case "/library/sections/2/all":
+        return Response.json({ MediaContainer: { Metadata: [{ ratingKey: "21", title: "La Série", Guid: [{ id: "tmdb://4242" }] }] } });
+      case "/status/sessions/history/all":
+        return Response.json({ MediaContainer: { Metadata: history } });
+      default:
+        return new Response("{}", { status: 404 });
+    }
+  });
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM watchlist_items"),
+    env.DB.prepare("DELETE FROM requests"),
+    env.DB.prepare("DELETE FROM credentials"),
+    env.DB.prepare("DELETE FROM tmdb_cache"),
+    env.DB.prepare("DELETE FROM library"),
+    env.DB.prepare("DELETE FROM plex_history"),
+    env.DB.prepare("DELETE FROM picks"),
+    env.DB.prepare("UPDATE users SET plex_account_id = NULL, plex_account_name = NULL, ai_consent_at = NULL, picks_checked_at = NULL"),
+    env.DB.prepare("UPDATE automation SET plex_synced_at = NULL, plex_status = NULL, plex_items = NULL"),
+  ]);
+});
+
+async function saveSettings(settings: Record<string, unknown>) {
+  const response = await call("PUT", "/v1/admin/settings", { settings: JSON.stringify(settings) }, admin.access_token);
+  expect(response.status).toBe(200);
+}
+
+const run = (now = NOW) => runAutomation(env, deps.fetch, deps.push(env), now);
+const link = (session: SessionBody, accountId: number, name: string, as = admin) =>
+  call("PUT", `/v1/admin/members/${session.user.id}/plex`, { account_id: accountId, account_name: name }, as.access_token);
+const consent = (session: SessionBody, granted: boolean) => call("PUT", "/v1/me/ai-consent", { granted }, session.access_token);
+const callsTo = (host: string) => fetchCalls.filter((c) => new URL(c.url).hostname === host);
+
+async function historyOf(session: SessionBody) {
+  const { results } = await env.DB.prepare("SELECT media_type, tmdb_id, viewed_at FROM plex_history WHERE user_id = ? ORDER BY tmdb_id")
+    .bind(session.user.id)
+    .all();
+  return results;
+}
+
+async function seen(session: SessionBody, mediaType: string, tmdbId: number, viewedAt: number) {
+  await env.DB.prepare("INSERT INTO plex_history (user_id, media_type, tmdb_id, viewed_at) VALUES (?, ?, ?, ?)")
+    .bind(session.user.id, mediaType, tmdbId, viewedAt)
+    .run();
+}
+
+async function forYou(session: SessionBody) {
+  const response = await call("GET", "/v1/discover/for-you", undefined, session.access_token);
+  expect(response.status).toBe(200);
+  const body = (await response.json()) as { source: string; results: { id: number }[] };
+  return { source: body.source, ids: body.results.map((t) => t.id) };
+}
+
+const picksOf = async (session: SessionBody) =>
+  (await env.DB.prepare("SELECT titles FROM picks WHERE user_id = ?").bind(session.user.id).first<{ titles: string }>())?.titles ?? null;
+
+describe("lien avec un compte Plex", () => {
+  it("liste les comptes du serveur, triés, sans le compte interne", async () => {
+    await saveSettings({ plex: PLEX });
+    const response = await call("GET", "/v1/admin/plex/accounts", undefined, admin.access_token);
+    expect(await response.json()).toEqual({
+      accounts: [
+        { id: 5, name: "alex" },
+        { id: 1, name: "proprio" },
+        { id: 7, name: "Zoé" },
+      ],
+    });
+    expect((await call("GET", "/v1/admin/plex/accounts", undefined, member.access_token)).status).toBe(403);
+  });
+
+  it("sans connexion à Plex, ou jeton refusé : une erreur typée", async () => {
+    let response = await call("GET", "/v1/admin/plex/accounts", undefined, admin.access_token);
+    expect(((await response.json()) as { error: string }).error).toBe("plex_unreachable");
+    await saveSettings({ plex: PLEX });
+    replyToFetch(() => new Response("", { status: 401 }));
+    response = await call("GET", "/v1/admin/plex/accounts", undefined, admin.access_token);
+    expect(((await response.json()) as { error: string }).error).toBe("plex_auth_failed");
+  });
+
+  it("relie un compte, visible de l'administrateur et de l'invité ; un compte Plex ne sert qu'une fois", async () => {
+    expect((await link(member, 7, "Zoé", member)).status).toBe(403);
+    expect((await link(member, 0, "Zoé")).status).toBe(400);
+    expect((await link(member, 7, " ")).status).toBe(400);
+    expect((await link(member, 7, "Zoé")).status).toBe(204);
+    expect((await link(other, 7, "Zoé")).status).toBe(409);
+
+    const members = ((await (await call("GET", "/v1/admin/members", undefined, admin.access_token)).json()) as {
+      members: { id: string; plex_account_id: number | null; plex_account_name: string | null }[];
+    }).members;
+    expect(members.find((m) => m.id === member.user.id)).toMatchObject({ plex_account_id: 7, plex_account_name: "Zoé" });
+    expect(members.find((m) => m.id === other.user.id)).toMatchObject({ plex_account_id: null, plex_account_name: null });
+
+    const me = ((await (await call("GET", "/v1/me", undefined, member.access_token)).json()) as { user: Record<string, unknown> }).user;
+    expect(me).toMatchObject({ plex_linked: true, ai_consent: false });
+  });
+
+  it("retirer le lien, ou changer de compte Plex, efface l'historique et les choix gardés", async () => {
+    await link(member, 7, "Zoé");
+    await seen(member, "movie", 603, NOW - 10);
+    await env.DB.prepare("INSERT INTO picks (user_id, titles, generated_at) VALUES (?, '[]', ?)").bind(member.user.id, NOW).run();
+    expect((await link(member, 7, "Zoé renommée")).status).toBe(204);
+    expect(await historyOf(member)).toHaveLength(1);
+
+    expect((await link(member, 5, "alex")).status).toBe(204);
+    expect(await historyOf(member)).toEqual([]);
+    expect(await picksOf(member)).toBeNull();
+
+    await seen(member, "movie", 603, NOW - 10);
+    expect((await call("DELETE", `/v1/admin/members/${member.user.id}/plex`, undefined, admin.access_token)).status).toBe(204);
+    expect(await historyOf(member)).toEqual([]);
+    const me = ((await (await call("GET", "/v1/me", undefined, member.access_token)).json()) as { user: Record<string, unknown> }).user;
+    expect(me).toMatchObject({ plex_linked: false });
+  });
+});
+
+describe("lecture de l'historique", () => {
+  it("range les lectures par titre TMDB, un épisode comptant pour sa série", async () => {
+    await saveSettings({ plex: PLEX });
+    await link(member, 7, "Zoé");
+    history = [
+      { type: "movie", ratingKey: "11", accountID: 7, viewedAt: NOW - 100 },
+      { type: "movie", ratingKey: "11", accountID: 7, viewedAt: NOW - 500 },
+      { type: "episode", ratingKey: "301", grandparentKey: "/library/metadata/21", accountID: 7, viewedAt: NOW - 200 },
+      { type: "episode", ratingKey: "302", grandparentRatingKey: "21", accountID: 7, viewedAt: NOW - 300 },
+      // Écartés : autre compte (filtre ignoré par Plex), titre inconnu, morceau de musique, entrée illisible.
+      { type: "movie", ratingKey: "12", accountID: 5, viewedAt: NOW - 50 },
+      { type: "movie", ratingKey: "99", accountID: 7, viewedAt: NOW - 50 },
+      { type: "track", ratingKey: "11", accountID: 7, viewedAt: NOW - 50 },
+      { type: "movie", accountID: 7 },
+    ];
+    await run();
+    expect(await historyOf(member)).toEqual([
+      { media_type: "movie", tmdb_id: 603, viewed_at: NOW - 100 },
+      { media_type: "tv", tmdb_id: 4242, viewed_at: NOW - 200 },
+    ]);
+    const asked = new URL(callsTo("plex.test").find((c) => c.url.includes("/status/sessions/history/all"))?.url ?? "https://x.test");
+    expect(asked.searchParams.get("accountID")).toBe("7");
+    expect(asked.searchParams.get("sort")).toBe("viewedAt:desc");
+    expect(await historyOf(other)).toEqual([]);
+  });
+
+  it("ne lit rien sans compte relié, et un historique illisible n'arrête rien", async () => {
+    await saveSettings({ plex: PLEX });
+    await run();
+    expect(callsTo("plex.test").some((c) => c.url.includes("/status/sessions/history"))).toBe(false);
+
+    await link(member, 7, "Zoé");
+    await env.DB.prepare("UPDATE automation SET plex_synced_at = NULL").run();
+    history = "illisible" as unknown as Record<string, unknown>[];
+    await run();
+    expect(await historyOf(member)).toEqual([]);
+    const state = await env.DB.prepare("SELECT plex_status FROM automation WHERE id = 1").first<{ plex_status: string }>();
+    expect(state?.plex_status).toBe("ok");
+  });
+});
+
+describe("« Pour toi » avec l'historique, sans IA", () => {
+  it("écarte les titres déjà vus et part aussi des derniers titres vus", async () => {
+    await link(member, 7, "Zoé");
+    await seen(member, "movie", 603, NOW - 10);
+    await seen(member, "movie", 2, NOW - 20);
+    titles["/3/movie/603"] = { id: 603, recommendations: { results: [rec(1), rec(2), rec(3)] } };
+    titles["/3/movie/2"] = { id: 2, recommendations: { results: [rec(603), rec(3)] } };
+    expect(await forYou(member)).toEqual({ source: "tmdb", ids: [1, 3] });
+    // L'historique d'un invité ne sert qu'à lui.
+    expect(await forYou(other)).toEqual({ source: "tmdb", ids: [] });
+  });
+});
+
+describe("accord et choix de Claude", () => {
+  beforeEach(async () => {
+    await saveSettings({ plex: PLEX, anthropic_api_key: KEY });
+    await env.DB.prepare("UPDATE automation SET plex_synced_at = ?").bind(NOW).run();
+    await link(member, 7, "Zoé");
+    await seen(member, "movie", 603, NOW - 10);
+    titles["/3/movie/603"] = {
+      id: 603,
+      title: "Film 603",
+      release_date: "1999-03-31",
+      genres: [{ id: 878, name: "Science-fiction" }],
+      recommendations: { results: [rec(1), rec(2), rec(3), rec(603)] },
+    };
+  });
+
+  it("sans accord, rien ne part chez Claude", async () => {
+    await run();
+    expect(callsTo("api.anthropic.com")).toHaveLength(0);
+    expect(await forYou(member)).toEqual({ source: "tmdb", ids: [1, 2, 3] });
+  });
+
+  it("avec l'accord : Claude choisit parmi les candidats, sans rien qui identifie l'invité", async () => {
+    expect((await consent(member, true)).status).toBe(200);
+    let sent = "";
+    claude = (body) => {
+      sent = body.messages[0]?.content ?? "";
+      // Un identifiant hors liste et un doublon sont écartés.
+      return claudePicks(["movie:3", "movie:1", "movie:3", "movie:999"]);
+    };
+    await run();
+    const taste = JSON.parse(sent) as { vus: { id: string; titre: string; genres: string[] }[]; candidats: { id: string }[] };
+    expect(taste.vus).toEqual([{ id: "movie:603", type: "film", titre: "Film 603", annee: 1999, genres: ["Science-fiction"] }]);
+    expect(taste.candidats.map((c) => c.id)).toEqual(["movie:1", "movie:2", "movie:3"]);
+    expect(sent).not.toContain(member.user.id);
+    expect(sent).not.toContain("Zoé");
+    const request = callsTo("api.anthropic.com")[0];
+    expect((JSON.parse(request?.body ?? "{}") as { model: string }).model).toBe(RECOMMEND_MODEL);
+
+    expect(await forYou(member)).toEqual({ source: "assistant", ids: [3, 1] });
+    // Un titre vu depuis sort des choix affichés.
+    await seen(member, "movie", 3, NOW);
+    expect(await forYou(member)).toEqual({ source: "assistant", ids: [1] });
+  });
+
+  it("une fois par semaine ; l'accord retiré efface les choix et revient à TMDB", async () => {
+    await consent(member, true);
+    claude = () => claudePicks(["movie:2"]);
+    await run();
+    await run(NOW + 3600);
+    await run(NOW + PICKS_INTERVAL - 1);
+    expect(callsTo("api.anthropic.com")).toHaveLength(1);
+    await run(NOW + PICKS_INTERVAL);
+    expect(callsTo("api.anthropic.com")).toHaveLength(2);
+
+    const response = await consent(member, false);
+    expect(((await response.json()) as { user: Record<string, unknown> }).user).toMatchObject({ ai_consent: false });
+    expect(await picksOf(member)).toBeNull();
+    expect(await forYou(member)).toEqual({ source: "tmdb", ids: [1, 2, 3] });
+    expect((await consent(member, "oui" as unknown as boolean)).status).toBe(400);
+  });
+
+  it("Claude en panne : les anciens choix restent, nouvel essai le lendemain", async () => {
+    await consent(member, true);
+    claude = () => claudePicks(["movie:1"]);
+    await run();
+    claude = () => new Response("{}", { status: 500 });
+    await run(NOW + PICKS_INTERVAL);
+    expect(JSON.parse((await picksOf(member)) ?? "[]")).toHaveLength(1);
+    const before = callsTo("api.anthropic.com").length;
+    await run(NOW + PICKS_INTERVAL + PICKS_RETRY - 1);
+    expect(callsTo("api.anthropic.com")).toHaveLength(before);
+    claude = () => claudePicks(["movie:2", "movie:1"]);
+    await run(NOW + PICKS_INTERVAL + PICKS_RETRY);
+    expect(JSON.parse((await picksOf(member)) ?? "[]")).toHaveLength(2);
+  });
+
+  it(`au plus ${MAX_PICKS_PER_RUN} invités par passage, ${MAX_PICKS} titres par invité, et rien sans clé Anthropic`, async () => {
+    const guests = [member, other, await signInMember("google", { subject: "historique-3" })];
+    titles["/3/movie/603"] = { id: 603, title: "Film 603", recommendations: { results: Array.from({ length: 20 }, (_, i) => rec(i + 1)) } };
+    for (const [index, guest] of guests.entries()) {
+      await link(guest, 7 + index, `compte ${index}`);
+      if (guest !== member) await seen(guest, "movie", 603, NOW - 10);
+      await consent(guest, true);
+    }
+    claude = () => claudePicks(Array.from({ length: 20 }, (_, i) => `movie:${i + 1}`));
+    await run();
+    expect(callsTo("api.anthropic.com")).toHaveLength(MAX_PICKS_PER_RUN);
+    await run(NOW + 3600);
+    expect(callsTo("api.anthropic.com")).toHaveLength(3);
+    expect(JSON.parse((await picksOf(member)) ?? "[]")).toHaveLength(MAX_PICKS);
+
+    await saveSettings({ plex: PLEX });
+    await run(NOW + 2 * PICKS_INTERVAL);
+    expect(callsTo("api.anthropic.com")).toHaveLength(3);
+  });
+
+  it("supprimer le compte efface son historique et ses choix", async () => {
+    const leaving = await signInMember("google", { subject: "historique-partant" });
+    await link(leaving, 42, "partant");
+    await seen(leaving, "movie", 603, NOW - 10);
+    await env.DB.prepare("INSERT INTO picks (user_id, titles, generated_at) VALUES (?, '[]', ?)").bind(leaving.user.id, NOW).run();
+    expect((await call("DELETE", "/v1/me", {}, leaving.access_token)).status).toBe(204);
+    expect(await historyOf(leaving)).toEqual([]);
+    expect(await picksOf(leaving)).toBeNull();
+  });
+});

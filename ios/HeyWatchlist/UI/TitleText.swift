@@ -18,9 +18,9 @@ extension DiscoverShelf {
 }
 
 extension PersonalRow {
-    var title: LocalizedStringResource {
+    func title(chosenByAssistant: Bool) -> LocalizedStringResource {
         switch self {
-        case .forYou: "discover.shelf.forYou"
+        case .forYou: chosenByAssistant ? "discover.shelf.chosenForYou" : "discover.shelf.forYou"
         case .recentlyOnPlex: "discover.shelf.recentlyOnPlex"
         }
     }

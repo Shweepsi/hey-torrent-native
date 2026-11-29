@@ -16,6 +16,9 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             accountCard
                             NotificationsCard()
+                            if state.profile.plexLinked {
+                                assistantCard
+                            }
                             if let failure = state.failure {
                                 Text(failure.message)
                                     .foregroundStyle(.red)
@@ -67,6 +70,25 @@ struct SettingsView: View {
     private var privacyURL: URL? {
         let base = Bundle.main.object(forInfoDictionaryKey: "HeyWatchlistAPIURL") as? String ?? ""
         return HeyWatchlist.privacyPolicyUrl(baseUrl: base).flatMap(URL.init(string:))
+    }
+
+    /// Accord pour les choix de l'assistant, proposé aux comptes reliés à Plex.
+    private var assistantCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: Binding(
+                get: { state.profile.aiConsent },
+                set: { granted in Task { await model.setAiConsent(granted) } }
+            )) {
+                Text("settings.ai.title")
+                    .font(.title2.bold())
+            }
+            .disabled(state.busy)
+            Text("settings.ai.body")
+                .foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
     private var accountCard: some View {

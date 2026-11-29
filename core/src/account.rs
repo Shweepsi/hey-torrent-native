@@ -84,6 +84,12 @@ pub struct UserProfile {
     pub access: AccessStatus,
     /// Compte rattaché à Apple : sa suppression demande de révoquer Apple.
     pub has_apple: bool,
+    /// L'administrateur a relié ce compte à un compte Plex : son historique
+    /// Plex sert à ses recommandations, et l'accord ci-dessous peut se donner.
+    pub plex_linked: bool,
+    /// Accord donné pour que l'historique Plex et la watchlist soient envoyés
+    /// à Claude, qui choisit alors les titres de « Choisi pour toi ».
+    pub ai_consent: bool,
 }
 
 /// Fournisseur d'identité.
@@ -295,6 +301,28 @@ impl Account {
     pub async fn refresh_profile(&self) -> Result<UserProfile, AccountError> {
         let response = self
             .authorized(|http, token| http.get(self.base.join("/v1/me")).bearer_auth(token))
+            .await?;
+        let me: MeResponse = api::read(response).await?;
+        let profile = me.user.profile();
+        let mut guard = self.session.lock().await;
+        if let Some(session) = guard.as_mut() {
+            session.user = me.user;
+        }
+        self.persist(guard.as_ref());
+        Ok(profile)
+    }
+
+    /// Donne ou retire l'accord pour l'envoi de l'historique Plex et de la
+    /// watchlist à Claude. Retiré, le serveur efface les choix qu'il gardait.
+    /// Rend le profil à jour.
+    pub async fn set_ai_consent(&self, granted: bool) -> Result<UserProfile, AccountError> {
+        let body = serde_json::json!({ "granted": granted });
+        let response = self
+            .authorized(|http, token| {
+                http.put(self.base.join("/v1/me/ai-consent"))
+                    .bearer_auth(token)
+                    .json(&body)
+            })
             .await?;
         let me: MeResponse = api::read(response).await?;
         let profile = me.user.profile();

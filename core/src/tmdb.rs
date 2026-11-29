@@ -13,8 +13,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::catalog::{
-    CastMember, Episode, Genre, MediaType, SeasonDetail, SeasonSummary, TitleDetail, TitlePage,
-    TitleSummary, Video, VideoKind,
+    CastMember, Episode, ForYou, Genre, MediaType, SeasonDetail, SeasonSummary, TitleDetail,
+    TitlePage, TitleSummary, Video, VideoKind,
 };
 
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p/";
@@ -259,6 +259,20 @@ pub(crate) fn decode_page(
         page,
         total_pages: envelope.total_pages.unwrap_or(page),
         stale: false,
+    })
+}
+
+/// « Pour toi » : une page de titres européens, et qui les a choisis
+/// (`source` vaut `assistant` pour Claude ; absent ou autre : TMDB).
+pub(crate) fn decode_for_you(body: &[u8]) -> Option<ForYou> {
+    #[derive(Deserialize)]
+    struct Envelope {
+        source: Option<String>,
+    }
+    let envelope: Envelope = serde_json::from_slice(body).ok()?;
+    Some(ForYou {
+        page: decode_page(body, None, 1, Origin::European)?,
+        by_assistant: envelope.source.as_deref() == Some("assistant"),
     })
 }
 

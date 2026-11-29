@@ -89,7 +89,11 @@ actor LiveCatalogClient: CatalogClient {
     func personal(_ row: PersonalRow) async throws -> TitleList {
         try await call { core in
             switch row {
-            case .forYou: return try await TitleList(core: core.forYou())
+            case .forYou:
+                let forYou = try await core.forYou()
+                var list = TitleList(core: forYou.page)
+                list.byAssistant = forYou.byAssistant
+                return list
             case .recentlyOnPlex: return try await TitleList(core: core.recentlyAdded())
             }
         }

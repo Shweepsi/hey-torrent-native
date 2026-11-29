@@ -15,7 +15,15 @@ enum class Access {
 }
 
 /** Ce que l'interface affiche du compte connecté. */
-data class Profile(val firstName: String?, val isAdmin: Boolean, val access: Access = Access.Active)
+data class Profile(
+    val firstName: String?,
+    val isAdmin: Boolean,
+    val access: Access = Access.Active,
+    /** L'administrateur a relié ce compte à un compte Plex : l'accord ci-dessous peut se donner. */
+    val plexLinked: Boolean = false,
+    /** Accord donné pour l'envoi de l'historique Plex et de la watchlist à Claude. */
+    val aiConsent: Boolean = false,
+)
 
 /** Jeton d'identité obtenu de Google, à faire vérifier par le serveur. */
 data class IdentityCredential(
@@ -78,4 +86,7 @@ interface AccountGateway {
     suspend fun signOut()
 
     suspend fun deleteAccount()
+
+    /** Donne ou retire l'accord pour les titres choisis par Claude ; rend le profil à jour. */
+    suspend fun setAiConsent(granted: Boolean): Profile
 }

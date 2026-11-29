@@ -16,6 +16,10 @@ struct Profile: Equatable, Sendable {
     /// Compte rattaché à Apple : la suppression demande une nouvelle autorisation Apple.
     let hasApple: Bool
     var access: Access = .active
+    /// L'administrateur a relié ce compte à un compte Plex.
+    var plexLinked = false
+    /// Accord pour confier l'historique Plex à l'assistant.
+    var aiConsent = false
 }
 
 /// Fournisseur d'identité. Distinct de l'`IdentityProvider` du cœur, compilé
@@ -70,4 +74,6 @@ protocol AccountClient: Sendable {
     /// Toujours réussie : la session locale est effacée même sans réseau.
     func signOut() async
     func deleteAccount(appleAuthorizationCode: String?) async throws
+    /// Donne ou retire l'accord pour les choix de l'assistant.
+    func setAiConsent(_ granted: Bool) async throws -> Profile
 }
