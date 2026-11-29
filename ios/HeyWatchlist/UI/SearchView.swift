@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Onglet Rechercher (bulle séparée de la barre d'onglets, iOS 26) : les
-/// résultats se mettent à jour pendant la frappe.
+/// résultats se mettent à jour pendant la frappe. Le bouton de la barre envoie
+/// la phrase saisie à l'IA, qui propose des titres.
 struct SearchView: View {
     @Bindable var model: SearchModel
     let catalog: any CatalogClient
@@ -16,6 +17,16 @@ struct SearchView: View {
             }
             .navigationTitle("tab.search")
             .searchable(text: $model.query, prompt: Text("search.prompt"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        model.askAssistant()
+                    } label: {
+                        Label("search.ask", systemImage: "sparkle.magnifyingglass")
+                    }
+                    .disabled(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
             .titleDestination(client: catalog, zoom: zoom)
         }
     }
@@ -49,7 +60,11 @@ struct SearchView: View {
                 ContentUnavailableView {
                     Label("search.empty.title", systemImage: "magnifyingglass")
                 } description: {
-                    Text("search.empty.description \(model.query.trimmingCharacters(in: .whitespacesAndNewlines))")
+                    if model.asked {
+                        Text("search.ask.empty \(model.query.trimmingCharacters(in: .whitespacesAndNewlines))")
+                    } else {
+                        Text("search.empty.description \(model.query.trimmingCharacters(in: .whitespacesAndNewlines))")
+                    }
                 }
             }
         }
@@ -57,8 +72,16 @@ struct SearchView: View {
 
     private var results: some View {
         ScrollView {
-            TitleGrid(pager: model.pager, context: "search", zoom: zoom)
-                .padding(.vertical, 12)
+            VStack(alignment: .leading, spacing: 8) {
+                if model.asked {
+                    Label("search.ask.caption", systemImage: "sparkle.magnifyingglass")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                }
+                TitleGrid(pager: model.pager, context: "search", zoom: zoom)
+            }
+            .padding(.vertical, 12)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)

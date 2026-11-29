@@ -65,6 +65,17 @@ class ServersViewModelTest {
     }
 
     @Test
+    fun `retirer une source l'enregistre aussitôt`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply { remoteSettings = Result.success(remote) }
+        val model = ServersViewModel(gateway)
+        advanceUntilIdle()
+        model.removeSource("s1")
+        advanceUntilIdle()
+        assertEquals(emptyList<TorznabSource>(), gateway.saved?.sources)
+        assertEquals(false, model.uiState.value.dirty)
+    }
+
+    @Test
     fun `vider les demandes demande une confirmation`() = runTest(main.dispatcher) {
         val gateway = FakeAdminGateway()
         val model = ServersViewModel(gateway)

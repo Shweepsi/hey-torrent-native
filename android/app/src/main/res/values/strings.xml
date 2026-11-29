@@ -53,6 +53,7 @@
     <string name="shelf_chosen_for_you">Choisi pour toi</string>
     <string name="shelf_recently_on_plex">Arrivé récemment sur Plex</string>
     <string name="badge_on_plex">Sur Plex</string>
+    <string name="badge_waiting">En attente</string>
     <string name="shelf_trending">Tendances</string>
     <string name="shelf_now_playing">Au cinéma</string>
     <string name="shelf_upcoming">À venir</string>
@@ -68,7 +69,13 @@
     <string name="search_placeholder">Rechercher un film ou une série</string>
     <string name="search_label">Recherche de films et de séries</string>
     <string name="search_clear">Effacer la recherche</string>
-    <string name="search_hint">Saisissez le titre d’un film ou d’une série.</string>
+    <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez l’étoile pour demander à l’IA.</string>
+    <string name="search_ask">Demander à l’IA</string>
+    <string name="search_ask_caption">Proposé par Claude (IA d’Anthropic), qui ne reçoit que votre phrase.</string>
+    <string name="search_ask_no_results">Claude n’a rien trouvé pour «&#160;%1$s&#160;».</string>
+    <string name="ask_error_off">La recherche avec l’IA n’est pas disponible pour le moment.</string>
+    <string name="ask_error_busy">L’IA ne répond pas. Réessayez dans un instant.</string>
+    <string name="ask_error_limit">Limite du jour atteinte pour la recherche avec l’IA. Revenez demain.</string>
     <string name="search_no_results">Aucun résultat pour «&#160;%1$s&#160;».</string>
 
     <string name="detail_trailer">Bande-annonce</string>
@@ -85,6 +92,7 @@
     <string name="detail_similar">Titres similaires</string>
     <string name="detail_collection">De la même saga</string>
     <string name="detail_on_plex">Disponible sur Plex</string>
+    <string name="detail_open_in_plex">Ouvrir dans Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
@@ -138,12 +146,13 @@
     <string name="settings_hello_anonymous">Bonjour</string>
     <string name="settings_role_admin">Administrateur</string>
     <string name="settings_role_member">Invité</string>
+    <string name="settings_plex_account">Compte Plex : %1$s</string>
     <string name="settings_sign_out">Se déconnecter</string>
     <string name="settings_delete">Supprimer mon compte</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_privacy">Politique de confidentialité</string>
     <string name="settings_privacy_unavailable">Aucun navigateur pour ouvrir la page.</string>
-    <string name="settings_tmdb_notice">Données des films et séries : TMDB. Cette app utilise l’API de TMDB sans être approuvée ni certifiée par TMDB.</string>
+    <string name="settings_tmdb_notice">Utilise l’API de TMDB, sans approbation ni certification de TMDB.</string>
 
     <string name="delete_title">Supprimer votre compte ?</string>
     <string name="delete_body">Votre compte, votre watchlist et vos demandes seront effacés définitivement. Pour revenir, votre accès devra de nouveau être validé.</string>
@@ -185,10 +194,11 @@
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
 
     <string name="settings_ai_title">Choisi pour toi</string>
-    <string name="settings_ai_body">Avec votre accord, Claude (l’IA d’Anthropic) reçoit les titres que vous avez regardés sur Plex et ceux de votre watchlist, sans votre nom ni votre adresse, et choisit chaque semaine des titres qui pourraient vous plaire. Sans accord, rien ne lui est envoyé et les suggestions viennent de TMDB.</string>
+    <string name="settings_ai_body">Claude (l’IA d’Anthropic) choisit chaque semaine des titres pour vous, d’après ce que vous avez vu sur Plex et votre watchlist. Sans votre accord, rien ne lui est envoyé.</string>
     <string name="settings_ai_on">Activé</string>
     <string name="settings_ai_enable">Activer</string>
     <string name="settings_ai_disable">Désactiver</string>
+    <string name="consent_decline">Non merci</string>
     <string name="settings_push_title">Notifications</string>
     <string name="settings_push_body">Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex.</string>
     <string name="settings_push_unavailable">Les notifications ne sont pas disponibles dans cette version de l’app.</string>

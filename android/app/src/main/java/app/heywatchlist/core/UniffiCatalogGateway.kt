@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import uniffi.heywatchlist_core.AskException
 import uniffi.heywatchlist_core.Catalog
 import uniffi.heywatchlist_core.CatalogException
 import uniffi.heywatchlist_core.InternalException
@@ -55,6 +56,22 @@ class UniffiCatalogGateway(
         call { core ->
             core.season(tvId.coerceAtLeast(0L).toULong(), number.coerceAtLeast(0).toUInt()).toSeasonDetail()
         }
+
+    override suspend fun ask(query: String): TitlePage =
+        call { core ->
+            try {
+                core.ask(query).toPage()
+            } catch (error: AskException) {
+                throw CatalogFailureException(error.toFailure(), error)
+            }
+        }
+
+    override suspend fun plexLink(kind: MediaKind, id: Long): String? = try {
+        call { core -> core.plexLink(kind.toCore(), id.coerceAtLeast(0L).toULong()) }
+    } catch (error: CatalogFailureException) {
+        // Sans lien, la fiche se passe du bouton.
+        null
+    }
 
     /** Exécute un appel au cœur hors du fil principal et traduit ses erreurs. */
     private suspend fun <T> call(block: suspend (Catalog) -> T): T = withContext(dispatcher) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,11 +39,24 @@ import uniffi.heywatchlist_core.AccountException
 
 /**
  * Premier déploiement du serveur : le code d'amorçage (gardé dans hey-kit)
- * fait de ce compte en attente l'administrateur. Sans effet ensuite.
+ * fait de ce compte en attente l'administrateur. Montrée seulement tant
+ * qu'aucun administrateur n'existe (le serveur le dit) : ensuite, l'accès
+ * passe par l'approbation dans Accès, et la carte disparaît.
  */
 @Composable
 fun BootstrapCard(gateway: AccountGateway, onProfileChanged: (Profile) -> Unit) {
     val uniffi = gateway as? UniffiAccountGateway ?: return
+    // Sans réponse du serveur, on ne montre rien : le code ne sert qu'au tout premier compte.
+    var claimable by remember { mutableStateOf(false) }
+    LaunchedEffect(uniffi) {
+        claimable = try {
+            val account = uniffi.account()
+            uniffi.call { account.adminClaimable() }
+        } catch (_: AccountFailureException) {
+            false
+        }
+    }
+    if (!claimable) return
     val scope = rememberCoroutineScope()
     var code by rememberSaveable { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }

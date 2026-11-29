@@ -107,6 +107,13 @@ pub(crate) enum ApiFailure {
     Unexpected,
     /// Défaillance interne.
     Internal,
+    /// Claude n'est pas réglé, ou sa clé est refusée
+    /// (`assistant_not_configured`, `assistant_auth_failed`).
+    AssistantOff,
+    /// Claude ne répond pas pour l'instant (`assistant_unavailable`).
+    AssistantBusy,
+    /// Limite d'usage atteinte (`rate_limited`).
+    LimitReached,
 }
 
 impl From<AccountError> for ApiFailure {
@@ -136,6 +143,9 @@ fn read_failure(status: u16, code: Option<&str>) -> ApiFailure {
         Some("unauthorized" | "session_expired") => ApiFailure::SignedOut,
         Some("not_found") => ApiFailure::NotFound,
         Some("provider_unavailable") => ApiFailure::Unavailable,
+        Some("assistant_not_configured" | "assistant_auth_failed") => ApiFailure::AssistantOff,
+        Some("assistant_unavailable") => ApiFailure::AssistantBusy,
+        Some("rate_limited") => ApiFailure::LimitReached,
         // Accès en attente ou retiré : l'app relit le profil et change d'écran.
         Some("invalid_request" | "forbidden" | "access_pending" | "access_refused") => {
             ApiFailure::Rejected
@@ -205,6 +215,22 @@ pub(crate) struct WireUser {
     pub plex_linked: bool,
     #[serde(default)]
     pub ai_consent: bool,
+    /// Absent d'un vieux serveur : pas encore répondu.
+    #[serde(default)]
+    pub ai_consent_answered: bool,
+    /// Absents d'un vieux serveur : rien à afficher.
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub plex_account_name: Option<String>,
+}
+
+/// Texte non vide, sans espaces autour.
+fn nonblank(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
 }
 
 impl WireUser {
@@ -218,6 +244,10 @@ impl WireUser {
             has_apple: self.providers.iter().any(|p| p == "apple"),
             plex_linked: self.plex_linked,
             ai_consent: self.ai_consent,
+            ai_consent_answered: self.ai_consent_answered,
+            email: nonblank(self.email.as_deref()),
+            plex_account_name: nonblank(self.plex_account_name.as_deref())
+                .filter(|_| self.plex_linked),
             access: match self.status.as_deref() {
                 None | Some("active") => AccessStatus::Active,
                 Some("refused") => AccessStatus::Refused,
@@ -329,6 +359,26 @@ mod tests {
     }
 
     #[test]
+    fn read_failures_name_the_assistant_and_the_limit() {
+        assert_eq!(
+            read_failure(409, Some("assistant_not_configured")),
+            ApiFailure::AssistantOff
+        );
+        assert_eq!(
+            read_failure(502, Some("assistant_auth_failed")),
+            ApiFailure::AssistantOff
+        );
+        assert_eq!(
+            read_failure(503, Some("assistant_unavailable")),
+            ApiFailure::AssistantBusy
+        );
+        assert_eq!(
+            read_failure(429, Some("rate_limited")),
+            ApiFailure::LimitReached
+        );
+    }
+
+    #[test]
     fn read_failures_distinguish_not_found() {
         assert_eq!(read_failure(404, Some("not_found")), ApiFailure::NotFound);
         assert_eq!(
@@ -393,8 +443,14 @@ mod tests {
             status: None,
             plex_linked: false,
             ai_consent: false,
+            ai_consent_answered: false,
+            email: Some("  ".into()),
+            plex_account_name: Some("Zoé".into()),
         };
         let profile = user.profile();
+        assert_eq!(profile.email, None);
+        // Sans lien, aucun nom Plex n'est montré.
+        assert_eq!(profile.plex_account_name, None);
         assert_eq!(profile.role, UserRole::Member);
         assert_eq!(profile.display_name, None);
         assert!(!profile.has_apple);
@@ -412,7 +468,13 @@ mod tests {
             status: Some(status.into()),
             plex_linked: true,
             ai_consent: false,
+            ai_consent_answered: true,
+            email: Some(" zoe@example.com ".into()),
+            plex_account_name: Some("Zoé".into()),
         };
+        let profile = with("active").profile();
+        assert_eq!(profile.email.as_deref(), Some("zoe@example.com"));
+        assert_eq!(profile.plex_account_name.as_deref(), Some("Zoé"));
         assert_eq!(with("active").profile().access, AccessStatus::Active);
         assert_eq!(with("pending").profile().access, AccessStatus::Pending);
         assert_eq!(with("refused").profile().access, AccessStatus::Refused);

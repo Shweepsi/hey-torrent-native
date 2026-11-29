@@ -9,7 +9,7 @@ import app.heywatchlist.core.Profile
 /**
  * Édition admin : ajoute dans Réglages l'entrée de l'espace admin (l'adresse
  * des webhooks Plex est dans Serveurs), et sur l'écran d'attente le code
- * d'amorçage.
+ * d'amorçage, tant qu'aucun administrateur n'existe.
  */
 object EditionContent {
     @Composable

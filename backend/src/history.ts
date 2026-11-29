@@ -106,6 +106,9 @@ export async function setAiConsent(request: Request, env: Env, now: number): Pro
   const claims = await authenticate(request, env, now);
   const granted = (await readJson(request)).granted;
   if (typeof granted !== "boolean") throw new ApiError("invalid_request");
+  await env.DB.prepare("UPDATE users SET ai_consent_answered_at = COALESCE(ai_consent_answered_at, ?1) WHERE id = ?2")
+    .bind(now, claims.userId)
+    .run();
   if (granted) {
     // Un accord déjà donné garde sa date ; Claude passe au prochain passage horaire.
     await env.DB.prepare(

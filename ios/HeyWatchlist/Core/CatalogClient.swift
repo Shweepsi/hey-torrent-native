@@ -157,4 +157,9 @@ protocol CatalogClient: Sendable {
     func personal(_ row: PersonalRow) async throws -> TitleList
     func sheet(of ref: TitleRef) async throws -> TitleSheet
     func season(of series: Int, number: Int) async throws -> SeasonEpisodes
+    /// Recherche avec l'IA : la phrase part chez Claude (clé de
+    /// l'administrateur), qui propose des titres, en une seule page.
+    func ask(_ query: String) async throws -> TitleList
+    /// Lien vers le titre dans Plex ; `nil` quand il n'y en a pas.
+    func plexLink(for ref: TitleRef) async -> URL?
 }

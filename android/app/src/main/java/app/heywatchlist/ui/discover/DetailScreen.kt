@@ -288,6 +288,7 @@ private fun DetailList(
                 onAdd = onAddToWatchlist,
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
+                plexLink = (state as? DetailUiState.Loaded)?.plexLink,
                 // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
                 trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
                     { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }

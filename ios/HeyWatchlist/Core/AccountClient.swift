@@ -20,6 +20,12 @@ struct Profile: Equatable, Sendable {
     var plexLinked = false
     /// Accord pour confier l'historique Plex à l'assistant.
     var aiConsent = false
+    /// Déjà répondu (oui ou non) à la demande d'accord : elle ne s'ouvre plus d'elle-même.
+    var aiConsentAnswered = false
+    /// Adresse e-mail du compte, si le fournisseur en a donné une.
+    var email: String?
+    /// Nom du compte Plex relié par l'administrateur.
+    var plexAccountName: String?
 }
 
 /// Fournisseur d'identité. Distinct de l'`IdentityProvider` du cœur, compilé

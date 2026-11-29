@@ -1,5 +1,20 @@
 package app.heywatchlist.ui.watchlist
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -35,6 +51,7 @@ import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
@@ -46,7 +63,8 @@ import app.heywatchlist.ui.theme.HeyTheme
  * saisons attend). [busy] : un changement part. [trailer] : bouton de
  * bande-annonce (`compact` : moitié de rangée), posé à gauche de l'ajout, ou
  * en pleine largeur sous l'état de la demande une fois le titre dans la
- * watchlist.
+ * watchlist. [plexLink] : lien « Ouvrir dans Plex » d'un titre présent sur
+ * Plex. Le passage au choix des saisons (et le retour) est animé.
  */
 @Composable
 fun WatchlistPanel(
@@ -58,6 +76,7 @@ fun WatchlistPanel(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
+    plexLink: String? = null,
 ) {
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
     val isSeries = title.kind == MediaKind.Tv
@@ -65,47 +84,106 @@ fun WatchlistPanel(
     val showPicker = picking && isSeries && choices.isNotEmpty()
     // Un film déjà sur Plex ne se demande pas. Une série, si : elle y est dès son premier épisode.
     val alreadyOnPlex = entry == null && title.onPlex && !isSeries
+    val mode = when {
+        showPicker -> PanelMode.Picker
+        alreadyOnPlex -> PanelMode.OnPlex
+        entry == null -> PanelMode.Add
+        else -> PanelMode.InList(entry)
+    }
+    val animations = rememberAnimationsEnabled()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when {
-            showPicker -> SeasonPicker(
-                seasons = choices,
-                initial = entry?.seasons,
-                busy = busy,
-                onSubmit = { chosen ->
-                    picking = false
-                    onAdd(chosen)
-                },
-                onCancel = { picking = false },
-            )
-
-            alreadyOnPlex -> OnPlexNotice()
-
-            // Deux moitiés égales ; à côté de la bande-annonce, l'ajout prend son libellé court.
-            entry == null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                trailer?.invoke(true, Modifier.weight(1f))
-                HeyButton(
-                    text = stringResource(if (trailer != null) R.string.watchlist_add_short else R.string.watchlist_add),
-                    compact = trailer != null,
-                    icon = HeyIcons.Plus,
-                    enabled = !busy && !(isSeries && seasons == null),
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        // Une série sans saison connue se demande entière.
-                        if (isSeries && choices.isNotEmpty()) picking = true else onAdd(null)
+        // Le choix des saisons s'ouvre (et se referme) en glissant : fondu et hauteur animée.
+        AnimatedContent(
+            targetState = mode,
+            contentKey = { it::class },
+            transitionSpec = { panelTransition(animations) },
+            label = "watchlist-panel",
+        ) { shown ->
+            when (shown) {
+                PanelMode.Picker -> SeasonPicker(
+                    seasons = choices,
+                    initial = entry?.seasons,
+                    busy = busy,
+                    onSubmit = { chosen ->
+                        picking = false
+                        onAdd(chosen)
                     },
+                    onCancel = { picking = false },
+                )
+
+                PanelMode.OnPlex -> OnPlexNotice()
+
+                // Deux moitiés égales ; à côté de la bande-annonce, l'ajout prend son libellé court.
+                PanelMode.Add -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    trailer?.invoke(true, Modifier.weight(1f))
+                    HeyButton(
+                        text = stringResource(if (trailer != null) R.string.watchlist_add_short else R.string.watchlist_add),
+                        compact = trailer != null,
+                        icon = HeyIcons.Plus,
+                        enabled = !busy && !(isSeries && seasons == null),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            // Une série sans saison connue se demande entière.
+                            if (isSeries && choices.isNotEmpty()) picking = true else onAdd(null)
+                        },
+                    )
+                }
+
+                is PanelMode.InList -> InWatchlist(
+                    entry = shown.entry,
+                    busy = busy,
+                    canEditSeasons = isSeries && choices.isNotEmpty(),
+                    onEditSeasons = { picking = true },
+                    onRemove = onRemove,
                 )
             }
-
-            else -> InWatchlist(
-                entry = entry,
-                busy = busy,
-                canEditSeasons = isSeries && choices.isNotEmpty(),
-                onEditSeasons = { picking = true },
-                onRemove = onRemove,
-            )
         }
+        if (title.onPlex && plexLink != null) OpenInPlexButton(plexLink)
         if (entry != null || showPicker || alreadyOnPlex) trailer?.invoke(false, Modifier.fillMaxWidth())
     }
+}
+
+/** Ce que montre le panneau ; seul un changement de genre est animé, pas un changement d'état. */
+private sealed interface PanelMode {
+    data object Picker : PanelMode
+
+    data object OnPlex : PanelMode
+
+    data object Add : PanelMode
+
+    data class InList(val entry: WatchlistEntry) : PanelMode
+}
+
+/** Fondu enchaîné court et hauteur animée ; rien sans les animations du système. */
+private fun panelTransition(animations: Boolean): ContentTransform {
+    if (!animations) return EnterTransition.None togetherWith ExitTransition.None
+    return (fadeIn(tween(PANEL_FADE_IN_MILLIS, delayMillis = PANEL_FADE_OUT_MILLIS)) + expandVertically(tween(PANEL_SIZE_MILLIS)))
+        .togetherWith(fadeOut(tween(PANEL_FADE_OUT_MILLIS)))
+        .using(SizeTransform(clip = false) { _, _ -> tween(PANEL_SIZE_MILLIS, easing = FastOutSlowInEasing) })
+}
+
+private const val PANEL_FADE_OUT_MILLIS = 90
+private const val PANEL_FADE_IN_MILLIS = 210
+private const val PANEL_SIZE_MILLIS = 300
+
+/** Ouvre le titre dans Plex : l'app Plex si elle prend le lien, sinon le navigateur. */
+@Composable
+private fun OpenInPlexButton(url: String) {
+    val context = LocalContext.current
+    val unavailable = stringResource(R.string.settings_privacy_unavailable)
+    HeyButton(
+        text = stringResource(R.string.detail_open_in_plex),
+        icon = HeyIcons.Play,
+        kind = HeyButtonKind.Secondary,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
 }
 
 /** Encart « Disponible sur Plex », à la place du bouton d'ajout. */

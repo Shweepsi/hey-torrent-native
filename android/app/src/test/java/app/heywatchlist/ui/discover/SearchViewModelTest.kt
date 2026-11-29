@@ -283,4 +283,46 @@ class SearchViewModelTest {
 
         assertEquals(listOf("matrix" to 1), catalog.searchCalls)
     }
+
+    @Test
+    fun askingTheAssistantSendsTheSentenceAndMarksTheResults() = runTest(main.dispatcher) {
+        catalog.onAsk = { pageOf(titleOf(1), titleOf(2), titleOf(1)) }
+        val viewModel = SearchViewModel(catalog)
+        viewModel.askAssistant()
+        assertTrue("rien à demander sans phrase", catalog.askCalls.isEmpty())
+
+        viewModel.onQueryChange("  un thriller nordique ")
+        viewModel.askAssistant()
+        advanceUntilIdle()
+        assertEquals(listOf("un thriller nordique"), catalog.askCalls)
+        // La recherche ordinaire qui attendait la fin de la frappe ne part pas.
+        assertTrue(catalog.searchCalls.isEmpty())
+        val results = results(viewModel)
+        assertTrue(results.byAssistant)
+        assertNull(results.nextPage)
+        assertEquals(listOf(1L, 2L), results.titles.map { it.id })
+    }
+
+    @Test
+    fun anAssistantFailureIsRetriedWithTheAssistant() = runTest(main.dispatcher) {
+        var limit = true
+        catalog.onAsk = { if (limit) failing(CatalogFailure.AskLimitReached) else pageOf(titleOf(3)) }
+        val viewModel = SearchViewModel(catalog)
+        viewModel.onQueryChange("drôle")
+        viewModel.askAssistant()
+        advanceUntilIdle()
+        assertEquals(SearchState.Failed(CatalogFailure.AskLimitReached), viewModel.uiState.value.state)
+
+        limit = false
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(2, catalog.askCalls.size)
+        assertTrue(results(viewModel).byAssistant)
+
+        // Une nouvelle frappe revient à la recherche ordinaire.
+        viewModel.onQueryChange("drôles")
+        advanceUntilIdle()
+        assertEquals(listOf("drôles" to 1), catalog.searchCalls)
+        assertFalse(results(viewModel).byAssistant)
+    }
 }

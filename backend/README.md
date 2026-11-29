@@ -89,10 +89,11 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/config` | libre | Identifiants publics des clients Google (`google_web_client_id`, `google_ios_client_id`, ou `null`) |
 | `GET /v1/posters` | libre | Chemins des affiches en tendance de la semaine (`{"posters": ["/abc.jpg", …]}`, 24 au plus), pour le décor de l’écran de connexion ; même cache d’une heure que le relais TMDB |
 | `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : `status: "pending"`) |
+| `GET /v1/auth/bootstrap` | jeton d'accès, tout état | `{claimable}` : vrai tant qu'aucun administrateur n'existe (l'APK admin n'affiche le code qu'alors) |
 | `POST /v1/auth/bootstrap` | jeton d'accès, tout état | `{code}` : premier administrateur, tant qu'il n'y en a aucun → `{user}` ; sinon `403 forbidden` |
 | `POST /v1/auth/refresh` | jeton de rafraîchissement | Nouveaux jetons |
 | `POST /v1/auth/sign-out` | jeton de rafraîchissement | Ferme la session (204) |
-| `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `pending`, `refused`), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent` |
+| `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `pending`, `refused`), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent`, `ai_consent_answered` (déjà répondu à la demande), `email` (adresse du compte, si connue), `plex_account_name` (compte Plex relié) |
 | `DELETE /v1/me` | jeton d'accès, tout état | Supprime le compte ; `{apple_authorization_code?}` |
 | `PUT /v1/me/ai-consent` | jeton d'accès | `{granted}` : accord pour envoyer l'historique Plex et la watchlist à Claude ; le retirer efface les choix gardés → `{user}` |
 | `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande |
@@ -106,7 +107,9 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/tmdb/<chemin>` | jeton d'accès | Relais du catalogue TMDB : liste blanche de chemins et de paramètres (voir « Relais TMDB »), réponse TMDB telle quelle |
 | `GET /v1/library` | jeton d'accès | `{"movie": [id…], "tv": [id…]}` : identifiants TMDB des titres présents sur Plex (badge « Sur Plex ») |
 | `GET /v1/library/recent` | jeton d'accès | `{results}` : les 20 derniers titres ajoutés à Plex, au format d'une liste TMDB (chaque titre avec `media_type`) ; gardé 1 h |
+| `GET /v1/library/link?media_type=movie\|tv&id=<id>` | jeton d'accès | `{url}` : lien app.plex.tv vers le titre dans Plex ; 404 si le titre n'y est pas ou si l'identifiant du serveur n'est pas encore connu |
 | `GET /v1/discover/for-you` | jeton d'accès | `{source, results}` : `source: "assistant"` quand le compte est relié à Plex, a donné son accord et que Claude a déjà choisi (15 titres au plus, sans ceux vus ou demandés depuis) ; sinon `source: "tmdb"`, 30 titres au plus recommandés par TMDB à partir des 5 derniers ajouts de la watchlist et des 5 derniers titres vus sur Plex, sans ceux déjà vus ou dans la watchlist |
+| `POST /v1/discover/ask` | jeton d'accès | `{query}` (200 caractères au plus) : la phrase seule part chez Claude (clé de l'administrateur) → `{page, total_pages, results}`, 12 titres au plus retrouvés sur TMDB ; 20 par compte et par 24 h (`rate_limited`), `assistant_not_configured` sans clé |
 | `GET /v1/admin/requests?status=open\|all\|requested\|in_progress\|available\|refused` | administrateur | Demandes de tous les comptes, avec leurs abonnés et saisons (`open` par défaut : demandées puis en cours, les plus anciennes d'abord) |
 | `POST /v1/admin/requests/<id>/start` | administrateur | `{release_title, torrent_hash?}` : passe la demande « en cours » |
 | `POST /v1/admin/requests/<id>/refuse` | administrateur | `{reason?}` (200 caractères au plus) : refuse la demande |

@@ -1,5 +1,6 @@
 package app.heywatchlist.core
 
+import uniffi.heywatchlist_core.AskException
 import uniffi.heywatchlist_core.CastMember as CoreCastMember
 import uniffi.heywatchlist_core.CatalogException
 import uniffi.heywatchlist_core.Episode as CoreEpisode
@@ -140,6 +141,18 @@ internal fun CatalogException.toFailure(): CatalogFailure = when (this) {
     is CatalogException.Server -> CatalogFailure.Server
     is CatalogException.Unexpected,
     is CatalogException.Internal,
+    -> CatalogFailure.Unknown
+}
+
+internal fun AskException.toFailure(): CatalogFailure = when (this) {
+    is AskException.Network -> CatalogFailure.Network
+    is AskException.SignedOut -> CatalogFailure.SignedOut
+    is AskException.NotAvailable -> CatalogFailure.AssistantOff
+    is AskException.Busy -> CatalogFailure.AssistantBusy
+    is AskException.LimitReached -> CatalogFailure.AskLimitReached
+    is AskException.EmptyQuery,
+    is AskException.Unexpected,
+    is AskException.Internal,
     -> CatalogFailure.Unknown
 }
 

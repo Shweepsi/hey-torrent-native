@@ -19,6 +19,8 @@ final class DetailModel {
     private(set) var state: Loadable<TitleSheet> = .loading
     /// Saison dont la feuille est ouverte ; `nil` la ferme.
     var season: SeasonSelection?
+    /// Lien « Ouvrir dans Plex » d'un titre présent sur Plex, lu avec la fiche.
+    private(set) var plexLink: URL?
 
     private let client: any CatalogClient
     @ObservationIgnored private var started = false
@@ -63,6 +65,9 @@ final class DetailModel {
                 self.state = .loaded(try await self.client.sheet(of: self.title.ref))
             } catch {
                 self.state = .failed(CatalogFailure(error))
+            }
+            if self.title.onPlex || self.shownTitle.onPlex, self.plexLink == nil {
+                self.plexLink = await self.client.plexLink(for: self.title.ref)
             }
         }
     }

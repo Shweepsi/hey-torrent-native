@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,7 +52,11 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
                     .aspectRatio(POSTER_ASPECT_RATIO)
                     .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
             )
-            if (title.onPlex) OnPlexBadge(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+            val badge = Modifier.align(Alignment.TopStart).padding(6.dp)
+            when {
+                title.onPlex -> OnPlexBadge(modifier = badge)
+                title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
+            }
         }
         // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
         // défile, une carte à titre court puis une à deux lignes feraient sinon sauter la rangée.
@@ -82,11 +88,29 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
 private val LegendGap = 2.dp
 
 /**
+ * Clés ([Title.key]) des titres demandés par la personne et pas encore
+ * disponibles (demandés ou en cours) : leur affiche porte « En attente ».
+ * Fournies par l'écran principal, d'après la watchlist.
+ */
+val LocalWaitingTitles = compositionLocalOf { emptySet<String>() }
+
+/**
  * Pastille « Sur Plex » posée sur une affiche : fond sombre opaque, jamais de
  * texte à même l'image, et sans flou (elle se répète dans des listes).
  */
 @Composable
 fun OnPlexBadge(modifier: Modifier = Modifier) {
+    PosterBadge(icon = HeyIcons.Check, text = stringResource(R.string.badge_on_plex), modifier = modifier)
+}
+
+/** Pastille « En attente », même style que « Sur Plex » : titre demandé, pas encore disponible. */
+@Composable
+fun WaitingBadge(modifier: Modifier = Modifier) {
+    PosterBadge(icon = HeyIcons.Clock, text = stringResource(R.string.badge_waiting), modifier = modifier)
+}
+
+@Composable
+private fun PosterBadge(icon: ImageVector, text: String, modifier: Modifier) {
     Row(
         modifier = modifier
             .clip(HeyTheme.shapes.pill)
@@ -95,8 +119,8 @@ fun OnPlexBadge(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = OnScrim, iconSize = 12.dp)
-        HeyText(text = stringResource(R.string.badge_on_plex), style = HeyTheme.typography.caption, color = OnScrim, maxLines = 1)
+        HeyIcon(icon = icon, contentDescription = null, tint = OnScrim, iconSize = 12.dp)
+        HeyText(text = text, style = HeyTheme.typography.caption, color = OnScrim, maxLines = 1)
     }
 }
 

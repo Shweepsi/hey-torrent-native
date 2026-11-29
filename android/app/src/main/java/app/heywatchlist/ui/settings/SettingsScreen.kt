@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.heywatchlist.BuildConfig
@@ -52,7 +53,7 @@ import app.heywatchlist.ui.components.underBars
 import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.privacyPolicyUrl
 
-/** Réglages : prénom du compte, déconnexion, suppression du compte, version, mentions. */
+/** Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, mentions. */
 @Composable
 fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) {
     // Adresse construite par le cœur ; absente si le serveur n'est pas réglé.
@@ -130,6 +131,24 @@ private fun SettingsPage(
                         text = stringResource(if (state.profile.isAdmin) R.string.settings_role_admin else R.string.settings_role_member),
                         color = HeyTheme.colors.onBackgroundMuted,
                     )
+                    state.profile.email?.let { email ->
+                        HeyText(
+                            text = email,
+                            style = HeyTheme.typography.caption,
+                            color = HeyTheme.colors.onBackgroundMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    state.profile.plexAccountName?.let { name ->
+                        HeyText(
+                            text = stringResource(R.string.settings_plex_account, name),
+                            style = HeyTheme.typography.caption,
+                            color = HeyTheme.colors.onBackgroundMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

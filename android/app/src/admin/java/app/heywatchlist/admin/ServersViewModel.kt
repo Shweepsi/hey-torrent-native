@@ -247,9 +247,15 @@ class ServersViewModel(private val gateway: AdminGateway) : ViewModel() {
         }
     }
 
+    /**
+     * Retire la source et enregistre tout de suite : sans enregistrement, la
+     * copie du serveur la ramenait à la prochaine ouverture de Serveurs, et la
+     * recherche automatique continuait de l'utiliser.
+     */
     fun removeSource(id: String) {
         edit { current -> current.copy(sources = current.sources.filterNot { it.id == id }) }
         _uiState.update { it.copy(sourceTests = it.sourceTests - id) }
+        save()
     }
 
     fun testSource(id: String) {

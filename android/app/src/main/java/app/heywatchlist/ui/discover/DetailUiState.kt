@@ -15,12 +15,14 @@ sealed interface DetailUiState {
 
     /**
      * [expandedSeason] : saison dont on voit les épisodes. [seasons] garde les
-     * épisodes déjà lus, par numéro de saison.
+     * épisodes déjà lus, par numéro de saison. [plexLink] : lien qui ouvre le
+     * titre dans Plex, lu ensuite pour un titre présent sur Plex.
      */
     data class Loaded(
         val detail: TitleDetail,
         val expandedSeason: Int? = null,
         val seasons: Map<Int, SeasonState> = emptyMap(),
+        val plexLink: String? = null,
     ) : DetailUiState {
         override val preview: Title get() = detail.summary
     }

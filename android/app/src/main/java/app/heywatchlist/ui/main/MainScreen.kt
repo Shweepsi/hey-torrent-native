@@ -47,10 +47,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.heywatchlist.R
 import app.heywatchlist.core.CatalogGateway
+import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.WatchlistFailure
 import app.heywatchlist.core.WatchlistGateway
@@ -62,6 +64,7 @@ import app.heywatchlist.ui.components.GlassTab
 import app.heywatchlist.ui.components.GlassTabBar
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.LocalTabBarSpace
+import app.heywatchlist.ui.components.LocalWaitingTitles
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.discover.DetailScreen
 import app.heywatchlist.ui.discover.DetailViewModel
@@ -74,6 +77,7 @@ import app.heywatchlist.ui.discover.GenreScreen
 import app.heywatchlist.ui.discover.GenreViewModel
 import app.heywatchlist.ui.discover.SearchScreen
 import app.heywatchlist.ui.discover.SearchViewModel
+import app.heywatchlist.ui.settings.AiConsentSheet
 import app.heywatchlist.ui.settings.SettingsScreen
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistScreen
@@ -119,6 +123,23 @@ fun MainScreen(
     // À chaque arrivée sur les onglets (connexion, retour de l'app) : copie locale, puis synchronisation.
     LaunchedEffect(watchlist) { watchlist.open() }
     WatchlistMessages(watchlist)
+    // Retour dans l'app : le profil est relu (l'administrateur a pu relier le compte à Plex entre-temps).
+    LifecycleResumeEffect(accountViewModel) {
+        accountViewModel.refreshProfile()
+        onPauseOrDispose { }
+    }
+    // Accord pour « Choisi pour toi » : demandé de lui-même une fois le compte relié à Plex, jusqu'à une réponse.
+    var consentLater by rememberSaveable { mutableStateOf(false) }
+    if (state.profile.plexLinked && !state.profile.aiConsentAnswered && !consentLater) {
+        AiConsentSheet(busy = state.busy, onAnswer = accountViewModel::setAiConsent, onLater = { consentLater = true })
+    }
+    // Titres demandés pas encore disponibles : pastille « En attente » sur leurs affiches.
+    val watchlistState by watchlist.uiState.collectAsStateWithLifecycle()
+    val waiting = remember(watchlistState.entries) {
+        watchlistState.entries
+            .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }
+            .mapTo(mutableSetOf()) { it.key }
+    }
     // Un écran quitté ne garde pas son état sauvegardé (défilement, saisie) : sans cela il s'accumulerait.
     val openIds = remember { mutableSetOf<String>() }
     LaunchedEffect(stack) {
@@ -130,35 +151,37 @@ fun MainScreen(
 
     if (stack.isNotEmpty()) BackHandler { navigator.back() }
     val animations = rememberAnimationsEnabled()
-    AnimatedContent(
-        targetState = Shown(stack.lastOrNull(), stack.size),
-        contentKey = { it.entry?.id },
-        transitionSpec = { stackTransition(forward = targetState.depth > initialState.depth, animations = animations) },
-        label = "stack",
-    ) { shown ->
-        val entry = shown.entry
-        if (entry != null) {
-            savedStates.SaveableStateProvider(entryStateKey(entry.id)) {
-                OpaqueScreen {
-                    DiscoverEntryScreen(entry = entry, catalog = catalog, watchlist = watchlist, navigator = navigator)
+    CompositionLocalProvider(LocalWaitingTitles provides waiting) {
+        AnimatedContent(
+            targetState = Shown(stack.lastOrNull(), stack.size),
+            contentKey = { it.entry?.id },
+            transitionSpec = { stackTransition(forward = targetState.depth > initialState.depth, animations = animations) },
+            label = "stack",
+        ) { shown ->
+            val entry = shown.entry
+            if (entry != null) {
+                savedStates.SaveableStateProvider(entryStateKey(entry.id)) {
+                    OpaqueScreen {
+                        DiscoverEntryScreen(entry = entry, catalog = catalog, watchlist = watchlist, navigator = navigator)
+                    }
                 }
-            }
-        } else {
-            TabsScaffold(selected = tab, onSelect = { tab = it }) { shownTab ->
-                savedStates.SaveableStateProvider(shownTab.name) {
-                    when (shownTab) {
-                        Tab.Discover -> DiscoverScreen(
-                            viewModel = discover,
-                            onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
-                            onOpenSearch = { navigator.open(DiscoverDestination.Search) },
-                            onOpenGenre = { navigator.open(DiscoverDestination.GenreTitles(it)) },
-                        )
+            } else {
+                TabsScaffold(selected = tab, onSelect = { tab = it }) { shownTab ->
+                    savedStates.SaveableStateProvider(shownTab.name) {
+                        when (shownTab) {
+                            Tab.Discover -> DiscoverScreen(
+                                viewModel = discover,
+                                onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
+                                onOpenSearch = { navigator.open(DiscoverDestination.Search) },
+                                onOpenGenre = { navigator.open(DiscoverDestination.GenreTitles(it)) },
+                            )
 
-                        Tab.Watchlist -> WatchlistScreen(
-                            viewModel = watchlist,
-                            onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
-                        )
-                        Tab.Settings -> SettingsScreen(state = state, viewModel = accountViewModel)
+                            Tab.Watchlist -> WatchlistScreen(
+                                viewModel = watchlist,
+                                onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
+                            )
+                            Tab.Settings -> SettingsScreen(state = state, viewModel = accountViewModel)
+                        }
                     }
                 }
             }

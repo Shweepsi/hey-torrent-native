@@ -263,4 +263,21 @@ class AccountViewModelTest {
         advanceUntilIdle()
         assertEquals(AccountUiState.SignedIn(linked, "0.2.0", errorRes = R.string.error_network), viewModel.uiState.value)
     }
+
+    @Test
+    fun aReturnToTheAppRereadsTheProfile() = runTest(dispatcher) {
+        var linked = false
+        val gateway = FakeGateway(stored = camille, refreshed = { camille.copy(plexLinked = linked, plexAccountName = "cam".takeIf { linked }) })
+        val viewModel = AccountViewModel(gateway)
+        advanceUntilIdle()
+        assertEquals(false, (viewModel.uiState.value as AccountUiState.SignedIn).profile.plexLinked)
+
+        // L'administrateur relie le compte à Plex pendant que l'app est en arrière-plan.
+        linked = true
+        viewModel.refreshProfile()
+        advanceUntilIdle()
+        val profile = (viewModel.uiState.value as AccountUiState.SignedIn).profile
+        assertTrue(profile.plexLinked && !profile.aiConsentAnswered)
+        assertEquals("cam", profile.plexAccountName)
+    }
 }

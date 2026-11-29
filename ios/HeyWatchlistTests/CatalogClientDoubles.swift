@@ -101,6 +101,7 @@ actor FakeCatalogClient: CatalogClient {
     typealias SheetHandler = @Sendable (TitleRef) async throws -> TitleSheet
     typealias SeasonHandler = @Sendable (Int, Int) async throws -> SeasonEpisodes
     typealias GenresHandler = @Sendable (TitleKind) async throws -> [TitleGenre]
+    typealias AskHandler = @Sendable (String) async throws -> TitleList
 
     private var shelfHandler: ShelfHandler = { shelf, _ in
         let index = DiscoverShelf.allCases.firstIndex(of: shelf) ?? 0
@@ -114,6 +115,8 @@ actor FakeCatalogClient: CatalogClient {
     private var personalHandler: PersonalHandler = { _ in .sample([]) }
     private var sheetHandler: SheetHandler = { ref in .sample(ref) }
     private var seasonHandler: SeasonHandler = { _, number in .sample(number) }
+    private var askHandler: AskHandler = { _ in .sample([7, 8]) }
+    private var plexLinks: [TitleRef: URL] = [:]
 
     private(set) var shelfCalls: [DiscoverShelf] = []
     private(set) var genreCalls: [TitleKind] = []
@@ -122,6 +125,7 @@ actor FakeCatalogClient: CatalogClient {
     private(set) var personalCalls: [PersonalRow] = []
     private(set) var sheetCalls: [TitleRef] = []
     private(set) var seasonCalls: [SeasonCall] = []
+    private(set) var askCalls: [String] = []
 
     func set(shelf: @escaping ShelfHandler) { shelfHandler = shelf }
     func set(genres: Result<[TitleGenre], CatalogFailure>) { genresHandler = { _ in try genres.get() } }
@@ -130,6 +134,8 @@ actor FakeCatalogClient: CatalogClient {
     func set(personal: @escaping PersonalHandler) { personalHandler = personal }
     func set(sheet: @escaping SheetHandler) { sheetHandler = sheet }
     func set(season: @escaping SeasonHandler) { seasonHandler = season }
+    func set(ask: @escaping AskHandler) { askHandler = ask }
+    func set(plexLink: URL?, for ref: TitleRef) { plexLinks[ref] = plexLink }
 
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList {
         shelfCalls.append(shelf)
@@ -164,6 +170,15 @@ actor FakeCatalogClient: CatalogClient {
     func season(of series: Int, number: Int) async throws -> SeasonEpisodes {
         seasonCalls.append(SeasonCall(series: series, number: number))
         return try await seasonHandler(series, number)
+    }
+
+    func ask(_ query: String) async throws -> TitleList {
+        askCalls.append(query)
+        return try await askHandler(query)
+    }
+
+    func plexLink(for ref: TitleRef) async -> URL? {
+        plexLinks[ref]
     }
 }
 

@@ -92,6 +92,12 @@ describe("amorçage de l'administrateur", () => {
     expect(await error(await call("POST", "/v1/auth/bootstrap", { code: env.BOOTSTRAP_CODE ?? "" }))).toBe("unauthorized");
   });
 
+  it("dit à l'édition admin que le code ne sert plus", async () => {
+    const session = (await (await signIn("apple", { subject: subject() })).json()) as SessionBody;
+    expect(await (await call("GET", "/v1/auth/bootstrap", undefined, session.access_token)).json()).toEqual({ claimable: false });
+    expect((await call("GET", "/v1/auth/bootstrap")).status).toBe(401);
+  });
+
   it("reconnaît l'administrateur à sa connexion suivante", async () => {
     const response = await signIn("apple", { subject: "admin-apple" });
     const body = (await response.json()) as SessionBody;
@@ -203,6 +209,7 @@ describe("même personne, deux fournisseurs", () => {
     const apple = await signInMember("apple", { subject: subject(), email, givenNameField: "Sam" });
     const google = (await (await signIn("google", { subject: subject(), email: email.toUpperCase() })).json()) as SessionBody;
     expect(google.user).toEqual({ ...apple.user, providers: ["apple", "google"] });
+    expect(apple.user.email).toBe(email);
   });
 
   it("ne rattache pas une adresse non vérifiée", async () => {

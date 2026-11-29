@@ -160,7 +160,7 @@ export interface SessionBody {
   access_token: string;
   access_expires_in: number;
   refresh_token: string;
-  user: { id: string; role: string; display_name: string | null; status: string; providers: string[] };
+  user: { id: string; role: string; display_name: string | null; status: string; providers: string[]; email?: string | null };
 }
 
 /** Crée l'administrateur : connexion (compte en attente), puis code d'amorçage. */

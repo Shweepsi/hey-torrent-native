@@ -168,4 +168,23 @@ class DetailViewModelTest {
         assertTrue(catalog.seasonCalls.isEmpty())
         assertNull(loaded(viewModel).expandedSeason)
     }
+
+    @Test
+    fun aTitleOnPlexGetsItsPlexLink() = runTest(main.dispatcher) {
+        val movie = titleOf(603).copy(onPlex = true)
+        catalog.onDetail = { _, _ -> detailOf(movie) }
+        catalog.plexLinks = mapOf((MediaKind.Movie to 603L) to "https://app.plex.tv/desktop/#!/server/a/details?key=k")
+        val viewModel = DetailViewModel(catalog, movie)
+        advanceUntilIdle()
+        assertEquals("https://app.plex.tv/desktop/#!/server/a/details?key=k", loaded(viewModel).plexLink)
+    }
+
+    @Test
+    fun aTitleNotOnPlexHasNoLink() = runTest(main.dispatcher) {
+        catalog.onDetail = { _, _ -> detailOf(series) }
+        catalog.plexLinks = mapOf((MediaKind.Tv to 1399L) to "https://app.plex.tv/x")
+        val viewModel = DetailViewModel(catalog, series)
+        advanceUntilIdle()
+        assertNull(loaded(viewModel).plexLink)
+    }
 }

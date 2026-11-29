@@ -75,6 +75,7 @@ fun SearchScreen(viewModel: SearchViewModel, onBack: () -> Unit, onOpenTitle: (T
         onRetry = viewModel::retry,
         onLoadMore = viewModel::loadMore,
         onOpenTitle = onOpenTitle,
+        onAsk = viewModel::askAssistant,
     )
 }
 
@@ -87,6 +88,7 @@ internal fun SearchContent(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenTitle: (Title) -> Unit,
+    onAsk: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     // Clavier ouvert d'emblée, mais pas en revenant d'une fiche : la requête est déjà là.
@@ -127,6 +129,12 @@ internal fun SearchContent(
                             modifier = Modifier.weight(1f),
                             focusRequester = focusRequester,
                         )
+                        // Recherche avec l'IA : la phrase saisie part chez Claude.
+                        HeyIconButton(
+                            icon = HeyIcons.Star,
+                            contentDescription = stringResource(R.string.search_ask),
+                            onClick = onAsk,
+                        )
                     }
                 }
             },
@@ -143,7 +151,8 @@ internal fun SearchContent(
                     )
 
                     is SearchState.Results -> if (current.titles.isEmpty()) {
-                        Message(text = stringResource(R.string.search_no_results, state.query.trim()), padding = padding)
+                        val empty = if (current.byAssistant) R.string.search_ask_no_results else R.string.search_no_results
+                        Message(text = stringResource(empty, state.query.trim()), padding = padding)
                     } else {
                         Results(current, listState, padding, onLoadMore, onOpenTitle, Modifier.underBars(haze))
                     }
@@ -179,6 +188,15 @@ private fun Results(
         contentPadding = padding,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (results.byAssistant) {
+            item(key = "by-assistant") {
+                HeyText(
+                    text = stringResource(R.string.search_ask_caption),
+                    style = HeyTheme.typography.caption,
+                    color = HeyTheme.colors.onBackgroundMuted,
+                )
+            }
+        }
         items(results.titles, key = { it.key }) { title -> ResultRow(title, onClick = { onOpenTitle(title) }) }
         if (results.loadingMore) {
             item(key = "loading-more") {

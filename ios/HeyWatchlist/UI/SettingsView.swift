@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Réglages : prénom du compte, déconnexion, suppression du compte, version, mentions.
+/// Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, mentions.
 struct SettingsView: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
@@ -102,6 +102,18 @@ struct SettingsView: View {
             }
             Text(state.profile.isAdmin ? LocalizedStringKey("settings.roleAdmin") : "settings.roleMember")
                 .foregroundStyle(.secondary)
+            if let email = state.profile.email {
+                Text(verbatim: email)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            if let plexName = state.profile.plexAccountName {
+                Text("settings.plexAccount \(plexName)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)

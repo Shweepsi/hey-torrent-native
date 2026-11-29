@@ -52,11 +52,19 @@ class DetailViewModel(private val catalog: CatalogGateway, private val title: Ti
 
     private fun load() {
         viewModelScope.launch {
-            _uiState.value = when (val result = attempt { catalog.detail(title.kind, title.id) }) {
+            val result = attempt { catalog.detail(title.kind, title.id) }
+            _uiState.value = when (result) {
                 is CatalogResult.Success -> DetailUiState.Loaded(result.value)
                 is CatalogResult.Failure -> DetailUiState.Failed(title, result.failure)
             }
+            if (result is CatalogResult.Success && result.value.summary.onPlex) loadPlexLink()
         }
+    }
+
+    /** Lien « Ouvrir dans Plex » ; sans lien, la fiche reste telle quelle. */
+    private suspend fun loadPlexLink() {
+        val link = catalog.plexLink(title.kind, title.id) ?: return
+        _uiState.update { current -> if (current is DetailUiState.Loaded) current.copy(plexLink = link) else current }
     }
 
     private fun loadSeason(number: Int) {

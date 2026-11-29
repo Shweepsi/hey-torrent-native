@@ -25,6 +25,54 @@
         }
       }
     },
+    "badge.waiting" : {
+      "comment" : "Pastille sur l'affiche d'un titre demandé, pas encore sur Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
+    "catalog.error.askLimitReached" : {
+      "comment" : "Trop de recherches avec l'IA aujourd'hui.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite du jour atteinte pour la recherche avec l’IA. Revenez demain."
+          }
+        }
+      }
+    },
+    "catalog.error.assistantBusy" : {
+      "comment" : "L'IA ne répond pas.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA ne répond pas. Réessayez dans un instant."
+          }
+        }
+      }
+    },
+    "catalog.error.assistantOff" : {
+      "comment" : "Recherche avec l'IA non réglée par l'administrateur.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche avec l’IA n’est pas disponible pour le moment."
+          }
+        }
+      }
+    },
     "catalog.error.network" : {
       "comment" : "Erreur CatalogError.Network.",
       "extractionState" : "manual",
@@ -169,6 +217,18 @@
         }
       }
     },
+    "consent.decline" : {
+      "comment" : "Refus de la demande d'accord pour « Choisi pour toi ».",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non merci"
+          }
+        }
+      }
+    },
     "delete.appleHint" : {
       "comment" : "Pourquoi Apple est redemandé avant la suppression.",
       "extractionState" : "manual",
@@ -309,6 +369,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible sur Plex"
+          }
+        }
+      }
+    },
+    "detail.openInPlex" : {
+      "comment" : "Bouton de la fiche qui ouvre le titre dans Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Plex"
           }
         }
       }
@@ -877,6 +949,42 @@
         }
       }
     },
+    "search.ask" : {
+      "comment" : "Bouton de la recherche avec l'IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander à l’IA"
+          }
+        }
+      }
+    },
+    "search.ask.caption" : {
+      "comment" : "Légende au-dessus des résultats proposés par l'IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposé par Claude (IA d’Anthropic), qui ne reçoit que votre phrase."
+          }
+        }
+      }
+    },
+    "search.ask.empty %@" : {
+      "comment" : "Recherche avec l'IA sans résultat ; %@ est la phrase saisie.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude n’a rien trouvé pour « %@ »."
+          }
+        }
+      }
+    },
     "search.empty.description %@" : {
       "comment" : "Recherche sans résultat ; %@ est le texte saisi.",
       "extractionState" : "manual",
@@ -908,7 +1016,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les résultats s’affichent pendant la frappe."
+            "value" : "Les résultats s’affichent pendant la frappe. Ou décrivez une envie (« un thriller nordique ») et demandez à l’IA avec le bouton en haut."
           }
         }
       }
@@ -944,7 +1052,19 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec votre accord, Claude (l’IA d’Anthropic) reçoit les titres que vous avez regardés sur Plex et ceux de votre watchlist, sans votre nom ni votre adresse, et choisit chaque semaine des titres qui pourraient vous plaire. Sans accord, rien ne lui est envoyé et les suggestions viennent de TMDB."
+            "value" : "Claude (l’IA d’Anthropic) choisit chaque semaine des titres pour vous, d’après ce que vous avez vu sur Plex et votre watchlist. Sans votre accord, rien ne lui est envoyé."
+          }
+        }
+      }
+    },
+    "settings.ai.enable" : {
+      "comment" : "Bouton de la demande d'accord pour « Choisi pour toi ».",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer"
           }
         }
       }
@@ -993,6 +1113,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bonjour"
+          }
+        }
+      }
+    },
+    "settings.plexAccount %@" : {
+      "comment" : "Réglages : compte Plex relié ; %@ est son nom.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Plex : %@"
           }
         }
       }
@@ -1100,7 +1232,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Données des films et séries : TMDB. Cette app utilise l’API de TMDB sans être approuvée ni certifiée par TMDB."
+            "value" : "Utilise l’API de TMDB, sans approbation ni certification de TMDB."
           }
         }
       }

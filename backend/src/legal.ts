@@ -99,13 +99,17 @@ votre watchlist et une liste de titres candidats sont envoyées à Claude, l’i
 d’Anthropic, qui choisit parmi ces candidats. Ni votre nom, ni votre adresse e-mail, ni aucun identifiant
 ne lui sont transmis. Sans accord, rien ne lui est envoyé : les suggestions viennent de TMDB. Vous
 pouvez retirer l’accord à tout moment au même endroit ; les choix gardés sont alors effacés.</p>
+<p>La recherche avec l’IA, sur Découvrir, n’est utilisée que si vous la lancez : seule la phrase que
+vous tapez est envoyée à Claude, qui propose des titres ensuite retrouvés sur TMDB. Ni votre nom, ni
+votre adresse e-mail, ni votre historique ne lui sont transmis, et la phrase n’est pas gardée.</p>
 
 <h2>Où sont-elles gardées</h2>
 <p>Sur les serveurs Cloudflare (Worker et base D1) de l’administrateur, transmises chiffrées (HTTPS).
 Les sessions sont protégées par des jetons dont seul un condensé est gardé. Les affiches et les fiches
 des films viennent de TMDB : votre appareil les télécharge directement depuis TMDB, qui voit alors son
 adresse IP. Les notifications passent par Apple (APNs) ou Google (Firebase Cloud Messaging). Avec votre
-accord seulement, Anthropic reçoit les listes de titres décrites ci-dessus.</p>
+accord seulement, Anthropic reçoit les listes de titres décrites ci-dessus ; une recherche avec l’IA lui
+envoie seulement la phrase tapée.</p>
 
 <h2>Qui y a accès</h2>
 <p>L’administrateur voit les demandes d’accès, les comptes (prénom, adresse e-mail), et les demandes de

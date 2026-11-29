@@ -16,6 +16,7 @@ export type ErrorCode =
   | "assistant_not_configured"
   | "assistant_auth_failed"
   | "assistant_unavailable"
+  | "rate_limited"
   | "plex_unreachable"
   | "plex_auth_failed"
   | "internal";
@@ -34,6 +35,7 @@ const STATUS: Record<ErrorCode, number> = {
   assistant_not_configured: 409,
   assistant_auth_failed: 502,
   assistant_unavailable: 503,
+  rate_limited: 429,
   plex_unreachable: 502,
   plex_auth_failed: 502,
   internal: 500,

@@ -43,6 +43,7 @@ class SearchViewModel(
         // ou ses résultats, sans les remplacer par des squelettes.
         if (query.isNotEmpty() && query == previous.query.trim() && previous.state !is SearchState.Failed) return
         cancelReads()
+        _uiState.update { it.copy(asked = false) }
         if (query.isEmpty()) {
             _uiState.update { it.copy(state = SearchState.Idle) }
             return
@@ -50,10 +51,40 @@ class SearchViewModel(
         start(query, waitForTyping = true)
     }
 
-    /** Relit la requête en cours après un échec, sans attendre. */
+    /**
+     * Recherche avec l'IA : la phrase saisie part chez Claude, qui propose des
+     * titres. Rien à demander tant que le champ est vide.
+     */
+    fun askAssistant() {
+        val query = _uiState.value.query.trim()
+        if (query.isEmpty()) return
+        cancelReads()
+        val mine = generation
+        _uiState.update { it.copy(state = SearchState.Loading, asked = true) }
+        searchJob = viewModelScope.launch {
+            val result = attempt { catalog.ask(query) }
+            if (mine != generation) return@launch
+            val next = when (result) {
+                is CatalogResult.Success -> SearchState.Results(
+                    titles = result.value.items.distinctBy { it.key },
+                    nextPage = null,
+                    byAssistant = true,
+                )
+
+                is CatalogResult.Failure -> SearchState.Failed(result.failure)
+            }
+            _uiState.update { it.copy(state = next) }
+        }
+    }
+
+    /** Relit la requête en cours après un échec, sans attendre (chez Claude si elle y était partie). */
     fun retry() {
         val query = _uiState.value.query.trim()
         if (query.isEmpty() || _uiState.value.state !is SearchState.Failed) return
+        if (_uiState.value.asked) {
+            askAssistant()
+            return
+        }
         cancelReads()
         start(query, waitForTyping = false)
     }

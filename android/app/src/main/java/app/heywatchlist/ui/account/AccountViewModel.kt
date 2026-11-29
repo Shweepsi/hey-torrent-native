@@ -77,6 +77,15 @@ class AccountViewModel(
         }
     }
 
+    /**
+     * Retour dans l'app : le profil est relu, pour voir ce que l'administrateur
+     * a changé entre-temps (compte Plex relié, et donc la demande d'accord).
+     */
+    fun refreshProfile() {
+        if (_uiState.value !is AccountUiState.SignedIn) return
+        viewModelScope.launch { refresh() }
+    }
+
     /** La session n'est plus valable (le cœur l'a déjà effacée) : retour à l'accueil, avec l'explication. */
     private fun returnToWelcome() {
         if (_uiState.value is AccountUiState.SignedIn) {
