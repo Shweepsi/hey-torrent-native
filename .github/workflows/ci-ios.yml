@@ -154,6 +154,7 @@ jobs:
         working-directory: ios
         env:
           TEST_RUNNER_STORE_CAPTURES_DIR: ${{ runner.temp }}/store-captures
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: bash ../.github/scripts/ios-store-captures.sh
 
       - name: Publier le résultat des tests (en cas d'échec)
