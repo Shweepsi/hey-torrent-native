@@ -29,9 +29,6 @@ enum class HeyButtonKind {
     /** Action principale : verre teinté de l'accent, lumineux, avec reflet et halo. Une seule par écran. */
     Primary,
 
-    /** Action d'appoint accentuée (bande-annonce) : verre légèrement bleuté, texte accentué, comme l'onglet choisi. */
-    Tinted,
-
     /** Action secondaire : verre dépoli neutre et filet clair. */
     Secondary,
 
@@ -68,26 +65,23 @@ fun HeyButton(
     val press = rememberPress()
     val pressed by press.interaction.collectIsPressedAsState()
     val prominent = kind == HeyButtonKind.Primary && enabled
-    val tinted = kind == HeyButtonKind.Tinted && enabled
     val plain = kind == HeyButtonKind.Link || kind == HeyButtonKind.DangerLink
     // Principal : verre accentué, plus clair en haut ; texte blanc à 4,5:1 au moins, en clair comme en sombre.
     val fill = when {
         plain -> SolidColor(Color.Transparent)
         prominent -> Brush.verticalGradient(listOf(colors.primaryFill, colors.primaryFillEnd))
-        tinted -> SolidColor(colors.primary.copy(alpha = TINT_FILL))
         else -> SolidColor(colors.glassFill)
     }
     val content = when {
         !enabled -> colors.onBackgroundMuted
         prominent -> colors.onPrimary
-        tinted || kind == HeyButtonKind.Link -> colors.primary
+        kind == HeyButtonKind.Link -> colors.primary
         kind == HeyButtonKind.Secondary -> colors.onBackground
         else -> colors.error
     }
     val edge = when {
         plain -> SolidColor(Color.Transparent)
         prominent -> ProminentEdge
-        tinted -> Brush.verticalGradient(listOf(colors.glassHighlight, colors.primary.copy(alpha = TINT_EDGE)))
         else -> glassEdge(colors)
     }
     val pressTint = if (prominent) Color.Black.copy(alpha = 0.14f) else colors.onBackground.copy(alpha = 0.08f)
@@ -131,8 +125,6 @@ fun HeyButton(
 }
 
 private val ButtonHeight = 52.dp
-private const val TINT_FILL = 0.14f
-private const val TINT_EDGE = 0.30f
 
 /** Filet du bouton principal : clair en haut, presque invisible en bas. */
 private val ProminentEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f)))

@@ -162,10 +162,10 @@ struct TitleDetailView: View {
                 openURL(trailer)
             } label: {
                 Label("detail.trailer", systemImage: "play.fill")
-                    .frame(maxWidth: .infinity)
             }
+            // Discrète : l'action principale de la fiche est l'ajout à la watchlist.
             .buttonStyle(.glass)
-            .controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHint(Text("detail.trailer.hint"))
         }
         if sheet.title.overview.isEmpty {

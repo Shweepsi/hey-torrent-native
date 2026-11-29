@@ -131,21 +131,33 @@ fun GlassBar(
     revealed: () -> Float,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalHazeState.current,
+    fadeOnly: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = HeyTheme.colors
     val style = remember(colors) { colors.glassStyle(colors.chromeFill) }
     // Hauteur de la barre elle-même (px) : le dégradé commence là.
     var barHeight by remember { mutableIntStateOf(0) }
-    val fadePx = with(LocalDensity.current) { BarFade.toPx() }
+    val density = LocalDensity.current
+    val fadePx = with(density) { BarFade.toPx() }
+    val statusPx = with(density) { statusBarHeight().toPx() }
+    // Sans titre ([fadeOnly]) : verre plein sous la barre d'état seulement, puis
+    // effacé sur toute la hauteur de la barre ; rien ne déborde dessous.
+    val mask = {
+        if (fadeOnly) {
+            fadeMask(solidEnd = statusPx, end = barHeight.toFloat())
+        } else {
+            fadeMask(solidEnd = barHeight - fadePx * 0.25f, end = barHeight + fadePx)
+        }
+    }
     val glass = if (hazeState != null) {
         Modifier.hazeEffect(state = hazeState, style = style) {
             alpha = revealed()
-            mask = fadeMask(barHeight.toFloat(), fadePx)
+            this.mask = mask()
         }
     } else {
         Modifier.drawBehind {
-            drawRect(fadeMask(barHeight.toFloat(), fadePx), alpha = revealed(), colorFilter = ColorFilter.tint(colors.glassFillFallback))
+            drawRect(mask(), alpha = revealed(), colorFilter = ColorFilter.tint(colors.glassFillFallback))
         }
     }
     Box(modifier = modifier.fillMaxWidth().onSizeChanged { barHeight = it.height }) {
@@ -159,12 +171,32 @@ fun GlassBar(
     }
 }
 
-/** Opaque sur la barre, puis effacé sur [fadePx] en dessous. */
-private fun fadeMask(barHeight: Float, fadePx: Float): Brush = Brush.verticalGradient(
+/** Opaque jusqu'à [solidEnd], puis effacé jusqu'à [end] (px). */
+private fun fadeMask(solidEnd: Float, end: Float): Brush = Brush.verticalGradient(
     colors = listOf(Color.Black, Color.Black.copy(alpha = 0.6f), Color.Transparent),
-    startY = barHeight - fadePx * 0.25f,
-    endY = barHeight + fadePx,
+    startY = solidEnd,
+    endY = end,
 )
+
+/**
+ * Fondu du bas des onglets : le contenu qui descend vers la barre d'onglets
+ * s'efface dans le verre (flou et teinte) au lieu de s'arrêter net autour
+ * d'elle. Transparent en haut, plein au bord de l'écran.
+ */
+@Composable
+fun BottomFade(height: Dp, modifier: Modifier = Modifier, hazeState: HazeState? = LocalHazeState.current) {
+    val colors = HeyTheme.colors
+    val style = remember(colors) { colors.glassStyle(colors.chromeFill) }
+    val mask = remember {
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f), Color.Black))
+    }
+    val glass = if (hazeState != null) {
+        Modifier.hazeEffect(state = hazeState, style = style) { this.mask = mask }
+    } else {
+        Modifier.drawBehind { drawRect(mask, colorFilter = ColorFilter.tint(colors.glassFillFallback)) }
+    }
+    Box(modifier = modifier.fillMaxWidth().height(height).then(glass).clearAndSetSemantics { })
+}
 
 /** Agrandit l'élément de [extra] vers le bas, sans changer la place qu'il occupe. */
 private fun Modifier.extendBelow(extra: Dp): Modifier = layout { measurable, constraints ->
@@ -179,33 +211,37 @@ private fun Modifier.extendBelow(extra: Dp): Modifier = layout { measurable, con
 private val BarFade = 28.dp
 
 /**
- * Barre du haut flottante d'un onglet. Au repos, seuls [navigation] et
- * [actions] s'y voient : le grand titre de l'écran est dans le contenu. Dès que
- * le contenu passe dessous, le verre apparaît avec [title] en petit, centré.
+ * Barre du haut flottante. Au repos, seuls [navigation] et [actions] s'y
+ * voient : le grand titre de l'écran est dans le contenu. Dès que le contenu
+ * passe dessous, le verre apparaît avec [title] en petit, centré. Sans [title]
+ * (onglets, dont le nom est déjà dans la barre d'onglets), il n'y a qu'un fondu
+ * sous la barre d'état, pour la garder lisible.
  */
 @Composable
 fun FloatingTopBar(
-    title: String,
+    title: String?,
     revealed: () -> Float,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalHazeState.current,
     navigation: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    GlassBar(revealed = revealed, modifier = modifier, hazeState = hazeState) {
+    GlassBar(revealed = revealed, modifier = modifier, hazeState = hazeState, fadeOnly = title == null) {
         Box(modifier = Modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = 8.dp)) {
             // Le grand titre du contenu est déjà lu par TalkBack : celui-ci est décoratif.
-            HeyText(
-                text = title,
-                style = HeyTheme.typography.title.copy(fontSize = 17.sp, lineHeight = 22.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 56.dp)
-                    .graphicsLayer { alpha = revealed() }
-                    .clearAndSetSemantics { },
-            )
+            if (title != null) {
+                HeyText(
+                    text = title,
+                    style = HeyTheme.typography.title.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 56.dp)
+                        .graphicsLayer { alpha = revealed() }
+                        .clearAndSetSemantics { },
+                )
+            }
             Box(modifier = Modifier.align(Alignment.CenterStart)) { navigation?.invoke() }
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),

@@ -13,6 +13,12 @@ récentes sont en tête.
   un titre court reste en bas, plus entre le titre et l'année. Même chose pour
   le nom et le rôle dans la distribution. La rangée ne saute toujours pas
   (Android et iPhone).
+- Android : en faisant défiler un onglet, la barre du haut ne répète plus son
+  nom (déjà dans la barre d'onglets). Il ne reste qu'un fondu de verre sous la
+  barre d'état, et la loupe sur Découvrir. Le contenu s'efface aussi en fondu
+  vers la barre d'onglets, en bas.
+- Fiche : « Bande-annonce » devient un bouton de verre neutre à la largeur de
+  son texte, plus discret (Android et iPhone).
 
 ## [0.13.4] - 2026-11-28
 

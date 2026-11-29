@@ -71,7 +71,7 @@ internal fun WatchlistContent(state: WatchlistUiState, onRefresh: () -> Unit, on
     // Bord à bord : la liste passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
         WatchlistList(state, listState, onRefresh, onOpenTitle)
-        FloatingTopBar(title = stringResource(R.string.tab_watchlist), revealed = { listState.scrolledFraction() })
+        FloatingTopBar(title = null, revealed = { listState.scrolledFraction() })
     }
 }
 

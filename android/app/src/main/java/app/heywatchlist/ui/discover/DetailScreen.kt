@@ -475,9 +475,10 @@ private fun TrailerButton(video: Video, modifier: Modifier = Modifier) {
     HeyButton(
         text = stringResource(R.string.detail_trailer),
         icon = HeyIcons.Play,
-        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste en retrait.
-        kind = HeyButtonKind.Tinted,
-        modifier = modifier.fillMaxWidth(),
+        // L'action principale de la fiche est l'ajout à la watchlist : la bande-annonce reste
+        // discrète, en verre neutre, à la largeur de son texte.
+        kind = HeyButtonKind.Secondary,
+        modifier = modifier,
         onClick = {
             // YouTube s'ouvre dans l'app ou le navigateur du système.
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl(video.youtubeKey)))
