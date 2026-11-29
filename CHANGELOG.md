@@ -19,6 +19,9 @@ récentes sont en tête.
   vers la barre d'onglets, en bas.
 - Fiche : « Bande-annonce » devient un bouton de verre neutre à la largeur de
   son texte, plus discret (Android et iPhone).
+- Android : l'encart « Dans ma watchlist » de la fiche tient sur une ligne,
+  avec l'état de la demande à gauche et « Retirer » en lien rouge à droite, au
+  lieu d'un grand bloc à moitié vide.
 
 ## [0.13.4] - 2026-11-28
 

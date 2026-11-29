@@ -102,20 +102,21 @@ private fun InWatchlist(
 ) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.card
+    // Encart compact : l'état à gauche, « Retirer » en simple lien à droite, sur une seule ligne.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.glassFill)
             .border(1.dp, colors.glassBorder, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.primary, iconSize = 24.dp)
             Column(
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 HeyText(text = stringResource(R.string.watchlist_in_list), style = HeyTheme.typography.label)
                 StatePill(entry)
@@ -123,23 +124,22 @@ private fun InWatchlist(
                     HeyText(text = it, style = HeyTheme.typography.caption, color = colors.onBackgroundMuted)
                 }
             }
+            HeyButton(
+                text = stringResource(R.string.watchlist_remove),
+                kind = HeyButtonKind.DangerLink,
+                enabled = !busy,
+                onClick = onRemove,
+            )
         }
         if (canEditSeasons) {
             HeyButton(
                 text = stringResource(R.string.watchlist_edit_seasons),
                 kind = HeyButtonKind.Secondary,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
                 onClick = onEditSeasons,
             )
         }
-        HeyButton(
-            text = stringResource(R.string.watchlist_remove),
-            kind = HeyButtonKind.DangerLink,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onRemove,
-        )
     }
 }
 
