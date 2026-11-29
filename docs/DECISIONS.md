@@ -374,7 +374,8 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   compte Plex ne sert qu'à un invité.
 - **Historique** : lu par le Worker avec le jeton Plex du propriétaire, après
   chaque lecture complète réussie de la bibliothèque (toutes les 6 h), à partir
-  de la dernière date connue. Seuls les titres présents dans `library` sont
+  de la dernière date connue, page par page (5 000 lectures au plus par
+  passage). Seuls les titres présents dans `library` sont
   retenus (`rating_key` → identifiant TMDB) ; un épisode compte pour sa série.
   Il sert **sans IA à tout invité relié** : les titres vus sortent de « Pour
   toi », et les cinq derniers vus servent de point de départ avec la watchlist.
@@ -387,7 +388,10 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   deux invités au plus par passage horaire. Il reçoit les titres vus, la
   watchlist et les candidats, sans nom, e-mail ni identifiant. Affiches seules,
   aucune phrase. Sans accord, sans lien, sans clé Anthropic ou si Claude
-  échoue (nouvel essai le lendemain) : recommandations TMDB.
+  échoue (nouvel essai le lendemain) : recommandations TMDB. Claude ne passe
+  pas tant que l'historique de l'invité n'a pas été lu une première fois.
+- « Pour toi » est propre au compte : le cœur ne la garde pas sur l'appareil
+  (pas de lecture hors ligne, la rangée est alors masquée).
 - **Non vérifié sur un vrai serveur** : la liste des comptes (`/accounts`) et
   l'historique (`/status/sessions/history/all`) de Plex ne sont pas documentés
   officiellement ; les noms de champs viennent d'usages connus et le décodage

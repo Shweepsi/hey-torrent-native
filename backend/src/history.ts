@@ -233,6 +233,8 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
     const title = root ? tasteTitle(root, ref.media_type, ref.tmdb_id) : null;
     return root && title ? [{ ref, root, title, seen: index < Math.min(seen.length, MAX_SEEN_SENT) }] : [];
   });
+  // TMDB en échec pour tout : les anciens choix restent, nouvel essai demain.
+  if (described.length === 0) throw new Error("tmdb unavailable");
   const seeds = [...described.filter((d) => d.seen).slice(0, MAX_SEEN_SEEDS), ...described.filter((d) => !d.seen)];
   const candidates = rankRecommendations(
     seeds.map((seed) => recommendationsOf(seed.root, seed.ref.media_type)),
@@ -269,7 +271,9 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
 
 /**
  * Passage horaire : au plus `MAX_PICKS_PER_RUN` invités reliés à Plex, ayant
- * donné leur accord, et dont les choix ont plus d'une semaine. Sans clé
+ * donné leur accord, dont l'historique a déjà été lu (sinon ils attendraient
+ * une semaine après un premier passage à vide) et dont les choix ont plus
+ * d'une semaine. Sans clé
  * Anthropic, rien ne tourne. Une clé refusée arrête le passage.
  */
 export async function picksDue(env: Env, fetcher: FetchLike, settings: WorkerSettings, now: number): Promise<void> {
@@ -278,6 +282,7 @@ export async function picksDue(env: Env, fetcher: FetchLike, settings: WorkerSet
     `SELECT id FROM users
      WHERE status = 'active' AND plex_account_id IS NOT NULL AND ai_consent_at IS NOT NULL
        AND (picks_checked_at IS NULL OR picks_checked_at <= ?1)
+       AND EXISTS (SELECT 1 FROM plex_history h WHERE h.user_id = users.id)
      ORDER BY picks_checked_at IS NOT NULL, picks_checked_at LIMIT ?2`,
   )
     .bind(now - PICKS_INTERVAL, MAX_PICKS_PER_RUN)

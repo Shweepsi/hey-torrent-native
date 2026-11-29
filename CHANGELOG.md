@@ -26,6 +26,12 @@ récentes sont en tête.
   rend aussi `source` ; migration `0010_historique_plex.sql`.
 - Politique de confidentialité : historique Plex et envoi à Anthropic.
 
+### Corrigé
+
+- « Pour toi » n'est plus gardée sur l'appareil : après un changement de
+  compte, la rangée de l'ancien compte ne peut plus s'afficher, et un accord
+  donné ou un ajout à la watchlist se voit au rafraîchissement suivant.
+
 ### À savoir
 
 - Les réponses de Plex pour les comptes et l'historique n'ont pas pu être

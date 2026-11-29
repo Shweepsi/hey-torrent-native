@@ -1686,7 +1686,7 @@ async fn personalised_rows_map_failures_and_unreadable_bodies() {
 }
 
 #[tokio::test]
-async fn personalised_rows_are_served_stale_without_network() {
+async fn for_you_is_never_kept_on_the_device() {
     let workspace = Workspace::new();
     let (server, store, catalog) = cached_setup(&workspace).await;
     worker_route("/v1/library")
@@ -1705,10 +1705,11 @@ async fn personalised_rows_are_served_stale_without_network() {
     workspace.age_entries(600);
 
     let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
-    let page = offline.for_you().await.unwrap().page;
-    assert!(page.stale);
-    // La bibliothèque vient elle aussi du cache.
-    assert_eq!(on_plex(&page), vec![(31, true)]);
+    // Propre au compte : un autre compte sur cet appareil ne doit pas la lire.
+    assert!(matches!(
+        offline.for_you().await,
+        Err(CatalogError::Network)
+    ));
 }
 
 /// Fiche de film avec des titres proches et, si demandé, une saga.

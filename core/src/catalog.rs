@@ -368,10 +368,11 @@ impl Catalog {
     /// sa watchlist. Une seule page ; vide tant que la watchlist est vide.
     pub async fn for_you(&self) -> Result<ForYou, CatalogError> {
         let target = "/v1/discover/for-you";
-        let (mut for_you, stale) = self
-            .fetch(target.to_owned(), true, tmdb::decode_for_you)
+        // Propre au compte et changeante (accord, watchlist) : jamais gardée
+        // sur l'appareil, qu'un autre compte peut utiliser ensuite.
+        let (mut for_you, _) = self
+            .fetch(target.to_owned(), false, tmdb::decode_for_you)
             .await?;
-        for_you.page.stale = stale;
         if !for_you.page.items.is_empty() {
             mark(self.library().await.as_ref(), &mut for_you.page.items);
         }

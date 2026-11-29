@@ -80,8 +80,11 @@ beforeEach(async () => {
         });
       case "/library/sections/2/all":
         return Response.json({ MediaContainer: { Metadata: [{ ratingKey: "21", title: "La Série", Guid: [{ id: "tmdb://4242" }] }] } });
-      case "/status/sessions/history/all":
-        return Response.json({ MediaContainer: { Metadata: history } });
+      case "/status/sessions/history/all": {
+        const start = Number(url.searchParams.get("X-Plex-Container-Start"));
+        const size = Number(url.searchParams.get("X-Plex-Container-Size"));
+        return Response.json({ MediaContainer: { Metadata: Array.isArray(history) ? history.slice(start, start + size) : history } });
+      }
       default:
         return new Response("{}", { status: 404 });
     }
@@ -218,6 +221,26 @@ describe("lecture de l'historique", () => {
     expect(await historyOf(other)).toEqual([]);
   });
 
+  it("lit l'historique page par page, s'arrête à ce qui est connu, et accepte des nombres en texte", async () => {
+    await saveSettings({ plex: PLEX });
+    await link(member, 7, "Zoé");
+    // 500 épisodes de la même série, puis un film plus ancien sur la page suivante.
+    history = Array.from({ length: 500 }, (_, index) => ({ type: "episode", grandparentRatingKey: "21", accountID: "7", viewedAt: String(NOW - 100 - index) }));
+    history.push({ type: "movie", ratingKey: "12", accountID: 7, viewedAt: NOW - 10_000 });
+    await run();
+    expect(await historyOf(member)).toEqual([
+      { media_type: "movie", tmdb_id: 604, viewed_at: NOW - 10_000 },
+      { media_type: "tv", tmdb_id: 4242, viewed_at: NOW - 100 },
+    ]);
+    const pages = () => callsTo("plex.test").filter((c) => c.url.includes("/status/sessions/history/all")).length;
+    expect(pages()).toBe(2);
+
+    // Passage suivant : tout est connu dès la première page.
+    await env.DB.prepare("UPDATE automation SET plex_synced_at = NULL").run();
+    await run();
+    expect(pages()).toBe(3);
+  });
+
   it("ne lit rien sans compte relié, et un historique illisible n'arrête rien", async () => {
     await saveSettings({ plex: PLEX });
     await run();
@@ -288,6 +311,27 @@ describe("accord et choix de Claude", () => {
     // Un titre vu depuis sort des choix affichés.
     await seen(member, "movie", 3, NOW);
     expect(await forYou(member)).toEqual({ source: "assistant", ids: [1] });
+  });
+
+  it("attend que l'historique soit lu, et garde les anciens choix si TMDB ne répond pas", async () => {
+    await consent(member, true);
+    await env.DB.prepare("DELETE FROM plex_history").run();
+    await run();
+    expect(callsTo("api.anthropic.com")).toHaveLength(0);
+    const checked = () => env.DB.prepare("SELECT picks_checked_at AS at FROM users WHERE id = ?").bind(member.user.id).first<{ at: number | null }>();
+    expect((await checked())?.at).toBeNull();
+
+    await seen(member, "movie", 603, NOW - 10);
+    claude = () => claudePicks(["movie:2"]);
+    await run();
+    expect(await forYou(member)).toEqual({ source: "assistant", ids: [2] });
+
+    delete titles["/3/movie/603"];
+    await env.DB.prepare("DELETE FROM tmdb_cache").run();
+    const later = NOW + PICKS_INTERVAL + 60;
+    await run(later);
+    expect(await picksOf(member)).not.toBeNull();
+    expect((await checked())?.at).toBe(later - PICKS_INTERVAL + PICKS_RETRY);
   });
 
   it("une fois par semaine ; l'accord retiré efface les choix et revient à TMDB", async () => {

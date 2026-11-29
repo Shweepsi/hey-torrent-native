@@ -109,15 +109,23 @@ export async function plexAccounts(connection: PlexConnection, fetcher: FetchLik
   }
   return list(container, "Account")
     .flatMap((account): PlexAccount[] => {
-      const id = account.id;
+      const id = integerOf(account.id);
       const name = typeof account.name === "string" ? account.name.trim().slice(0, 100) : "";
-      return typeof id === "number" && Number.isInteger(id) && id > 0 && name ? [{ id, name }] : [];
+      return id !== undefined && id > 0 && name ? [{ id, name }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 /** Lectures rendues au plus par appel à l'historique. */
 const HISTORY_PAGE = 500;
+/** Pages lues au plus pour un compte : 5 000 lectures, de quoi couvrir la première lecture. */
+const HISTORY_MAX_PAGES = 10;
+
+/** Entier donné en nombre ou en texte, selon les versions de Plex. */
+const integerOf = (value: unknown): number | undefined => {
+  const number = typeof value === "number" ? value : typeof value === "string" && /^[0-9]+$/.test(value) ? Number(value) : Number.NaN;
+  return Number.isInteger(number) ? number : undefined;
+};
 
 export interface PlexView {
   /** Identifiant Plex du film, ou de la série d'un épisode. */
@@ -132,30 +140,44 @@ const ratingKeyOf = (value: unknown): string | undefined => {
 
 /**
  * Dernières lectures d'un compte Plex (`/status/sessions/history/all`), de la
- * plus récente à la plus ancienne, après `since`. Un épisode compte pour sa
+ * plus récente à la plus ancienne, après `since`, page par page
+ * (`HISTORY_MAX_PAGES` au plus). Un épisode compte pour sa
  * série. Plex note une lecture dès qu'elle commence : l'historique dit « vu
  * ou commencé », pas « vu en entier ». Une entrée d'un autre compte est
  * écartée même si Plex ignore le filtre.
  */
 export async function plexHistory(fetcher: FetchLike, connection: PlexConnection, accountId: number, since: number): Promise<PlexView[]> {
-  const container = await get(fetcher, connection, "/status/sessions/history/all", {
-    accountID: String(accountId),
-    sort: "viewedAt:desc",
-    "X-Plex-Container-Start": "0",
-    "X-Plex-Container-Size": String(HISTORY_PAGE),
-  });
-  return list(container, "Metadata").flatMap((entry): PlexView[] => {
-    const viewedAt = entry.viewedAt;
-    if (entry.accountID !== accountId || typeof viewedAt !== "number" || !Number.isInteger(viewedAt) || viewedAt <= since) return [];
-    let ratingKey: string | undefined;
-    if (entry.type === "movie") {
-      ratingKey = ratingKeyOf(entry.ratingKey);
-    } else if (entry.type === "episode") {
-      const fromKey = typeof entry.grandparentKey === "string" ? /^\/library\/metadata\/([0-9]+)$/.exec(entry.grandparentKey)?.[1] : undefined;
-      ratingKey = ratingKeyOf(entry.grandparentRatingKey) ?? fromKey;
+  const views: PlexView[] = [];
+  for (let page = 0; page < HISTORY_MAX_PAGES; page += 1) {
+    const container = await get(fetcher, connection, "/status/sessions/history/all", {
+      accountID: String(accountId),
+      sort: "viewedAt:desc",
+      "X-Plex-Container-Start": String(page * HISTORY_PAGE),
+      "X-Plex-Container-Size": String(HISTORY_PAGE),
+    });
+    const entries = list(container, "Metadata");
+    let reachedKnown = false;
+    for (const entry of entries) {
+      const viewedAt = integerOf(entry.viewedAt);
+      if (viewedAt === undefined) continue;
+      if (viewedAt <= since) {
+        // Tri du plus récent au plus ancien : la suite est déjà connue.
+        reachedKnown = true;
+        continue;
+      }
+      if (integerOf(entry.accountID) !== accountId) continue;
+      let ratingKey: string | undefined;
+      if (entry.type === "movie") {
+        ratingKey = ratingKeyOf(entry.ratingKey);
+      } else if (entry.type === "episode") {
+        const fromKey = typeof entry.grandparentKey === "string" ? /^\/library\/metadata\/([0-9]+)$/.exec(entry.grandparentKey)?.[1] : undefined;
+        ratingKey = ratingKeyOf(entry.grandparentRatingKey) ?? fromKey;
+      }
+      if (ratingKey) views.push({ ratingKey, viewedAt });
     }
-    return ratingKey ? [{ ratingKey, viewedAt }] : [];
-  });
+    if (reachedKnown || entries.length < HISTORY_PAGE) break;
+  }
+  return views;
 }
 
 /** Test depuis Serveurs : nombre de bibliothèques films et séries. */
