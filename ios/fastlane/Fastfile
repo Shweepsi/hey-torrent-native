@@ -13,8 +13,6 @@
 #   GITHUB_RUN_NUMBER, GITHUB_REPOSITORY_OWNER
 #                                           fournies par GitHub Actions
 #   IOS_TEST_DEVICE                         facultative : simulateur des tests (défaut : un iPhone de l'image)
-#   SIMULATOR_FILE                          facultative : fichier « nom<TAB>udid » écrit par la lane
-#                                           choose_simulator, relu par la lane test
 #
 # Aucune de ces valeurs ne doit jamais être affichée dans le journal.
 
@@ -136,26 +134,16 @@ def test_device
 end
 
 platform :ios do
-  desc "Choisit le simulateur des tests et l'écrit dans SIMULATOR_FILE (la CI le démarre en arrière-plan)"
-  lane :choose_simulator do
-    device = test_device
-    File.write(required_env("SIMULATOR_FILE"), "#{device}\t#{simulator_udid(device)}\n")
-    UI.message("Simulateur des tests : #{device}")
-  end
-
   desc "Tests unitaires sur un simulateur iPhone"
   lane :test do
-    # Même simulateur que celui que la CI a démarré en avance, s'il existe.
-    chosen = ENV["SIMULATOR_FILE"].to_s
-    device, udid = File.exist?(chosen) ? File.read(chosen).strip.split("\t", 2) : []
-    if device.to_s.empty? || udid.to_s.empty?
-      device = test_device
-      udid = simulator_udid(device)
-    end
+    device = test_device
+    udid = simulator_udid(device)
     UI.message("Simulateur des tests : #{device}")
     # Démarre le simulateur (ou attend la fin de son démarrage) avant
     # xcodebuild : sur une machine fraîche, le lancer à la volée échoue avec
-    # « Invalid device state ».
+    # « Invalid device state ». Pas en arrière-plan pendant la compilation du
+    # cœur : essayé le 2026-11-29, le démarrage ralentissait cargo de 3 à
+    # 16 minutes sur la machine macOS.
     sh("xcrun simctl bootstatus #{udid} -b")
     run_tests(
       project: xcode_project,

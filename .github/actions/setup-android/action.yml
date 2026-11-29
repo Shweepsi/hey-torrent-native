@@ -1,6 +1,12 @@
 name: Préparer la compilation Android
 description: Java, Rust (cibles Android), cargo-ndk, NDK de l'image du runner et Gradle.
 
+inputs:
+  rust-cache-key:
+    description: Clé du cache Cargo ; « android-release » pour les jobs qui compilent le cœur en release.
+    required: false
+    default: android
+
 runs:
   using: composite
   steps:
@@ -14,7 +20,7 @@ runs:
       uses: ./.github/actions/setup-rust
       with:
         targets: aarch64-linux-android x86_64-linux-android
-        cache-key: android
+        cache-key: ${{ inputs.rust-cache-key }}
 
     - name: Installer cargo-ndk
       shell: bash

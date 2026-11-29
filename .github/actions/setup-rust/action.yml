@@ -41,5 +41,8 @@ runs:
       if: inputs.cache == 'true'
       uses: Swatinem/rust-cache@v2
       with:
-        key: ${{ inputs.cache-key }}
+        # Clé partagée entre les jobs qui compilent la même chose : un nouveau
+        # job (ou une machine par édition) profite du cache déjà rempli sur
+        # main, au lieu d'un cache par nom de job qui part de zéro.
+        shared-key: ${{ inputs.cache-key }}
         cache-on-failure: true

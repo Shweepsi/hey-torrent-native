@@ -129,6 +129,8 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-android
+        with:
+          rust-cache-key: android-release
 
       # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
       # tests ; Gradle ne les lance pas avec ceux de l'app. Ici, le job le plus
@@ -254,6 +256,8 @@ jobs:
       - name: Préparer la compilation Android
         if: steps.secrets.outputs.ready == 'true'
         uses: ./.github/actions/setup-android
+        with:
+          rust-cache-key: android-release
 
       - name: Compiler les versions signées
         if: steps.secrets.outputs.ready == 'true'
