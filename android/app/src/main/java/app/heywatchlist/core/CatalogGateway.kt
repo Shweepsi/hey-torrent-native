@@ -172,9 +172,15 @@ interface CatalogGateway {
      */
     suspend fun ask(query: String): TitlePage
 
-    /** Lien qui ouvre un titre présent sur Plex ; `null` s'il n'y en a pas. Jamais d'échec. */
-    suspend fun plexLink(kind: MediaKind, id: Long): String?
+    /** Liens qui ouvrent un titre présent sur Plex ; `null` s'il n'y en a pas. Jamais d'échec. */
+    suspend fun plexLink(kind: MediaKind, id: Long): PlexLinks?
 }
+
+/**
+ * Liens « Ouvrir dans Plex » : [app], lien `plex:` de l'app Plex, essayé
+ * d'abord ; [web] (app.plex.tv, dans le navigateur) si l'app n'est pas là.
+ */
+data class PlexLinks(val web: String, val app: String?)
 
 /** Résultat d'une lecture : la valeur, ou la cause de l'échec. */
 sealed interface CatalogResult<out T> {

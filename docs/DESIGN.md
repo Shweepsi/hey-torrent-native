@@ -53,6 +53,13 @@ lancés avec les captures d'écran de la CI Android.
   dans Réglages ; dans Rechercher, un bouton étoile « Demander à l'IA » et une
   légende au-dessus de ses résultats ; dans Serveurs (APK admin),
   « Notifications Plex » réduit à une ligne qui ouvre une feuille.
+- **Ajouts de la v0.16.2** (demandés par le propriétaire) : plus de rôle
+  (administrateur / invité) sous le prénom dans Réglages ; « Ouvrir dans Plex »
+  remplace l'encart « Disponible sur Plex » une fois le lien connu et se place
+  à droite de la bande-annonce, à parts égales (libellé court « Dans Plex ») ;
+  légende « Proposé par l'IA » au-dessus des résultats de l'IA ; dans Accès
+  (APK admin), les comptes tiennent sur une ligne chacun dans un seul bloc, la
+  ligne ouvre une feuille (adresse, date, compte Plex, retirer l'accès).
 - **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de

@@ -968,7 +968,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proposé par Claude (IA d’Anthropic), qui ne reçoit que votre phrase."
+            "value" : "Proposé par l’IA"
           }
         }
       }
@@ -1189,30 +1189,6 @@
         }
       }
     },
-    "settings.roleAdmin" : {
-      "comment" : "Rôle administrateur.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administrateur"
-          }
-        }
-      }
-    },
-    "settings.roleMember" : {
-      "comment" : "Rôle invité.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invité"
-          }
-        }
-      }
-    },
     "settings.signOut" : {
       "comment" : "Bouton de déconnexion.",
       "extractionState" : "manual",
@@ -1232,7 +1208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilise l’API de TMDB, sans approbation ni certification de TMDB."
+            "value" : "Informations et affiches fournies par TMDB, merci à eux. HeyWatchlist utilise l’API de TMDB, sans être une app officielle de TMDB."
           }
         }
       }

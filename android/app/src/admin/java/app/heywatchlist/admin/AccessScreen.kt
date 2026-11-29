@@ -51,6 +51,7 @@ fun AccessScreen(viewModel: AccessViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var linking by rememberSaveable { mutableStateOf<String?>(null) }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val pending = state.members.filter { it.access == AccessStatus.PENDING }
     val others = state.members.filter { it.access != AccessStatus.PENDING }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -84,17 +85,16 @@ fun AccessScreen(viewModel: AccessViewModel) {
                     )
                 }
                 item { SectionTitle(stringResource(R.string.admin_access_members_title)) }
-                items(others, key = { it.id }) { member ->
-                    MemberRow(
-                        member = member,
-                        busy = member.id in state.busy,
-                        onRemove = { removing = member.id },
-                        onRestore = { viewModel.decide(member, granted = true) },
-                        onChoosePlex = {
-                            linking = member.id
-                            viewModel.loadPlexAccounts()
-                        },
-                    )
+                // Une ligne par compte, dans un seul bloc ; la ligne ouvre la feuille du compte.
+                if (others.isNotEmpty()) {
+                    item(key = "members") {
+                        ServiceGroup {
+                            others.forEachIndexed { index, member ->
+                                if (index > 0) RowDivider()
+                                MemberRow(member = member, onClick = { opened = member.id })
+                            }
+                        }
+                    }
                 }
                 item {
                     AllowEmailCard(
@@ -132,6 +132,27 @@ fun AccessScreen(viewModel: AccessViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+    val shown = opened?.let { id -> state.members.firstOrNull { it.id == id } }
+    if (shown != null) {
+        MemberSheet(
+            member = shown,
+            busy = shown.id in state.busy,
+            onDismiss = { opened = null },
+            onRemove = {
+                opened = null
+                removing = shown.id
+            },
+            onRestore = {
+                opened = null
+                viewModel.decide(shown, granted = true)
+            },
+            onChoosePlex = {
+                opened = null
+                linking = shown.id
+                viewModel.loadPlexAccounts()
+            },
+        )
     }
     val linked = linking?.let { id -> state.members.firstOrNull { it.id == id } }
     if (linked != null) {
@@ -263,50 +284,79 @@ private fun PendingRow(member: Member, busy: Boolean, onApprove: () -> Unit, onR
     }
 }
 
+/** Un compte sur une ligne : initiale, prénom, compte Plex ou date du refus, et l'état s'il sort de l'ordinaire. */
 @Composable
-private fun MemberRow(member: Member, busy: Boolean, onRemove: () -> Unit, onRestore: () -> Unit, onChoosePlex: () -> Unit) {
-    AdminCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val refused = member.access == AccessStatus.REFUSED
-            Identity(
-                member,
-                if (refused) R.string.admin_access_refused_on else R.string.admin_access_member_since,
-                member.statusChangedAt ?: member.createdAt,
-                modifier = Modifier.weight(1f),
-            )
+private fun MemberRow(member: Member, onClick: () -> Unit) {
+    val name = displayName(member)
+    val refused = member.access == AccessStatus.REFUSED
+    ServiceRow(
+        title = name,
+        subtitle = when {
+            refused -> stringResource(R.string.admin_access_refused_on, formatDate(member.statusChangedAt ?: member.createdAt))
+            else -> member.plexAccount?.let { stringResource(R.string.admin_access_plex_linked, it.name) }
+                ?: stringResource(R.string.admin_access_plex_none)
+        },
+        badge = { InitialAvatar(name = name) },
+        status = {
             when {
-                member.isAdmin -> Unit
-                member.access == AccessStatus.REFUSED -> HeyButton(
-                    text = stringResource(R.string.admin_access_restore),
-                    onClick = onRestore,
-                    kind = HeyButtonKind.Secondary,
-                    enabled = !busy,
-                )
-                else -> HeyButton(
-                    text = stringResource(R.string.admin_access_remove),
-                    onClick = onRemove,
-                    kind = HeyButtonKind.Danger,
-                    enabled = !busy,
-                )
+                member.isAdmin -> StatusPill(stringResource(R.string.admin_access_is_admin), StatusTone.Info, icon = HeyIcons.Check)
+                refused -> StatusPill(stringResource(R.string.admin_access_state_refused), StatusTone.Danger, icon = HeyIcons.Close)
             }
-        }
+        },
+        onClick = onClick,
+    )
+}
+
+/** Feuille d'un compte : adresse, date, compte Plex, et retirer ou redonner l'accès. */
+@Composable
+private fun MemberSheet(
+    member: Member,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+    onRestore: () -> Unit,
+    onChoosePlex: () -> Unit,
+) {
+    val refused = member.access == AccessStatus.REFUSED
+    AdminDialog(title = displayName(member), onDismiss = onDismiss) {
+        member.email?.let { HeyText(text = it, color = HeyTheme.colors.onBackgroundMuted) }
+        HeyText(
+            text = stringResource(
+                if (refused) R.string.admin_access_refused_on else R.string.admin_access_member_since,
+                formatDate(member.statusChangedAt ?: member.createdAt),
+            ),
+            style = HeyTheme.typography.caption,
+            color = HeyTheme.colors.onBackgroundMuted,
+        )
         // Compte Plex relié : ses lectures servent aux recommandations de la personne.
         if (member.access == AccessStatus.ACTIVE) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeyText(
-                    text = member.plexAccount?.let { stringResource(R.string.admin_access_plex_linked, it.name) }
-                        ?: stringResource(R.string.admin_access_plex_none),
-                    style = HeyTheme.typography.caption,
-                    color = HeyTheme.colors.onBackgroundMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                HeyButton(
-                    text = stringResource(R.string.admin_access_plex_choose),
-                    onClick = onChoosePlex,
-                    kind = HeyButtonKind.Link,
-                    enabled = !busy,
-                )
-            }
+            HeyText(
+                text = member.plexAccount?.let { stringResource(R.string.admin_access_plex_linked, it.name) }
+                    ?: stringResource(R.string.admin_access_plex_none),
+            )
+            HeyButton(
+                text = stringResource(R.string.admin_access_plex_choose),
+                onClick = onChoosePlex,
+                kind = HeyButtonKind.Secondary,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        when {
+            member.isAdmin -> Unit
+            refused -> HeyButton(
+                text = stringResource(R.string.admin_access_restore),
+                onClick = onRestore,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            else -> HeyButton(
+                text = stringResource(R.string.admin_access_remove),
+                onClick = onRemove,
+                kind = HeyButtonKind.Danger,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

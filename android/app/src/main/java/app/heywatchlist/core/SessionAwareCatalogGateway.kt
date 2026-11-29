@@ -29,7 +29,7 @@ class SessionAwareCatalogGateway(
 
     override suspend fun ask(query: String): TitlePage = watched { delegate.ask(query) }
 
-    override suspend fun plexLink(kind: MediaKind, id: Long): String? = delegate.plexLink(kind, id)
+    override suspend fun plexLink(kind: MediaKind, id: Long): PlexLinks? = delegate.plexLink(kind, id)
 
     private suspend fun <T> watched(read: suspend () -> T): T = try {
         read()

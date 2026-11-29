@@ -5,12 +5,12 @@ import SwiftUI
 /// film déjà sur Plex affiche « Disponible sur Plex » à la place du bouton.
 ///
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
-/// saisons attend). `plexLink` : bouton « Ouvrir dans Plex » d'un titre présent
-/// sur Plex (l'app Plex si elle prend le lien, sinon le navigateur).
+/// saisons attend). `hasPlexLink` : la fiche montre « Ouvrir dans Plex » (à
+/// côté de la bande-annonce), qui remplace alors « Disponible sur Plex ».
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
-    var plexLink: URL?
+    var hasPlexLink = false
 
     @Environment(WatchlistModel.self) private var watchlist
     @State private var picking = false
@@ -24,17 +24,7 @@ struct WatchlistSection: View {
     private var alreadyOnPlex: Bool { title.onPlex && !isSeries }
 
     var body: some View {
-        VStack(spacing: 12) {
-            requestArea
-            if title.onPlex, let plexLink {
-                Link(destination: plexLink) {
-                    Label("detail.openInPlex", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-            }
-        }
+        requestArea
         .sheet(isPresented: $picking) {
             SeasonPickerSheet(seasons: choices, initial: entry?.seasons) { chosen in
                 picking = false
@@ -49,7 +39,7 @@ struct WatchlistSection: View {
             if let entry {
                 inWatchlist(entry)
             } else if alreadyOnPlex {
-                onPlexNotice
+                if !hasPlexLink { onPlexNotice }
             } else {
                 Button {
                     // Une série sans saison connue se demande entière.

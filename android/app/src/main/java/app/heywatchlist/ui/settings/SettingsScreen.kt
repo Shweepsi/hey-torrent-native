@@ -127,10 +127,6 @@ private fun SettingsPage(
                         text = if (name != null) stringResource(R.string.settings_hello, name) else stringResource(R.string.settings_hello_anonymous),
                         style = HeyTheme.typography.title,
                     )
-                    HeyText(
-                        text = stringResource(if (state.profile.isAdmin) R.string.settings_role_admin else R.string.settings_role_member),
-                        color = HeyTheme.colors.onBackgroundMuted,
-                    )
                     state.profile.email?.let { email ->
                         HeyText(
                             text = email,

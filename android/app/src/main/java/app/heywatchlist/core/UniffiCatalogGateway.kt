@@ -66,8 +66,9 @@ class UniffiCatalogGateway(
             }
         }
 
-    override suspend fun plexLink(kind: MediaKind, id: Long): String? = try {
+    override suspend fun plexLink(kind: MediaKind, id: Long): PlexLinks? = try {
         call { core -> core.plexLink(kind.toCore(), id.coerceAtLeast(0L).toULong()) }
+            ?.let { PlexLinks(web = it.web, app = it.app) }
     } catch (error: CatalogFailureException) {
         // Sans lien, la fiche se passe du bouton.
         null

@@ -297,7 +297,7 @@ internal fun ServiceGroup(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RowDivider() {
+internal fun RowDivider() {
     Box(
         modifier = Modifier
             .padding(start = 66.dp)

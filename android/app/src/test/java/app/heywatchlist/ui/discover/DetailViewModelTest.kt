@@ -4,6 +4,7 @@ import app.heywatchlist.MainDispatcherRule
 import app.heywatchlist.core.CatalogFailure
 import app.heywatchlist.core.FakeCatalogGateway
 import app.heywatchlist.core.MediaKind
+import app.heywatchlist.core.PlexLinks
 import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.detailOf
 import app.heywatchlist.core.failing
@@ -173,16 +174,16 @@ class DetailViewModelTest {
     fun aTitleOnPlexGetsItsPlexLink() = runTest(main.dispatcher) {
         val movie = titleOf(603).copy(onPlex = true)
         catalog.onDetail = { _, _ -> detailOf(movie) }
-        catalog.plexLinks = mapOf((MediaKind.Movie to 603L) to "https://app.plex.tv/desktop/#!/server/a/details?key=k")
+        catalog.plexLinks = mapOf((MediaKind.Movie to 603L) to PlexLinks(web = "https://app.plex.tv/desktop/#!/server/a/details?key=k", app = "plex://libraries/a/unmatched/k"))
         val viewModel = DetailViewModel(catalog, movie)
         advanceUntilIdle()
-        assertEquals("https://app.plex.tv/desktop/#!/server/a/details?key=k", loaded(viewModel).plexLink)
+        assertEquals(PlexLinks(web = "https://app.plex.tv/desktop/#!/server/a/details?key=k", app = "plex://libraries/a/unmatched/k"), loaded(viewModel).plexLink)
     }
 
     @Test
     fun aTitleNotOnPlexHasNoLink() = runTest(main.dispatcher) {
         catalog.onDetail = { _, _ -> detailOf(series) }
-        catalog.plexLinks = mapOf((MediaKind.Tv to 1399L) to "https://app.plex.tv/x")
+        catalog.plexLinks = mapOf((MediaKind.Tv to 1399L) to PlexLinks(web = "https://app.plex.tv/x", app = null))
         val viewModel = DetailViewModel(catalog, series)
         advanceUntilIdle()
         assertNull(loaded(viewModel).plexLink)

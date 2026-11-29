@@ -71,7 +71,7 @@
     <string name="search_clear">Effacer la recherche</string>
     <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez l’étoile pour demander à l’IA.</string>
     <string name="search_ask">Demander à l’IA</string>
-    <string name="search_ask_caption">Proposé par Claude (IA d’Anthropic), qui ne reçoit que votre phrase.</string>
+    <string name="search_ask_caption">Proposé par l’IA</string>
     <string name="search_ask_no_results">Claude n’a rien trouvé pour «&#160;%1$s&#160;».</string>
     <string name="ask_error_off">La recherche avec l’IA n’est pas disponible pour le moment.</string>
     <string name="ask_error_busy">L’IA ne répond pas. Réessayez dans un instant.</string>
@@ -93,6 +93,7 @@
     <string name="detail_collection">De la même saga</string>
     <string name="detail_on_plex">Disponible sur Plex</string>
     <string name="detail_open_in_plex">Ouvrir dans Plex</string>
+    <string name="detail_open_in_plex_short">Dans Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
@@ -144,15 +145,13 @@
 
     <string name="settings_hello">Bonjour %1$s</string>
     <string name="settings_hello_anonymous">Bonjour</string>
-    <string name="settings_role_admin">Administrateur</string>
-    <string name="settings_role_member">Invité</string>
     <string name="settings_plex_account">Compte Plex : %1$s</string>
     <string name="settings_sign_out">Se déconnecter</string>
     <string name="settings_delete">Supprimer mon compte</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_privacy">Politique de confidentialité</string>
     <string name="settings_privacy_unavailable">Aucun navigateur pour ouvrir la page.</string>
-    <string name="settings_tmdb_notice">Utilise l’API de TMDB, sans approbation ni certification de TMDB.</string>
+    <string name="settings_tmdb_notice">Informations et affiches fournies par TMDB, merci à eux. HeyWatchlist utilise l’API de TMDB, sans être une app officielle de TMDB.</string>
 
     <string name="delete_title">Supprimer votre compte ?</string>
     <string name="delete_body">Votre compte, votre watchlist et vos demandes seront effacés définitivement. Pour revenir, votre accès devra de nouveau être validé.</string>

@@ -15,7 +15,7 @@ class FakeCatalogGateway : CatalogGateway {
     var onDetail: suspend (MediaKind, Long) -> TitleDetail = { kind, id -> detailOf(titleOf(id, kind)) }
     var onSeason: suspend (Long, Int) -> SeasonDetail = { _, number -> seasonOf(number) }
     var onAsk: suspend (String) -> TitlePage = { pageOf() }
-    var plexLinks: Map<Pair<MediaKind, Long>, String> = emptyMap()
+    var plexLinks: Map<Pair<MediaKind, Long>, PlexLinks> = emptyMap()
 
     val shelfCalls = mutableListOf<Pair<Shelf, Int>>()
     val genreCalls = mutableListOf<MediaKind>()
@@ -73,7 +73,7 @@ class FakeCatalogGateway : CatalogGateway {
         return onAsk(query)
     }
 
-    override suspend fun plexLink(kind: MediaKind, id: Long): String? = plexLinks[kind to id]
+    override suspend fun plexLink(kind: MediaKind, id: Long): PlexLinks? = plexLinks[kind to id]
 }
 
 fun titleOf(id: Long, kind: MediaKind = MediaKind.Movie, title: String = "Titre $id") = Title(

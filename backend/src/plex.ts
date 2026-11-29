@@ -241,6 +241,18 @@ export function plexWebLink(machineId: string, ratingKey: string): string {
   return `https://app.plex.tv/desktop/#!/server/${encodeURIComponent(machineId)}/details?key=${key}`;
 }
 
+/**
+ * Lien qui ouvre la fiche du titre dans l'app Plex pour Android (schéma
+ * `plex:`, à ouvrir avec le paquet de l'app) ; une série passe par `tv/`.
+ * Format relevé par des utilisateurs de Plex pour Android 2026.20, pas
+ * documenté par Plex : l'app retombe sur le lien web si elle ne l'ouvre pas.
+ */
+export function plexAppLink(machineId: string, ratingKey: string, mediaType: "movie" | "tv"): string {
+  const key = encodeURIComponent(`/library/metadata/${ratingKey}`);
+  const kind = mediaType === "tv" ? "tv/" : "";
+  return `plex://libraries/${encodeURIComponent(machineId)}/unmatched/${kind}${key}`;
+}
+
 async function episodesOf(fetcher: FetchLike, connection: PlexConnection, ratingKey: string): Promise<{ season: number; episode: number }[]> {
   const container = await get(fetcher, connection, `/library/metadata/${ratingKey}/allLeaves`);
   const nonNegative = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
