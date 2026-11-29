@@ -209,6 +209,10 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
 }
 
 async function searchDue(env: Env, fetcher: FetchLike, settings: WorkerSettings, now: number): Promise<void> {
+  // Clé Anthropic refusée : ni les sources ni Claude ne sont rappelés tant
+  // que les réglages n'ont pas été enregistrés de nouveau (`putSettings`).
+  const state = await env.DB.prepare("SELECT assistant_status FROM automation WHERE id = 1").first<{ assistant_status: string | null }>();
+  if (state?.assistant_status === "auth_failed") return;
   const { results } = await env.DB.prepare(
     `SELECT id, media_type, tmdb_id, title, year, auto_fingerprint FROM requests
      WHERE status = 'requested' AND candidate_title IS NULL

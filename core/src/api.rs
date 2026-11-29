@@ -174,6 +174,40 @@ pub(crate) async fn read<T: DeserializeOwned>(
     Err(server_error(status, error_code(&bytes).as_deref()))
 }
 
+/// Échec d'un renouvellement de session.
+pub(crate) enum RefreshError {
+    /// Le Worker dit que la session est finie (expirée, révoquée, compte
+    /// supprimé) : elle est à oublier.
+    Ended,
+    /// Tout autre échec : la session est gardée.
+    Other(AccountError),
+}
+
+/// Lit la réponse de `/v1/auth/refresh`. Seul un code d'erreur du Worker met
+/// fin à la session : un 401 venu d'ailleurs (portail Wi-Fi, proxy) vaut une
+/// panne de réseau, pour ne déconnecter personne à tort.
+pub(crate) async fn read_refresh(response: reqwest::Response) -> Result<TokenPair, RefreshError> {
+    let status = response.status().as_u16();
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|error| RefreshError::Other(transport_error(error)))?;
+    if (200..300).contains(&status) {
+        return serde_json::from_slice(&bytes)
+            .map_err(|_| RefreshError::Other(AccountError::Unexpected));
+    }
+    let code = error_code(&bytes);
+    if matches!(code.as_deref(), Some("unauthorized" | "session_expired")) {
+        return Err(RefreshError::Ended);
+    }
+    Err(RefreshError::Other(
+        match server_error(status, code.as_deref()) {
+            AccountError::SignedOut => AccountError::Network,
+            other => other,
+        },
+    ))
+}
+
 /// Comme [`read`], pour une réponse sans corps attendu.
 pub(crate) async fn read_empty(response: reqwest::Response) -> Result<(), AccountError> {
     let status = response.status().as_u16();

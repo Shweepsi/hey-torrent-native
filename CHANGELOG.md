@@ -5,6 +5,30 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.16.4] - 2026-11-29
+
+Relecture complète du code (Worker, cœur, apps).
+
+### Sécurité
+
+- Un accès retiré ne revient plus tout seul : refuser un compte retire aussi
+  son adresse des adresses acceptées d'avance. Sinon la personne supprimait
+  son compte, se reconnectait, et était acceptée d'office.
+- Un compte dont l'accès a été retiré ne reçoit plus de notification.
+- Le Worker ne suit plus les redirections quand il appelle Plex ou une
+  source, comme le cœur : le jeton Plex ne peut pas partir vers une autre
+  adresse.
+
+### Corrigé
+
+- Clé Anthropic refusée : la recherche automatique s'arrête vraiment. Elle
+  rappelait les sources et Claude toutes les heures, pour rien, jusqu'au
+  nouvel enregistrement des réglages.
+- Une source dont un nom de release contient une entité numérique invalide
+  n'est plus comptée en échec : le nom est gardé tel quel.
+- L'app ne déconnecte plus quelqu'un quand un portail Wi-Fi ou un proxy
+  répond « 401 » à la place du serveur : seul le Worker met fin à une session.
+
 ## [0.16.3] - 2026-11-29
 
 ### Corrigé

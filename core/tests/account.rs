@@ -396,6 +396,26 @@ async fn an_expired_session_signs_out() {
 }
 
 #[tokio::test]
+async fn a_401_that_is_not_from_the_worker_keeps_the_session() {
+    let server = MockServer::start().await;
+    let store = Arc::new(MemoryStore::default());
+    let account = signed_in(&server, store.clone(), 30).await;
+    // Portail Wi-Fi ou proxy : un 401 sans code d'erreur du Worker.
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/refresh"))
+        .respond_with(ResponseTemplate::new(401).set_body_string("<html>Connexion requise</html>"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert!(matches!(
+        account.refresh_profile().await,
+        Err(AccountError::Network)
+    ));
+    assert!(account.current_user().await.is_some());
+    assert!(store.value().is_some());
+}
+
+#[tokio::test]
 async fn a_refresh_without_network_keeps_the_session() {
     let server = MockServer::start().await;
     let store = Arc::new(MemoryStore::default());
