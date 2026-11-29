@@ -174,7 +174,8 @@ describe("liste blanche", () => {
       "search/person",
       "search/multi/extra",
       "person/287",
-      "collection/10",
+      "collection/10/images",
+      "collection/abc",
       "network/213",
       "account",
       "configuration",
@@ -229,7 +230,7 @@ describe("paramètres", () => {
     "language=en-US&include_adult=true&region=US&watch_region=US&include_video_language=de" +
     "&append_to_response=account_states&api_key=evil&session_id=s&foo=bar";
   const DETAIL = {
-    append_to_response: "credits,videos,similar",
+    append_to_response: "credits,videos,similar,recommendations",
     include_video_language: "fr,en,null",
     language: "fr-FR",
   };

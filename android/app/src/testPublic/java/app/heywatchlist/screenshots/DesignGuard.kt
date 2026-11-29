@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.components.AppBackdrop
 import app.heywatchlist.ui.discover.DetailContent
@@ -42,12 +43,12 @@ class DesignGuard {
 
     private val detail = SampleData.seriesDetail
 
-    private fun showDetail(entries: List<WatchlistEntry>) {
+    private fun showDetail(entries: List<WatchlistEntry>, shown: TitleDetail = detail) {
         rule.setContent {
             HeyTheme(darkTheme = false) {
                 AppBackdrop {
                     DetailContent(
-                        state = DetailUiState.Loaded(detail),
+                        state = DetailUiState.Loaded(shown),
                         watchlist = WatchlistUiState(entries = entries, loaded = true),
                         onBack = {},
                         onOpenTitle = {},
@@ -85,6 +86,17 @@ class DesignGuard {
         val remove = rule.onNodeWithText("Retirer").getBoundsInRoot()
         val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
         assertTrue("bande-annonce sous l'état", trailer.top >= remove.bottom)
+    }
+
+    // Film déjà sur Plex (demandé par le propriétaire, v0.14.0) : « Disponible sur Plex » remplace
+    // le bouton d'ajout, la bande-annonce libellée reste dessous.
+    @Test
+    fun movieOnPlexIsNotRequested() {
+        showDetail(entries = emptyList(), shown = SampleData.movieOnPlexDetail)
+        rule.onAllNodesWithText("Watchlist").assertCountEquals(0)
+        val notice = rule.onNodeWithText("Disponible sur Plex").getBoundsInRoot()
+        val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
+        assertTrue("bande-annonce sous l'encart", trailer.top >= notice.bottom)
     }
 
     // Jamais de titre dans la barre du haut : le nom n'apparaît qu'une fois, dans l'en-tête.

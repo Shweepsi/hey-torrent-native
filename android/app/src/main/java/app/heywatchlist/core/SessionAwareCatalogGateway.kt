@@ -19,6 +19,10 @@ class SessionAwareCatalogGateway(
 
     override suspend fun search(query: String, page: Int): TitlePage = watched { delegate.search(query, page) }
 
+    override suspend fun forYou(): TitlePage = watched { delegate.forYou() }
+
+    override suspend fun recentlyAdded(): TitlePage = watched { delegate.recentlyAdded() }
+
     override suspend fun detail(kind: MediaKind, id: Long): TitleDetail = watched { delegate.detail(kind, id) }
 
     override suspend fun season(tvId: Long, number: Int): SeasonDetail = watched { delegate.season(tvId, number) }

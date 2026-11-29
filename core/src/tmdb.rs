@@ -73,6 +73,14 @@ struct Sizes {
     backdrop: &'static str,
 }
 
+/// Titres gardés au plus dans la section « Titres similaires » d'une fiche.
+const MAX_RELATED: usize = 20;
+/// En dessous, les recommandations de TMDB sont complétées par ses
+/// « similaires » (rapprochés par genres et mots-clés, moins pertinents).
+const MIN_RECOMMENDED: usize = 10;
+/// Votes en dessous desquels un titre est trop confidentiel pour être proposé.
+const MIN_RELATED_VOTES: u32 = 50;
+
 /// Listes, grilles, similaires.
 const LIST: Sizes = Sizes {
     poster: "w342",
@@ -211,6 +219,7 @@ impl WireTitle {
             rating: self.vote_average.unwrap_or(0.0),
             vote_count: self.vote_count.unwrap_or(0),
             genre_ids: self.genre_ids.unwrap_or_default(),
+            on_plex: false,
         })
     }
 }
@@ -411,10 +420,87 @@ fn seasons(root: &Value) -> Vec<SeasonSummary> {
         .collect()
 }
 
+/// Titres proches d'une fiche : les recommandations de TMDB (ce que regardent
+/// les gens qui ont aimé le titre), complétées par ses « similaires » quand
+/// elles sont trop peu nombreuses. Sont écartés : la fiche elle-même, les
+/// doublons, les titres sans affiche, trop confidentiels, ou d'une langue que
+/// Découvrir ne garde pas.
+fn related(root: &Value, media_type: MediaType, own_id: u64) -> Vec<TitleSummary> {
+    let list = |pointer: &str| {
+        titles(
+            array(root, pointer),
+            Some(media_type),
+            LIST,
+            Origin::European,
+        )
+        .into_iter()
+        .filter(|title| {
+            title.id != own_id
+                && title.poster_url.is_some()
+                && title.vote_count >= MIN_RELATED_VOTES
+        })
+    };
+    let mut kept: Vec<TitleSummary> = Vec::new();
+    for title in list("/recommendations/results") {
+        if kept.iter().all(|known| known.id != title.id) {
+            kept.push(title);
+        }
+    }
+    if kept.len() < MIN_RECOMMENDED {
+        for title in list("/similar/results") {
+            if kept.iter().all(|known| known.id != title.id) {
+                kept.push(title);
+            }
+        }
+    }
+    kept.truncate(MAX_RELATED);
+    kept
+}
+
+/// Une fiche décodée et, pour un film d'une saga, l'identifiant TMDB de la
+/// saga (`belongs_to_collection`), que le catalogue lit ensuite.
+pub(crate) struct DecodedDetail {
+    pub(crate) detail: TitleDetail,
+    pub(crate) collection_id: Option<u64>,
+}
+
+/// Films d'une saga (`collection/{id}`), dans l'ordre de sortie ; ceux sans
+/// date (annoncés) à la fin. Un film sans affiche est écarté.
+pub(crate) fn decode_collection(body: &[u8]) -> Option<Vec<TitleSummary>> {
+    let root: Value = serde_json::from_slice(body).ok()?;
+    let parts = root.get("parts")?.as_array()?;
+    let mut films: Vec<TitleSummary> = titles(parts, Some(MediaType::Movie), LIST, Origin::Any)
+        .into_iter()
+        .filter(|title| title.poster_url.is_some())
+        .collect();
+    films.sort_by(|a, b| match (&a.release_date, &b.release_date) {
+        (Some(a), Some(b)) => a.cmp(b),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    });
+    Some(films)
+}
+
+/// Titres présents sur Plex (`GET /v1/library` : `{"movie": [id…], "tv":
+/// [id…]}`). Un identifiant illisible est ignoré.
+pub(crate) fn decode_library(body: &[u8]) -> Option<std::collections::HashSet<(MediaType, u64)>> {
+    let root: Value = serde_json::from_slice(body).ok()?;
+    root.as_object()?;
+    let mut present = std::collections::HashSet::new();
+    for media_type in [MediaType::Movie, MediaType::Tv] {
+        let pointer = format!("/{}", media_type.wire());
+        for id in array(&root, &pointer).iter().filter_map(Value::as_u64) {
+            present.insert((media_type, id));
+        }
+    }
+    Some(present)
+}
+
 /// Fiche d'un film ou d'une série, avec `append_to_response` (casting,
-/// vidéos, similaires). Une fiche sans titre est illisible ; une
-/// partie illisible (casting, vidéos…) est simplement vide.
-pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<TitleDetail> {
+/// vidéos, recommandations, similaires). Une fiche sans titre est illisible ;
+/// une partie illisible (casting, vidéos…) est simplement vide.
+pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<DecodedDetail> {
     let root: Value = serde_json::from_slice(body).ok()?;
     let wire = WireTitle::deserialize(&root).ok()?;
     let genre_list = genres(array(&root, "/genres"));
@@ -430,7 +516,15 @@ pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<TitleD
             .find_map(|minutes| positive(Some(minutes)))
             .or_else(|| positive(root.pointer("/last_episode_to_air/runtime"))),
     };
-    Some(TitleDetail {
+    let similar = related(&root, media_type, summary.id);
+    let collection_id = match media_type {
+        MediaType::Movie => root
+            .pointer("/belongs_to_collection/id")
+            .and_then(Value::as_u64)
+            .filter(|id| *id > 0),
+        MediaType::Tv => None,
+    };
+    let detail = TitleDetail {
         summary,
         tagline: text(root.get("tagline").and_then(Value::as_str)),
         genres: genre_list,
@@ -450,13 +544,13 @@ pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<TitleD
         cast: cast(&root),
         directors: directors(&root, media_type),
         videos: videos(&root),
-        similar: titles(
-            array(&root, "/similar/results"),
-            Some(media_type),
-            LIST,
-            Origin::European,
-        ),
+        similar,
+        collection: Vec::new(),
         stale: false,
+    };
+    Some(DecodedDetail {
+        detail,
+        collection_id,
     })
 }
 
@@ -710,7 +804,9 @@ mod tests {
 
     #[test]
     fn detail_uses_the_big_image_sizes_and_genres() {
-        let detail = decode_detail(&bytes(&movie_root()), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&movie_root()), MediaType::Movie)
+            .unwrap()
+            .detail;
         assert_eq!(
             detail.summary.poster_url.as_deref(),
             Some("https://image.tmdb.org/t/p/w500/p.jpg")
@@ -750,7 +846,9 @@ mod tests {
         root["videos"] = json!({ "results": 3 });
         root["similar"] = json!({ "results": "non" });
         root["runtime"] = json!("long");
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         assert!(detail.cast.is_empty() && detail.directors.is_empty());
         assert!(detail.videos.is_empty() && detail.similar.is_empty());
         assert_eq!(detail.runtime_minutes, None);
@@ -765,7 +863,9 @@ mod tests {
         members.push(json!({ "name": "Sans id" }));
         let mut root = movie_root();
         root["credits"] = json!({ "cast": members });
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         assert_eq!(detail.cast.len(), MAX_CAST);
         // Rang 0 d'abord (« Acteur 29 »), l'entrée sans nom est écartée.
         assert_eq!(detail.cast.first().unwrap().name, "Acteur 29");
@@ -779,7 +879,9 @@ mod tests {
             { "id": 9, "name": "Une Actrice", "character": " Marie ", "profile_path": "/face.jpg" },
             { "id": 10, "name": "Un Acteur", "character": "", "profile_path": null }
         ]});
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         let first = detail.cast.first().unwrap();
         assert_eq!(first.character.as_deref(), Some("Marie"));
         assert_eq!(
@@ -803,7 +905,9 @@ mod tests {
             { "name": "Réal Deux", "job": "Director" },
             { "job": "Director" }
         ]});
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         assert_eq!(detail.directors, vec!["Réal Un", "Réal Deux"]);
     }
 
@@ -823,7 +927,7 @@ mod tests {
                 { "name": "Sans numéro" }
             ]
         });
-        let detail = decode_detail(&bytes(&root), MediaType::Tv).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Tv).unwrap().detail;
         assert_eq!(detail.summary.media_type, MediaType::Tv);
         assert_eq!(detail.summary.year, Some(2024));
         assert_eq!(detail.runtime_minutes, Some(52));
@@ -851,7 +955,7 @@ mod tests {
             "id": 5, "name": "La Série", "episode_run_time": [],
             "last_episode_to_air": { "runtime": 47 }
         });
-        let detail = decode_detail(&bytes(&root), MediaType::Tv).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Tv).unwrap().detail;
         assert_eq!(detail.runtime_minutes, Some(47));
     }
 
@@ -868,7 +972,9 @@ mod tests {
             { "key": "clip00000001", "site": "YouTube", "type": "Behind the Scenes" },
             { "key": "trailer-2", "site": "YouTube", "type": "Trailer", "name": "Seconde" }
         ]});
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         let seen: Vec<(&str, VideoKind)> = detail
             .videos
             .iter()
@@ -886,21 +992,123 @@ mod tests {
         assert_eq!(detail.videos.first().unwrap().name, "Bande-annonce");
     }
 
+    /// Titre proposable : affiche et assez de votes.
+    fn proposed(id: u64) -> Value {
+        json!({ "id": id, "title": format!("Film {id}"), "poster_path": "/q.jpg", "vote_count": 80 })
+    }
+
+    fn related_ids(root: &Value) -> Vec<u64> {
+        let detail = decode_detail(&bytes(root), MediaType::Movie)
+            .unwrap()
+            .detail;
+        detail.similar.iter().map(|title| title.id).collect()
+    }
+
     #[test]
     fn similar_titles_take_the_type_of_the_detail() {
         let mut root = movie_root();
-        root["similar"] = json!({ "page": 1, "results": [
-            { "id": 21, "title": "Proche", "poster_path": "/q.jpg" },
-            { "id": 22 }
-        ]});
-        let detail = decode_detail(&bytes(&root), MediaType::Movie).unwrap();
+        root["similar"] = json!({ "page": 1, "results": [proposed(21), { "id": 22 }] });
+        let detail = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail;
         assert_eq!(detail.similar.len(), 1);
         let similar = detail.similar.first().unwrap();
         assert_eq!(similar.media_type, MediaType::Movie);
+        assert!(!similar.on_plex);
         assert_eq!(
             similar.poster_url.as_deref(),
             Some("https://image.tmdb.org/t/p/w342/q.jpg")
         );
+    }
+
+    #[test]
+    fn related_titles_are_recommendations_first_then_similar_ones() {
+        let own_id = movie_root()["id"].as_u64().unwrap();
+        let mut root = movie_root();
+        root["recommendations"] = json!({ "results": [
+            proposed(31),
+            proposed(own_id),
+            { "id": 32, "title": "Sans affiche", "vote_count": 500 },
+            { "id": 33, "title": "Confidentiel", "poster_path": "/q.jpg", "vote_count": 49 },
+            { "id": 34, "title": "Hors langue", "poster_path": "/q.jpg", "vote_count": 500,
+              "original_language": "ko" },
+            proposed(31),
+            proposed(35)
+        ]});
+        root["similar"] = json!({ "results": [proposed(35), proposed(41), proposed(own_id)] });
+        // Moins de dix recommandations : complétées par les similaires, sans doublon.
+        assert_eq!(related_ids(&root), vec![31, 35, 41]);
+    }
+
+    #[test]
+    fn enough_recommendations_leave_similar_titles_out_and_stop_at_twenty() {
+        let mut root = movie_root();
+        let ten: Vec<Value> = (100..110).map(proposed).collect();
+        root["recommendations"] = json!({ "results": ten });
+        root["similar"] = json!({ "results": [proposed(41)] });
+        assert_eq!(related_ids(&root), (100..110).collect::<Vec<u64>>());
+
+        let many: Vec<Value> = (100..130).map(proposed).collect();
+        root["recommendations"] = json!({ "results": many });
+        assert_eq!(related_ids(&root), (100..120).collect::<Vec<u64>>());
+    }
+
+    #[test]
+    fn a_film_names_its_saga_and_a_series_never_does() {
+        let mut root = movie_root();
+        assert!(
+            decode_detail(&bytes(&root), MediaType::Movie)
+                .unwrap()
+                .collection_id
+                .is_none()
+        );
+        root["belongs_to_collection"] = json!({ "id": 726871, "name": "Saga" });
+        let saga = |media_type| {
+            decode_detail(&bytes(&root), media_type)
+                .unwrap()
+                .collection_id
+        };
+        assert_eq!(saga(MediaType::Movie), Some(726871));
+        assert_eq!(saga(MediaType::Tv), None);
+        root["belongs_to_collection"] = json!({ "id": "x" });
+        assert!(
+            decode_detail(&bytes(&root), MediaType::Movie)
+                .unwrap()
+                .collection_id
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_saga_lists_its_films_by_release_date() {
+        let body = bytes(&json!({ "id": 9, "name": "Saga", "parts": [
+            { "id": 3, "title": "Trois", "poster_path": "/3.jpg", "release_date": "" },
+            { "id": 2, "title": "Deux", "poster_path": "/2.jpg", "release_date": "2024-02-28",
+              "original_language": "ko" },
+            { "id": 1, "title": "Un", "poster_path": "/1.jpg", "release_date": "2021-09-15" },
+            { "id": 4, "title": "Sans affiche", "release_date": "2020-01-01" },
+            { "title": "Sans identifiant" }
+        ]}));
+        let films = decode_collection(&body).unwrap();
+        let ids: Vec<u64> = films.iter().map(|film| film.id).collect();
+        assert_eq!(ids, vec![1, 2, 3]);
+        assert!(films.iter().all(|film| film.media_type == MediaType::Movie));
+        assert!(decode_collection(b"{}").is_none());
+        assert!(decode_collection(br#"{"parts": "non"}"#).is_none());
+    }
+
+    #[test]
+    fn the_library_keeps_readable_identifiers_by_type() {
+        let present =
+            decode_library(br#"{"movie": [603, "x", -1, 11], "tv": [1399], "autre": [5]}"#)
+                .unwrap();
+        assert_eq!(present.len(), 3);
+        assert!(present.contains(&(MediaType::Movie, 603)));
+        assert!(present.contains(&(MediaType::Tv, 1399)));
+        assert!(!present.contains(&(MediaType::Tv, 603)));
+        assert!(decode_library(b"{}").unwrap().is_empty());
+        assert!(decode_library(b"[]").is_none());
+        assert!(decode_library(b"nope").is_none());
     }
 
     #[test]

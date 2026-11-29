@@ -112,6 +112,7 @@ fn title(media_type: MediaType, id: u64, name: &str) -> TitleSummary {
         rating: 8.0,
         vote_count: 10,
         genre_ids: vec![],
+        on_plex: false,
     }
 }
 

@@ -17,6 +17,15 @@ extension DiscoverShelf {
     }
 }
 
+extension PersonalRow {
+    var title: LocalizedStringResource {
+        switch self {
+        case .forYou: "discover.shelf.forYou"
+        case .recentlyOnPlex: "discover.shelf.recentlyOnPlex"
+        }
+    }
+}
+
 extension TitleKind {
     var label: LocalizedStringResource {
         switch self {

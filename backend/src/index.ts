@@ -23,6 +23,7 @@ import { remoteKeySets, verifyIdToken, type KeySets, type Provider } from "./pro
 import { devicesOfUsers, pushTo } from "./availability";
 import { runAutomation } from "./autosearch";
 import { DEVICES_PATH, registerDevice, unregisterDevice } from "./devices";
+import { FOR_YOU_PATH, LIBRARY_PATH, RECENT_PATH, forYou, library, recentlyAdded } from "./discover";
 import { LivePushSender, type PushSender } from "./push";
 import { authenticate, authenticateSession, openSession, refreshSession, revokeSession } from "./sessions";
 import { POSTERS_PATH, TMDB_PREFIX, relayTmdb, welcomePosters } from "./tmdb";
@@ -151,6 +152,9 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
     PUT: (request, env, deps) => registerDevice(request, env, deps.now()),
     DELETE: (request, env, deps) => unregisterDevice(request, env, deps.now()),
   },
+  [LIBRARY_PATH]: { GET: (request, env, deps) => library(request, env, deps.now()) },
+  [RECENT_PATH]: { GET: (request, env, deps) => recentlyAdded(request, env, deps.fetch, deps.now()) },
+  [FOR_YOU_PATH]: { GET: (request, env, deps) => forYou(request, env, deps.fetch, deps.now()) },
   [WEBHOOK_SETTINGS_PATH]: {
     GET: (request, env, deps) => webhookStatus(request, env, deps.now()),
     POST: (request, env, deps) => regenerateWebhook(request, env, deps.now()),

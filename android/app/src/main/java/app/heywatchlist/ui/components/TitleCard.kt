@@ -1,18 +1,26 @@
 package app.heywatchlist.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.heywatchlist.R
 import app.heywatchlist.core.Title
 import app.heywatchlist.ui.theme.HeyTheme
 
@@ -34,13 +42,16 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
             .clickable(interactionSource = press.interaction, indication = null, role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        HeyPoster(
-            url = title.posterUrl,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(POSTER_ASPECT_RATIO)
-                .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
-        )
+        Box {
+            HeyPoster(
+                url = title.posterUrl,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(POSTER_ASPECT_RATIO)
+                    .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
+            )
+            if (title.onPlex) OnPlexBadge(modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
         // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
         // défile, une carte à titre court puis une à deux lignes feraient sinon sauter la rangée.
         // L'année suit le titre ; la place libre reste en bas, pas entre les deux.
@@ -69,6 +80,25 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
 }
 
 private val LegendGap = 2.dp
+
+/**
+ * Pastille « Sur Plex » posée sur une affiche : fond sombre opaque, jamais de
+ * texte à même l'image, et sans flou (elle se répète dans des listes).
+ */
+@Composable
+fun OnPlexBadge(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(HeyTheme.shapes.pill)
+            .background(ScrimColor)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = OnScrim, iconSize = 12.dp)
+        HeyText(text = stringResource(R.string.badge_on_plex), style = HeyTheme.typography.caption, color = OnScrim, maxLines = 1)
+    }
+}
 
 /** Squelette d'une [TitleCard]. */
 @Composable

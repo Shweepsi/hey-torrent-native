@@ -24,9 +24,19 @@ struct DiscoverView: View {
                         }
                         hero
                         genreSection
+                        ForEach(model.personalRows, id: \.self) { row in
+                            ShelfRow(
+                                title: row.title,
+                                context: "personal.\(row)",
+                                state: .loaded(TitleList(items: model.personal[row] ?? [], totalPages: 1, stale: false)),
+                                zoom: zoom,
+                                retry: {}
+                            )
+                        }
                         ForEach(DiscoverShelf.allCases, id: \.self) { shelf in
                             ShelfRow(
-                                shelf: shelf,
+                                title: shelf.title,
+                                context: "shelf.\(shelf)",
                                 state: model.state(of: shelf),
                                 zoom: zoom,
                                 retry: { Task { await model.retry(shelf) } }
@@ -87,14 +97,16 @@ struct DiscoverView: View {
 
 /// Une rangée : son titre, puis ses affiches, son squelette ou son échec.
 private struct ShelfRow: View {
-    let shelf: DiscoverShelf
+    let title: LocalizedStringResource
+    /// Distingue les vignettes d'un même titre présent dans deux rangées.
+    let context: String
     let state: Loadable<TitleList>
     let zoom: Namespace.ID
     let retry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shelf.title)
+            Text(title)
                 .font(.title2.bold())
                 .padding(.horizontal, 20)
                 .accessibilityAddTraits(.isHeader)
@@ -107,7 +119,7 @@ private struct ShelfRow: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 20)
                 } else {
-                    PosterRow(titles: list.items, context: "shelf.\(shelf)", zoom: zoom)
+                    PosterRow(titles: list.items, context: context, zoom: zoom)
                 }
             case .failed(let failure):
                 FailureCard(failure: failure, retry: retry)

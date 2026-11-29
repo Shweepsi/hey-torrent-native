@@ -17,14 +17,15 @@ struct LiveCatalogClientTests {
         backdropUrl: nil,
         rating: 8.4,
         voteCount: 22_000,
-        genreIds: [18, 10765]
+        genreIds: [18, 10765],
+        onPlex: true
     )
 
     private func makeDetail(videos: [Video]) -> TitleDetail {
         TitleDetail(
             summary: summary, tagline: nil, genres: [], runtimeMinutes: nil, status: nil,
             seasonsCount: nil, episodesCount: nil, seasons: [], cast: [], directors: [],
-            videos: videos, similar: [], stale: false
+            videos: videos, similar: [], collection: [], stale: false
         )
     }
 
@@ -66,6 +67,7 @@ struct LiveCatalogClientTests {
                 Video(youtubeKey: "abc_DEF-1", name: "Bande-annonce", kind: .trailer),
             ],
             similar: [summary],
+            collection: [summary],
             stale: false
         )
         let sheet = TitleSheet(core: detail)
@@ -78,6 +80,7 @@ struct LiveCatalogClientTests {
         #expect(sheet.directors == ["Sam Durand"])
         #expect(sheet.trailerURL?.absoluteString == "https://www.youtube.com/watch?v=abc_DEF-1")
         #expect(sheet.similar.count == 1)
+        #expect(sheet.collection.map(\.onPlex) == [true])
     }
 
     @Test func withoutATrailerATeaserIsUsed() {

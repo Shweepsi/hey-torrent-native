@@ -39,7 +39,8 @@ import app.heywatchlist.ui.theme.HeyTheme
 
 /**
  * Ajout à la watchlist sur la fiche : un bouton tant que le titre n'y est pas,
- * puis l'état de la demande. Une série se demande entière ou par saisons.
+ * puis l'état de la demande. Un film déjà sur Plex affiche « Disponible sur
+ * Plex » à la place du bouton. Une série se demande entière ou par saisons.
  *
  * [seasons] : saisons de la fiche, `null` tant qu'elle se charge (le choix des
  * saisons attend). [busy] : un changement part. [trailer] : bouton de
@@ -62,6 +63,8 @@ fun WatchlistPanel(
     val isSeries = title.kind == MediaKind.Tv
     val choices = seasons.orEmpty().distinctBy { it.number }
     val showPicker = picking && isSeries && choices.isNotEmpty()
+    // Un film déjà sur Plex ne se demande pas. Une série, si : elle y est dès son premier épisode.
+    val alreadyOnPlex = entry == null && title.onPlex && !isSeries
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             showPicker -> SeasonPicker(
@@ -74,6 +77,8 @@ fun WatchlistPanel(
                 },
                 onCancel = { picking = false },
             )
+
+            alreadyOnPlex -> OnPlexNotice()
 
             // Deux moitiés égales ; à côté de la bande-annonce, l'ajout prend son libellé court.
             entry == null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -99,7 +104,27 @@ fun WatchlistPanel(
                 onRemove = onRemove,
             )
         }
-        if (entry != null || showPicker) trailer?.invoke(false, Modifier.fillMaxWidth())
+        if (entry != null || showPicker || alreadyOnPlex) trailer?.invoke(false, Modifier.fillMaxWidth())
+    }
+}
+
+/** Encart « Disponible sur Plex », à la place du bouton d'ajout. */
+@Composable
+private fun OnPlexNotice() {
+    val colors = HeyTheme.colors
+    val shape = HeyTheme.shapes.card
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.glassFill)
+            .border(1.dp, colors.glassBorder, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.success, iconSize = 24.dp)
+        HeyText(text = stringResource(R.string.detail_on_plex), style = HeyTheme.typography.label)
     }
 }
 

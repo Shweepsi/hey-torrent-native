@@ -151,8 +151,8 @@ export async function processArrival(
   const key = eventKey(arrival);
   const [, inserted] = await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES (?1, ?2, ?3, ?3)
-       ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3`,
+      `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at) VALUES (?1, ?2, ?3, ?3, ?3)
+       ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(library.added_at, ?3)`,
     ).bind(arrival.mediaType, arrival.tmdbId, now),
     env.DB.prepare(
       "INSERT OR IGNORE INTO notified (event_key, media_type, tmdb_id, season, created_at) VALUES (?, ?, ?, ?, ?)",

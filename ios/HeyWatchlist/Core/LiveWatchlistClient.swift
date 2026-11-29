@@ -96,7 +96,8 @@ extension TitleSummary {
             backdropUrl: title.backdropURL?.absoluteString,
             rating: title.rating,
             voteCount: UInt32(clamping: title.voteCount),
-            genreIds: []
+            genreIds: [],
+            onPlex: title.onPlex
         )
     }
 }

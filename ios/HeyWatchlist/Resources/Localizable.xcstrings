@@ -13,6 +13,18 @@
         }
       }
     },
+    "badge.onPlex" : {
+      "comment" : "Pastille sur l'affiche d'un titre présent sur Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur Plex"
+          }
+        }
+      }
+    },
     "catalog.error.network" : {
       "comment" : "Erreur CatalogError.Network.",
       "extractionState" : "manual",
@@ -229,6 +241,18 @@
         }
       }
     },
+    "detail.collection" : {
+      "comment" : "Titre de la rangée des autres films de la même saga.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De la même saga"
+          }
+        }
+      }
+    },
     "detail.directors.movie" : {
       "comment" : "Libellé des réalisateurs d’un film.",
       "extractionState" : "manual",
@@ -273,6 +297,18 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "detail.onPlex" : {
+      "comment" : "Encart de la fiche d'un film déjà présent sur Plex, à la place du bouton d'ajout.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible sur Plex"
           }
         }
       }
@@ -457,6 +493,18 @@
         }
       }
     },
+    "discover.shelf.forYou" : {
+      "comment" : "Rangée de Découvrir : recommandations tirées de la watchlist.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour toi"
+          }
+        }
+      }
+    },
     "discover.shelf.nowPlaying" : {
       "comment" : "Rangée des films à l’affiche.",
       "extractionState" : "manual",
@@ -501,6 +549,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séries populaires"
+          }
+        }
+      }
+    },
+    "discover.shelf.recentlyOnPlex" : {
+      "comment" : "Rangée de Découvrir : derniers titres arrivés sur Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrivé récemment sur Plex"
           }
         }
       }

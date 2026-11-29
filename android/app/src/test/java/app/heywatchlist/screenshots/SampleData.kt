@@ -71,6 +71,23 @@ object SampleData {
             )
         }
 
+    /** Fiche d'un film déjà sur Plex, avec sa saga et des titres similaires dont certains sur Plex. */
+    val movieOnPlexDetail: TitleDetail
+        get() = TitleDetail(
+            summary = title(0).copy(onPlex = true),
+            tagline = "La lumière ne dort jamais.",
+            genres = listOf(Genre(18, "Drame"), Genre(12, "Aventure")),
+            runtimeMinutes = 118,
+            seasonsCount = null,
+            seasons = emptyList(),
+            cast = emptyList(),
+            directors = listOf("Sarah Lenoir"),
+            videos = listOf(Video(youtubeKey = "exemple", kind = VideoKind.Trailer)),
+            similar = titles(6, offset = 4).mapIndexed { i, title -> title.copy(onPlex = i < 2) },
+            stale = false,
+            collection = listOf(title(3), title(4).copy(onPlex = true)),
+        )
+
     /** Watchlist : un titre dans chaque état. */
     val watchlist: List<WatchlistEntry> = listOf(
         RequestState.Available to null,

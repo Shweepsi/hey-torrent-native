@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Ajout à la watchlist sur la fiche : un bouton tant que le titre n'y est pas,
-/// puis l'état de la demande. Une série se demande entière ou par saisons.
+/// puis l'état de la demande. Une série se demande entière ou par saisons. Un
+/// film déjà sur Plex affiche « Disponible sur Plex » à la place du bouton.
 ///
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
 /// saisons attend).
@@ -16,11 +17,16 @@ struct WatchlistSection: View {
     private var busy: Bool { watchlist.busy.contains(title.ref) }
     private var isSeries: Bool { title.kind == .series }
     private var choices: [SeasonEntry] { seasons ?? [] }
+    /// Un film déjà sur Plex ne se demande pas. Une série, si : elle y est dès
+    /// son premier épisode.
+    private var alreadyOnPlex: Bool { title.onPlex && !isSeries }
 
     var body: some View {
         Group {
             if let entry {
                 inWatchlist(entry)
+            } else if alreadyOnPlex {
+                onPlexNotice
             } else {
                 Button {
                     // Une série sans saison connue se demande entière.
@@ -44,6 +50,17 @@ struct WatchlistSection: View {
                 Task { await watchlist.add(title, seasons: chosen) }
             }
         }
+    }
+
+    private var onPlexNotice: some View {
+        Label {
+            Text("detail.onPlex").font(.headline)
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.green)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func inWatchlist(_ entry: WatchlistEntry) -> some View {

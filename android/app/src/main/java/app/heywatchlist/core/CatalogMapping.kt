@@ -60,6 +60,7 @@ internal fun CoreTitleSummary.toTitle() = Title(
     rating = rating,
     voteCount = voteCount.toInt(),
     genreIds = genreIds.map { it.toInt() },
+    onPlex = onPlex,
 )
 
 /** Retour vers le type du cœur, pour ajouter un titre à la watchlist. */
@@ -75,6 +76,7 @@ internal fun Title.toCore() = CoreTitleSummary(
     rating = rating,
     voteCount = voteCount.coerceAtLeast(0).toUInt(),
     genreIds = genreIds.map { it.coerceAtLeast(0).toUInt() },
+    onPlex = onPlex,
 )
 
 internal fun CoreTitlePage.toPage() = TitlePage(
@@ -110,6 +112,7 @@ internal fun CoreTitleDetail.toDetail() = TitleDetail(
     videos = videos.map { it.toVideo() },
     similar = similar.map { it.toTitle() },
     stale = stale,
+    collection = collection.map { it.toTitle() },
 )
 
 private fun CoreEpisode.toEpisode() = Episode(

@@ -184,8 +184,11 @@ struct TitleDetailView: View {
                 Task { await model.openSeason(entry) }
             }
         }
+        if !sheet.collection.isEmpty {
+            TitlesSection(header: "detail.collection", titles: sheet.collection, context: "collection", parent: sheet.title.ref, zoom: zoom)
+        }
         if !sheet.similar.isEmpty {
-            SimilarSection(titles: sheet.similar, parent: sheet.title.ref, zoom: zoom)
+            TitlesSection(header: "detail.similar", titles: sheet.similar, context: "similar", parent: sheet.title.ref, zoom: zoom)
         }
     }
 
@@ -325,15 +328,18 @@ private struct SeasonRow: View {
     }
 }
 
-private struct SimilarSection: View {
+/// Rangée d'affiches de la fiche : la saga, les titres similaires.
+private struct TitlesSection: View {
+    let header: LocalizedStringKey
     let titles: [Title]
+    let context: String
     let parent: TitleRef
     let zoom: Namespace.ID
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("detail.similar")
-            PosterRow(titles: titles, context: "similar.\(parent.kind).\(parent.id)", zoom: zoom)
+            SectionHeader(header)
+            PosterRow(titles: titles, context: "\(context).\(parent.kind).\(parent.id)", zoom: zoom)
                 .padding(.horizontal, -20)
         }
     }

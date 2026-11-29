@@ -3,7 +3,8 @@ import Observation
 
 /// État de l'écran Découvrir : une rangée par liste du catalogue, plus les
 /// genres. Chaque rangée se charge seule : l'échec de l'une ne bloque pas les
-/// autres. Le modèle vit aussi longtemps que les onglets, donc les données
+/// autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
+/// Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Le modèle vit aussi longtemps que les onglets, donc les données
 /// survivent au changement d'onglet.
 @MainActor
 @Observable
@@ -14,6 +15,8 @@ final class DiscoverModel {
     private(set) var shelves: [DiscoverShelf: Loadable<TitleList>] = Dictionary(
         uniqueKeysWithValues: DiscoverShelf.allCases.map { ($0, Loadable<TitleList>.loading) }
     )
+    /// Titres des rangées personnelles déjà lues.
+    private(set) var personal: [PersonalRow: [Title]] = [:]
     private(set) var genres: Loadable<[TitleGenre]> = .loading
 
     private let client: any CatalogClient
@@ -25,6 +28,11 @@ final class DiscoverModel {
 
     func state(of shelf: DiscoverShelf) -> Loadable<TitleList> {
         shelves[shelf] ?? .loading
+    }
+
+    /// Rangées personnelles à afficher : celles qui ont des titres.
+    var personalRows: [PersonalRow] {
+        PersonalRow.allCases.filter { personal[$0]?.isEmpty == false }
     }
 
     /// Les premiers titres des tendances qui ont un fond d'écran.
@@ -65,11 +73,21 @@ final class DiscoverModel {
     private func loadAll() async {
         await finishingEvenIfCancelled {
             await withTaskGroup(of: Void.self) { group in
+                for row in PersonalRow.allCases {
+                    group.addTask { await self.load(row) }
+                }
                 for shelf in DiscoverShelf.allCases {
                     group.addTask { await self.load(shelf) }
                 }
                 group.addTask { await self.loadGenres() }
             }
+        }
+    }
+
+    private func load(_ row: PersonalRow) async {
+        // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
+        if let list = try? await client.personal(row) {
+            personal[row] = list.items
         }
     }
 

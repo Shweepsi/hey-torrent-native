@@ -69,8 +69,14 @@ appareil.
 - [ ] iPhone : voir ces écrans sur un vrai appareil (TestFlight) et les
       aligner sur le design validé d'Android.
 - [ ] Confirmer la raison `E174.1` de `DiskSpace` dans `PrivacyInfo.xcprivacy`.
-- [ ] Badge « Sur Plex » lu dans `library` (voir point à trancher n°2) : pas
-      codé tant que le propriétaire n'a pas choisi.
+- [x] Badge « Sur Plex », rangées « Pour toi » et « Arrivé récemment sur
+      Plex », « De la même saga » et titres similaires revus (v0.14.0,
+      `docs/DECISIONS.md`, « découverte personnalisée »). Tests du Worker et du
+      cœur passés en local ; Android et iPhone compilés par la CI seulement.
+- [ ] Voir ces nouveautés sur le téléphone du propriétaire (badge lisible sur
+      affiche claire, rangées, fiche d'un film déjà sur Plex).
+- [ ] Seconde PR de la découverte personnalisée : historique Plex par invité
+      et « Choisi pour toi » par Claude (`docs/DECISIONS.md`).
 - [ ] Régler le Liquid Glass et le contraste des affiches claires sur appareil
       (allers et retours TestFlight) ; vérifier R8 avec Coil (`assemblePublicRelease`).
 - [ ] Vérifier sur iOS 26 : `.searchable` dans `Tab(role: .search)`, transition
@@ -88,8 +94,8 @@ appareil.
 - [x] Séries : série entière ou saisons au choix (décidé le 2026-11-26).
 - [ ] CI verte sur Android et iPhone, puis essai sur appareil : Camille
       demande un film sur iPhone et la demande apparaît dans D1.
-- [ ] État « déjà disponible » : la table `library` existe (jalon 6), remplie
-      par les webhooks ; reste à la lire (point à trancher n°2).
+- [x] État « déjà disponible » : un film présent dans `library` affiche
+      « Disponible sur Plex » au lieu du bouton d'ajout (v0.14.0).
 - [ ] Ajout en un geste depuis une affiche (appui long dans Découvrir).
 
 ## Jalon 5 : espace admin (APK Android)

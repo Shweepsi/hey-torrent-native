@@ -113,13 +113,17 @@ function resolve(path: string): Route | null {
   if (parts.length === 2 && first === "find" && /^(?:tt[0-9]{1,10}|[0-9]{1,10})$/.test(second)) {
     return route(path, 7 * DAY, { external_source: { parse: parseExternalSource, required: true } });
   }
+  // Saga d'un film (`belongs_to_collection` de sa fiche).
+  if (parts.length === 2 && first === "collection" && NUMBER.test(second)) {
+    return route(`collection/${Number(second)}`, 7 * DAY, {});
+  }
   if (first === "movie" || first === "tv") {
     if (parts.length === 2 && LISTS[first].has(second)) {
       return route(path, 6 * HOUR, { page: PAGE }, { include_adult: "false", region: "FR" });
     }
     if (parts.length === 2 && NUMBER.test(second)) {
       return route(`${first}/${Number(second)}`, DAY, {}, {
-        append_to_response: "credits,videos,similar",
+        append_to_response: "credits,videos,similar,recommendations",
         include_video_language: "fr,en,null",
       });
     }
@@ -212,7 +216,7 @@ async function fetchTmdb(env: Env, fetcher: FetchLike, path: string, params: URL
 }
 
 /** Une panne de D1 n'est jamais fatale : on traite l'entrée comme absente. */
-async function readCache(env: Env, key: string, now: number): Promise<string | null> {
+export async function readCache(env: Env, key: string, now: number): Promise<string | null> {
   try {
     const row = await env.DB.prepare("SELECT body FROM tmdb_cache WHERE cache_key = ? AND expires_at > ?")
       .bind(key, now)
@@ -225,7 +229,7 @@ async function readCache(env: Env, key: string, now: number): Promise<string | n
 }
 
 /** Écrit l'entrée et purge quelques entrées expirées ; n'échoue jamais. */
-async function writeCache(env: Env, key: string, body: string, ttl: number, now: number): Promise<void> {
+export async function writeCache(env: Env, key: string, body: string, ttl: number, now: number): Promise<void> {
   try {
     await env.DB.batch([
       env.DB.prepare("INSERT OR REPLACE INTO tmdb_cache (cache_key, body, expires_at) VALUES (?, ?, ?)").bind(

@@ -1413,8 +1413,8 @@ async fn genres_and_similar_titles_are_sorted_by_language_too() {
         .respond_with(ok(&json!({
             "id": 42, "title": "Fiche", "original_language": "ko",
             "similar": { "results": [
-                { "id": 7, "title": "A", "original_language": "ko" },
-                { "id": 8, "title": "B", "original_language": "de" }
+                { "id": 7, "title": "A", "original_language": "ko", "poster_path": "/a.jpg", "vote_count": 90 },
+                { "id": 8, "title": "B", "original_language": "de", "poster_path": "/b.jpg", "vote_count": 90 }
             ] }
         })
         .to_string()))
@@ -1495,4 +1495,281 @@ async fn skipping_stops_at_the_last_page_and_after_three_pages() {
     let page = catalog.shelf(Shelf::TopRatedSeries, 1).await.unwrap();
     // Trois pages vides sautées, la quatrième est rendue même vide.
     assert_eq!((page.page, page.items.len()), (4, 0));
+}
+
+// ---------------------------------------------------- découverte personnalisée
+
+/// Un `GET` hors du relais TMDB, avec le jeton d'accès de `signed_in`.
+fn worker_route(route: &str) -> MockBuilder {
+    Mock::given(method("GET"))
+        .and(path(route.to_owned()))
+        .and(header("authorization", "Bearer acces-1"))
+}
+
+/// Titre d'une liste, proposable (affiche, votes) et de langue européenne.
+fn listed(id: u64, media_type: &str) -> serde_json::Value {
+    json!({
+        "id": id, "media_type": media_type, "title": format!("Titre {id}"),
+        "name": format!("Titre {id}"), "poster_path": "/p.jpg", "vote_count": 300,
+        "original_language": "fr"
+    })
+}
+
+fn on_plex(page: &TitlePage) -> Vec<(u64, bool)> {
+    page.items
+        .iter()
+        .map(|item| (item.id, item.on_plex))
+        .collect()
+}
+
+#[tokio::test]
+async fn titles_present_on_plex_are_marked_with_one_library_read() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [2], "tv": [1, 3]}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    route("trending/all/week")
+        .respond_with(ok(&json!({ "page": 1, "total_pages": 1, "results": [
+            listed(1, "movie"), listed(2, "movie"), listed(3, "tv")
+        ]})
+        .to_string()))
+        .mount(&server)
+        .await;
+    route("search/multi")
+        .respond_with(ok(
+            &json!({ "page": 1, "total_pages": 1, "results": [listed(2, "movie")] }).to_string(),
+        ))
+        .mount(&server)
+        .await;
+
+    // Le type compte : le film 1 n'est pas la série 1.
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(1, false), (2, true), (3, true)]);
+    // La recherche est marquée aussi, sans relire la bibliothèque.
+    let found = catalog.search("titre".into(), 1).await.unwrap();
+    assert_eq!(on_plex(&found), vec![(2, true)]);
+}
+
+#[tokio::test]
+async fn an_unreadable_library_marks_nothing_and_never_fails() {
+    for reply in [
+        ok("pas du json"),
+        failure(503, "provider_unavailable"),
+        failure(404, "not_found"),
+    ] {
+        let (server, catalog) = setup().await;
+        worker_route("/v1/library")
+            .respond_with(reply)
+            .expect(1)
+            .mount(&server)
+            .await;
+        route("trending/all/week")
+            .respond_with(ok(
+                &json!({ "page": 1, "total_pages": 1, "results": [listed(1, "movie")] })
+                    .to_string(),
+            ))
+            .mount(&server)
+            .await;
+        // Deux lectures de suite : l'échec n'est pas retenté à chaque rangée.
+        for _ in 0..2 {
+            let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+            assert_eq!(on_plex(&page), vec![(1, false)]);
+        }
+    }
+}
+
+#[tokio::test]
+async fn for_you_is_one_page_sorted_by_language_and_marked() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [], "tv": [12]}"#))
+        .mount(&server)
+        .await;
+    let mut foreign = listed(13, "movie");
+    foreign["original_language"] = json!("th");
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(&json!({ "results": [
+            listed(11, "movie"), listed(12, "tv"), foreign, { "id": 14 }
+        ]})
+        .to_string()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let page = catalog.for_you().await.unwrap();
+    assert_eq!((page.page, page.total_pages, page.stale), (1, 1, false));
+    assert_eq!(on_plex(&page), vec![(11, false), (12, true)]);
+    assert_eq!(
+        page.items.get(1).map(|item| item.media_type),
+        Some(MediaType::Tv)
+    );
+}
+
+#[tokio::test]
+async fn an_empty_for_you_reads_no_library() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [], "tv": []}"#))
+        .expect(0)
+        .mount(&server)
+        .await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(r#"{"results": []}"#))
+        .mount(&server)
+        .await;
+    assert!(catalog.for_you().await.unwrap().items.is_empty());
+}
+
+#[tokio::test]
+async fn recently_added_keeps_every_language() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [21, 22], "tv": []}"#))
+        .mount(&server)
+        .await;
+    let mut foreign = listed(22, "movie");
+    foreign["original_language"] = json!("ko");
+    worker_route("/v1/library/recent")
+        .respond_with(ok(
+            &json!({ "results": [listed(21, "movie"), foreign] }).to_string()
+        ))
+        .mount(&server)
+        .await;
+    let page = catalog.recently_added().await.unwrap();
+    assert_eq!(on_plex(&page), vec![(21, true), (22, true)]);
+}
+
+#[tokio::test]
+async fn personalised_rows_map_failures_and_unreadable_bodies() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(failure(503, "provider_unavailable"))
+        .mount(&server)
+        .await;
+    worker_route("/v1/library/recent")
+        .respond_with(ok(r#"{"results": "non"}"#))
+        .mount(&server)
+        .await;
+    assert!(matches!(
+        catalog.for_you().await,
+        Err(CatalogError::Unavailable)
+    ));
+    assert!(matches!(
+        catalog.recently_added().await,
+        Err(CatalogError::Unexpected)
+    ));
+}
+
+#[tokio::test]
+async fn personalised_rows_are_served_stale_without_network() {
+    let workspace = Workspace::new();
+    let (server, store, catalog) = cached_setup(&workspace).await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [31], "tv": []}"#))
+        .mount(&server)
+        .await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(&json!({ "results": [listed(31, "movie")] }).to_string()))
+        .mount(&server)
+        .await;
+    assert_eq!(on_plex(&catalog.for_you().await.unwrap()), vec![(31, true)]);
+    drop(catalog);
+    workspace.age_entries(600);
+
+    let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
+    let page = offline.for_you().await.unwrap();
+    assert!(page.stale);
+    // La bibliothèque vient elle aussi du cache.
+    assert_eq!(on_plex(&page), vec![(31, true)]);
+}
+
+/// Fiche de film avec des titres proches et, si demandé, une saga.
+fn detail_with_related(collection: Option<u64>) -> String {
+    let mut root = json!({
+        "id": 50, "title": "Fiche", "original_language": "fr",
+        "recommendations": { "results": [listed(51, "movie"), listed(52, "movie"), listed(53, "movie")] },
+        "similar": { "results": [listed(54, "movie")] }
+    });
+    if let Some(id) = collection {
+        root["belongs_to_collection"] = json!({ "id": id, "name": "Saga" });
+    }
+    root.to_string()
+}
+
+#[tokio::test]
+async fn related_titles_put_what_is_on_plex_first() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [50, 53, 54], "tv": []}"#))
+        .mount(&server)
+        .await;
+    route("movie/50")
+        .respond_with(ok(&detail_with_related(None)))
+        .mount(&server)
+        .await;
+    let detail = catalog.detail(MediaType::Movie, 50).await.unwrap();
+    assert!(detail.summary.on_plex);
+    let related: Vec<(u64, bool)> = detail
+        .similar
+        .iter()
+        .map(|title| (title.id, title.on_plex))
+        .collect();
+    assert_eq!(
+        related,
+        vec![(53, true), (54, true), (51, false), (52, false)]
+    );
+    assert!(detail.collection.is_empty());
+}
+
+#[tokio::test]
+async fn a_film_of_a_saga_lists_the_other_films() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [61], "tv": []}"#))
+        .mount(&server)
+        .await;
+    route("movie/50")
+        .respond_with(ok(&detail_with_related(Some(9))))
+        .mount(&server)
+        .await;
+    route("collection/9")
+        .respond_with(ok(&json!({ "id": 9, "parts": [
+            { "id": 62, "title": "Deux", "poster_path": "/2.jpg", "release_date": "2024-02-28" },
+            { "id": 50, "title": "Fiche", "poster_path": "/f.jpg", "release_date": "2022-01-01" },
+            { "id": 61, "title": "Un", "poster_path": "/1.jpg", "release_date": "2021-09-15" }
+        ]})
+        .to_string()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let detail = catalog.detail(MediaType::Movie, 50).await.unwrap();
+    let saga: Vec<(u64, bool)> = detail
+        .collection
+        .iter()
+        .map(|film| (film.id, film.on_plex))
+        .collect();
+    assert_eq!(saga, vec![(61, true), (62, false)]);
+}
+
+#[tokio::test]
+async fn an_unreadable_saga_never_fails_the_detail() {
+    for reply in [
+        ok("{}"),
+        failure(404, "not_found"),
+        failure(503, "provider_unavailable"),
+    ] {
+        let (server, catalog) = setup().await;
+        route("movie/50")
+            .respond_with(ok(&detail_with_related(Some(9))))
+            .mount(&server)
+            .await;
+        route("collection/9")
+            .respond_with(reply)
+            .mount(&server)
+            .await;
+        let detail = catalog.detail(MediaType::Movie, 50).await.unwrap();
+        assert!(detail.collection.is_empty());
+        assert_eq!(detail.similar.len(), 4);
+    }
 }

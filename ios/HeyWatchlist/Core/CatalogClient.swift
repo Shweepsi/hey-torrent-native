@@ -23,6 +23,15 @@ enum DiscoverShelf: CaseIterable, Hashable, Sendable {
     case topRatedSeries
 }
 
+/// Rangées propres au compte ou à Plex, affichées avant celles du catalogue
+/// et seulement quand elles ont des titres.
+enum PersonalRow: CaseIterable, Hashable, Sendable {
+    /// Recommandations tirées de la watchlist du compte.
+    case forYou
+    /// Derniers titres arrivés sur Plex.
+    case recentlyOnPlex
+}
+
 /// Identité d'un titre : un film et une série peuvent avoir le même numéro.
 struct TitleRef: Hashable, Sendable {
     let kind: TitleKind
@@ -40,6 +49,8 @@ struct Title: Identifiable, Hashable, Sendable {
     /// Note moyenne sur 10, sans valeur tant que `voteCount` vaut 0.
     let rating: Double
     let voteCount: Int
+    /// Présent sur Plex : badge « Sur Plex ».
+    var onPlex = false
 
     var id: TitleRef { ref }
     var kind: TitleKind { ref.kind }
@@ -93,8 +104,11 @@ struct TitleSheet: Equatable, Sendable {
     /// Bande-annonce à ouvrir dans YouTube ou le navigateur : à défaut, un
     /// teaser ; jamais un extrait ni un making-of. `nil` : pas de bouton.
     let trailerURL: URL?
+    /// Titres recommandés, ceux présents sur Plex d'abord.
     let similar: [Title]
     let stale: Bool
+    /// Autres films de la même saga, par date de sortie ; vide hors saga.
+    var collection: [Title] = []
 }
 
 struct EpisodeEntry: Identifiable, Equatable, Sendable {
@@ -137,6 +151,8 @@ protocol CatalogClient: Sendable {
     func titles(of kind: TitleKind, genre: Int, page: Int) async throws -> TitleList
     /// Recherche de films et de séries. Requête vide : page vide, sans réseau.
     func search(_ query: String, page: Int) async throws -> TitleList
+    /// Titres d'une rangée personnelle ; liste vide quand il n'y a rien à proposer.
+    func personal(_ row: PersonalRow) async throws -> TitleList
     func sheet(of ref: TitleRef) async throws -> TitleSheet
     func season(of series: Int, number: Int) async throws -> SeasonEpisodes
 }

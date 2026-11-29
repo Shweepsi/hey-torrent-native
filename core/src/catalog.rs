@@ -6,9 +6,10 @@
 //! décodées avec tolérance (voir `tmdb`) et gardées dans un cache SQLite pour
 //! le hors ligne (voir `cache`).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 
 use crate::account::Account;
 use crate::api::ApiFailure;
@@ -99,6 +100,9 @@ pub struct TitleSummary {
     pub rating: f64,
     pub vote_count: u32,
     pub genre_ids: Vec<u32>,
+    /// Déjà présent sur Plex (une série : dès son premier épisode). Toujours
+    /// `false` quand la bibliothèque n'a pas pu être lue.
+    pub on_plex: bool,
 }
 
 /// Une page de titres. `stale` : lue dans le cache faute de réseau.
@@ -169,7 +173,12 @@ pub struct TitleDetail {
     pub directors: Vec<String>,
     /// Bandes-annonces d'abord.
     pub videos: Vec<Video>,
+    /// Titres proches (recommandations de TMDB, complétées par ses
+    /// similaires), ceux présents sur Plex d'abord. Vingt au plus.
     pub similar: Vec<TitleSummary>,
+    /// Film d'une saga : les autres films de la saga, dans l'ordre de sortie.
+    /// Vide pour une série, un film hors saga ou une saga illisible.
+    pub collection: Vec<TitleSummary>,
     pub stale: bool,
 }
 
@@ -244,7 +253,21 @@ pub struct Catalog {
     /// Ouvert à la première lecture, hors du fil de l'interface. `None` dedans :
     /// ouverture impossible, on se passe de cache.
     cache: OnceCell<Option<Cache>>,
+    /// Titres présents sur Plex, gardés en mémoire quelques minutes : toutes
+    /// les rangées d'un écran partagent une seule lecture.
+    library: Mutex<Option<Library>>,
 }
+
+/// Titres présents sur Plex, et l'heure (secondes Unix) où les relire.
+struct Library {
+    present: Arc<HashSet<(MediaType, u64)>>,
+    expires_at: i64,
+}
+
+/// Durée de vie en mémoire de la bibliothèque lue.
+const LIBRARY_TTL: i64 = 300;
+/// Après un échec de lecture : nouvel essai, sans insister à chaque rangée.
+const LIBRARY_RETRY: i64 = 30;
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Catalog {
@@ -256,6 +279,7 @@ impl Catalog {
             account,
             cache_path,
             cache: OnceCell::new(),
+            library: Mutex::new(None),
         })
     }
 
@@ -329,7 +353,21 @@ impl Catalog {
         .await
     }
 
-    /// Fiche complète : casting, vidéos, similaires.
+    /// « Pour toi » : titres recommandés par TMDB à partir des derniers ajouts
+    /// de la watchlist du compte (calcul du Worker), jamais un titre déjà dans
+    /// sa watchlist. Une seule page ; vide tant que la watchlist est vide.
+    pub async fn for_you(&self) -> Result<TitlePage, CatalogError> {
+        self.single_page("/v1/discover/for-you", Origin::European)
+            .await
+    }
+
+    /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une
+    /// seule page ; vide tant que la bibliothèque n'a pas été lue.
+    pub async fn recently_added(&self) -> Result<TitlePage, CatalogError> {
+        self.single_page("/v1/library/recent", Origin::Any).await
+    }
+
+    /// Fiche complète : casting, vidéos, titres proches, saga.
     pub async fn detail(
         &self,
         media_type: MediaType,
@@ -339,10 +377,20 @@ impl Catalog {
             return Err(CatalogError::NotFound);
         }
         let target = target(&format!("{}/{id}", media_type.wire()), &[]);
-        let (mut detail, stale) = self
+        let (decoded, stale) = self
             .fetch(target, true, |body| tmdb::decode_detail(body, media_type))
             .await?;
+        let mut detail = decoded.detail;
         detail.stale = stale;
+        if let Some(collection_id) = decoded.collection_id {
+            detail.collection = self.collection(collection_id, detail.summary.id).await;
+        }
+        let library = self.library().await;
+        mark(&library, std::slice::from_mut(&mut detail.summary));
+        mark(&library, &mut detail.similar);
+        mark(&library, &mut detail.collection);
+        // Ce qui est déjà sur Plex d'abord, sans changer l'ordre du reste.
+        detail.similar.sort_by_key(|title| !title.on_plex);
         Ok(detail)
     }
 
@@ -379,6 +427,59 @@ impl Catalog {
             .as_ref()
     }
 
+    /// Titres présents sur Plex. Jamais d'échec : sans réponse lisible, un
+    /// ensemble vide (aucun badge), relu un peu plus tard.
+    async fn library(&self) -> Arc<HashSet<(MediaType, u64)>> {
+        let mut slot = self.library.lock().await;
+        let now = unix_now();
+        if let Some(library) = slot.as_ref()
+            && library.expires_at > now
+        {
+            return library.present.clone();
+        }
+        let read = self
+            .fetch("/v1/library".to_owned(), true, tmdb::decode_library)
+            .await;
+        let (present, ttl) = match read {
+            Ok((present, _)) => (present, LIBRARY_TTL),
+            Err(_) => (HashSet::new(), LIBRARY_RETRY),
+        };
+        let present = Arc::new(present);
+        *slot = Some(Library {
+            present: present.clone(),
+            expires_at: now.saturating_add(ttl),
+        });
+        present
+    }
+
+    /// Liste d'une seule page servie par le Worker hors du relais TMDB
+    /// (« Pour toi », « Arrivé récemment »), au format d'une page TMDB.
+    async fn single_page(&self, target: &str, origin: Origin) -> Result<TitlePage, CatalogError> {
+        let (mut titles, stale) = self
+            .fetch(target.to_owned(), true, |body| {
+                tmdb::decode_page(body, None, 1, origin)
+            })
+            .await?;
+        titles.stale = stale;
+        if !titles.items.is_empty() {
+            mark(self.library().await.as_ref(), &mut titles.items);
+        }
+        Ok(titles)
+    }
+
+    /// Autres films de la saga `collection_id`. Jamais d'échec : une saga
+    /// illisible ou injoignable ne retire rien à la fiche.
+    async fn collection(&self, collection_id: u64, own_id: u64) -> Vec<TitleSummary> {
+        if collection_id > MAX_ID {
+            return Vec::new();
+        }
+        let target = target(&format!("collection/{collection_id}"), &[]);
+        match self.fetch(target, true, tmdb::decode_collection).await {
+            Ok((films, _)) => films.into_iter().filter(|film| film.id != own_id).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
     /// Page de titres : `page` est ramenée à 1 au moins ; au-delà de la
     /// dernière page du Worker, page vide sans appel réseau.
     ///
@@ -412,6 +513,9 @@ impl Catalog {
             titles.stale = stale;
             let last = titles.page >= titles.total_pages;
             if !titles.items.is_empty() || last || skipped >= MAX_SKIPPED_PAGES {
+                if !titles.items.is_empty() {
+                    mark(self.library().await.as_ref(), &mut titles.items);
+                }
                 return Ok(titles);
             }
             skipped += 1;
@@ -484,6 +588,13 @@ fn tv_genre(movie_genre_id: u32) -> Option<u32> {
         10752 => Some(10768),
         16 | 35 | 80 | 99 | 18 | 10751 | 9648 | 37 => Some(movie_genre_id),
         _ => None,
+    }
+}
+
+/// Marque les titres présents sur Plex.
+fn mark(library: &HashSet<(MediaType, u64)>, titles: &mut [TitleSummary]) {
+    for title in titles {
+        title.on_plex = library.contains(&(title.media_type, title.id));
     }
 }
 

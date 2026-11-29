@@ -86,6 +86,15 @@ actor LiveCatalogClient: CatalogClient {
         try await call { try await TitleList(core: $0.search(query: query, page: UInt32(clamping: page))) }
     }
 
+    func personal(_ row: PersonalRow) async throws -> TitleList {
+        try await call { core in
+            switch row {
+            case .forYou: return try await TitleList(core: core.forYou())
+            case .recentlyOnPlex: return try await TitleList(core: core.recentlyAdded())
+            }
+        }
+    }
+
     func sheet(of ref: TitleRef) async throws -> TitleSheet {
         try await call { try await TitleSheet(core: $0.detail(mediaType: ref.kind.core, id: UInt64(clamping: ref.id))) }
     }
@@ -152,7 +161,8 @@ extension Title {
             posterURL: core.posterUrl.flatMap { URL(string: $0) },
             backdropURL: core.backdropUrl.flatMap { URL(string: $0) },
             rating: core.rating,
-            voteCount: Int(core.voteCount)
+            voteCount: Int(core.voteCount),
+            onPlex: core.onPlex
         )
     }
 }
@@ -214,7 +224,8 @@ extension TitleSheet {
             directors: core.directors,
             trailerURL: trailer.flatMap { URL.youtubeVideo(key: $0.youtubeKey) },
             similar: core.similar.map(Title.init(core:)),
-            stale: core.stale
+            stale: core.stale,
+            collection: core.collection.map(Title.init(core:))
         )
     }
 }
