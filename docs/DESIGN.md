@@ -41,7 +41,7 @@ recherche).
 **Boutons (Android)** : pastilles de verre, comme la barre d'onglets. Un seul
 bouton principal par écran, en verre bleu lumineux (reflet sur la moitié haute,
 halo coloré dessous) ; les autres en verre neutre ; annuler et retirer en
-simple lien. Sur la fiche, « ▶ Bande-annonce » (verre neutre) et « + Ajouter »
+simple lien. Sur la fiche, « ▶ Bande-annonce » (verre neutre) et « + Watchlist »
 se partagent la rangée à parts égales ; une fois le titre dans la watchlist,
 la bande-annonce passe en pleine largeur. Toujours un libellé : un rond ▶ seul
 désoriente.

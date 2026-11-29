@@ -16,7 +16,7 @@ récentes sont en tête.
 ### Modifié
 
 - Android : le bouton de bande-annonce affiche « Bande-annonce » au lieu d'un
-  rond ▶ seul. Il partage la rangée à parts égales avec « Ajouter ».
+  rond ▶ seul. Il partage la rangée à parts égales avec « + Watchlist ».
 
 ## [0.13.8] - 2026-11-29
 
