@@ -59,11 +59,15 @@ export async function askSearch(request: Request, env: Env, fetcher: FetchLike, 
   if (!settings?.anthropicKey) throw new ApiError("assistant_not_configured");
 
   await env.DB.prepare("DELETE FROM ai_searches WHERE searched_at <= ?").bind(now - DAY).run();
-  const used = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_searches WHERE user_id = ?")
-    .bind(claims.userId)
-    .first<{ n: number }>();
-  if ((used?.n ?? 0) >= MAX_ASKS_PER_DAY) throw new ApiError("rate_limited");
-  await env.DB.prepare("INSERT INTO ai_searches (user_id, searched_at) VALUES (?, ?)").bind(claims.userId, now).run();
+  // Compter et réserver en une seule requête : deux recherches lancées en même
+  // temps ne peuvent pas dépasser la limite.
+  const reserved = await env.DB.prepare(
+    `INSERT INTO ai_searches (user_id, searched_at)
+     SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM ai_searches WHERE user_id = ?1) < ?3`,
+  )
+    .bind(claims.userId, now, MAX_ASKS_PER_DAY)
+    .run();
+  if (reserved.meta.changes !== 1) throw new ApiError("rate_limited");
 
   const asked = await askTitles(settings.anthropicKey, query, fetcher);
   const found = await Promise.all(asked.map((title) => findOnTmdb(env, fetcher, title, now)));

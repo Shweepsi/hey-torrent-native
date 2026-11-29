@@ -258,7 +258,7 @@ impl From<ApiFailure> for CatalogError {
     }
 }
 
-/// Longueur maximale (en caractères) d'une phrase de recherche avec l'IA.
+/// Longueur maximale (en unités UTF-16, comme `String.length` du Worker) d'une phrase de recherche avec l'IA.
 const MAX_ASK_QUERY: usize = 200;
 
 /// Longueur maximale d'une phrase de recherche avec l'IA, pour le champ de saisie.
@@ -441,9 +441,18 @@ impl Catalog {
     /// Recherche avec l'IA : Claude propose des titres pour une phrase libre
     /// (« un thriller nordique des années 2010 »), retrouvés sur TMDB par le
     /// Worker. Seule la phrase part chez Anthropic ; rien n'est gardé sur
-    /// l'appareil. La phrase est coupée à [`MAX_ASK_QUERY`] caractères.
+    /// l'appareil. La phrase est coupée à [`MAX_ASK_QUERY`] unités UTF-16,
+    /// comme le Worker les compte (un emoji en vaut deux).
     pub async fn ask(&self, query: String) -> Result<TitlePage, AskError> {
-        let query: String = query.trim().chars().take(MAX_ASK_QUERY).collect();
+        let mut units = 0;
+        let query: String = query
+            .trim()
+            .chars()
+            .take_while(|c| {
+                units += c.len_utf16();
+                units <= MAX_ASK_QUERY
+            })
+            .collect();
         if query.is_empty() {
             return Err(AskError::EmptyQuery);
         }

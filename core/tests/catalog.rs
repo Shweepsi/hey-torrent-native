@@ -1868,6 +1868,27 @@ async fn ask_cuts_a_long_sentence() {
     assert_eq!(heywatchlist_core::ask_query_max_length(), 200);
 }
 
+#[tokio::test]
+async fn ask_counts_an_emoji_as_two_like_the_worker() {
+    let (server, catalog) = setup().await;
+    // 150 emojis = 300 unités UTF-16 : le Worker refuserait plus de 200.
+    Mock::given(method("POST"))
+        .and(path("/v1/discover/ask"))
+        .and(body_json(json!({ "query": "🎬".repeat(100) })))
+        .respond_with(ok(r#"{"results": []}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert!(
+        catalog
+            .ask("🎬".repeat(150))
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+}
+
 // ------------------------------------------------------------ lien vers Plex
 
 #[tokio::test]
