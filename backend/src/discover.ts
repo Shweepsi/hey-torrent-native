@@ -13,10 +13,12 @@
  * vient des fiches TMDB déjà relayées (mêmes clés de cache) ; une fiche
  * illisible ou en échec est ignorée, jamais fatale pour la liste.
  */
+import { adminIds } from "./accounts";
+import { loadSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import type { Env } from "./env";
 import { ApiError, json } from "./http";
-import { plexWebLink } from "./plex";
+import { machineIdentifier, plexWebLink } from "./plex";
 import { authenticateCatalog } from "./sessions";
 import { cachedTmdb, readCache, writeCache } from "./tmdb";
 import type { MediaType } from "./watchlist";
@@ -101,9 +103,10 @@ export async function library(request: Request, env: Env, now: number): Promise<
 /**
  * `GET /v1/library/link?media_type=movie&id=603` : `{url}`, le lien qui ouvre
  * ce titre dans Plex ; `not_found` s'il n'est pas sur Plex ou si l'identifiant
- * du serveur n'est pas encore connu.
+ * du serveur ne se lit pas. Sans identifiant gardé (lecture de la bibliothèque
+ * pas encore passée), il est lu tout de suite chez Plex, puis gardé.
  */
-export async function plexLink(request: Request, env: Env, now: number): Promise<Response> {
+export async function plexLink(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
   await authenticateCatalog(request, env, now);
   const params = new URL(request.url).searchParams;
   const mediaType = params.get("media_type");
@@ -115,8 +118,20 @@ export async function plexLink(request: Request, env: Env, now: number): Promise
   )
     .bind(mediaType, id)
     .first<{ rating_key: string | null; plex_machine_id: string | null }>();
-  if (!row?.rating_key || !row.plex_machine_id) throw new ApiError("not_found");
-  return json({ url: plexWebLink(row.plex_machine_id, row.rating_key) });
+  if (!row?.rating_key) throw new ApiError("not_found");
+  const machineId = row.plex_machine_id ?? (await readMachineId(env, fetcher));
+  if (!machineId) throw new ApiError("not_found");
+  return json({ url: plexWebLink(machineId, row.rating_key) });
+}
+
+/** Identifiant du serveur lu chez Plex avec la connexion de l'administrateur, gardé pour la suite. */
+async function readMachineId(env: Env, fetcher: FetchLike): Promise<string | null> {
+  const [adminId] = await adminIds(env);
+  const settings = adminId ? await loadSettings(env, adminId) : null;
+  if (!settings?.plex) return null;
+  const machineId = await machineIdentifier(fetcher, settings.plex);
+  if (machineId) await env.DB.prepare("UPDATE automation SET plex_machine_id = ? WHERE id = 1").bind(machineId).run();
+  return machineId;
 }
 
 /**
