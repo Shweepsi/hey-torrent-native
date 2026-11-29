@@ -4,8 +4,9 @@ import XCTest
 
 @testable import HeyWatchlist
 
-/// Captures des fiches App Store, sur un iPhone 6,9 pouces, avec des titres et
-/// des affiches inventés (`tools/store-images`, dossier `StoreImages`). Rien de
+/// Captures des fiches App Store, sur un iPhone 6,9 pouces, avec de vrais
+/// titres ; vraies affiches quand la CI les a téléchargées dans `StoreImages`,
+/// sinon affiches inventées (`tools/store-images`). Rien de
 /// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni état
 /// « Disponible », ni Réglages. Sans barre d'état : seule la fenêtre de l'app
 /// est dessinée.
@@ -44,7 +45,7 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     func test4Search() async throws {
-        let tabs = await tabs(.search, query: "les")
+        let tabs = await tabs(.search, query: "le")
         try await capture("store-4-recherche") { tabs }
     }
 
@@ -129,48 +130,43 @@ private struct DetailScene: View {
 // MARK: Données inventées
 
 private enum StoreData {
-    /// Mêmes titres que les captures Android (SampleData.kt).
-    static let names: [(String, TitleKind)] = [
-        ("Les Veilleurs du phare", .movie),
-        ("Neige sur Valparaíso", .movie),
-        ("La Ligne bleue", .series),
-        ("Orages d'été", .movie),
-        ("Le Dernier Quai", .movie),
-        ("Station Méridienne", .series),
-        ("Comme un battement d'ailes", .movie),
-        ("Les Cartographes", .series),
-        ("Minuit à Tanger", .movie),
-        ("Le Jardin des machines", .movie),
-    ]
+    struct Entry {
+        let name: String
+        let kind: TitleKind
+        let year: Int
+        let rating: Double
+        let overview: String
+    }
 
-    /// Synopsis inventés, dans l'ordre de `names`.
-    static let overviews = [
-        "Deux gardiens de phare isolés par la tempête découvrent qu'un navire fantôme appelle à l'aide chaque nuit.",
-        "Un hiver inattendu recouvre Valparaíso de neige ; une famille dispersée se retrouve coincée sous le même toit.",
-        "À la frontière, une douanière découvre que son frère dirige le réseau qu'elle traque depuis trois ans.",
-        "Un été caniculaire dans la Beauce : un orage révèle un secret que tout un village voulait oublier.",
-        "Le dernier train de la nuit, deux inconnus et une valise qui n'appartient à personne.",
-        "À bord d'une station en orbite, l'équipage perd le contact avec la Terre. Puis quelqu'un frappe à la porte.",
-        "Une pianiste qui perd la mémoire réapprend sa vie grâce aux lettres qu'elle s'est écrites.",
-        "Trois cartographes partent dresser la carte d'une île qui n'apparaît sur aucun relevé.",
-        "Une nuit à Tanger, un musicien croise la femme qu'il cherche depuis vingt ans.",
-        "Dans un jardin abandonné, une enfant répare des automates qui semblent se souvenir de tout.",
+    /// Mêmes titres que les captures Android (StoreData.kt), dans l'ordre de
+    /// `tools/store-images/tmdb.txt` : la CI y met leurs vraies affiches.
+    static let entries: [Entry] = [
+        Entry(name: "Dune : Deuxième partie", kind: .movie, year: 2024, rating: 8.1, overview: "Paul Atréides s'allie aux Fremen pour venger sa famille, au risque de déclencher la guerre qu'il redoute."),
+        Entry(name: "Le Comte de Monte-Cristo", kind: .movie, year: 2024, rating: 8.3, overview: "Emprisonné à tort le jour de ses noces, Edmond Dantès revient des années plus tard sous un autre nom pour se venger."),
+        Entry(name: "The Last of Us", kind: .series, year: 2023, rating: 8.6, overview: "Vingt ans après l'effondrement du monde, Joel doit escorter Ellie, une adolescente qui pourrait tout changer, à travers des États-Unis dévastés."),
+        Entry(name: "Oppenheimer", kind: .movie, year: 2023, rating: 8.1, overview: "Le physicien J. Robert Oppenheimer dirige la course à la bombe atomique, puis doit vivre avec ce qu'il a créé."),
+        Entry(name: "Anatomie d'une chute", kind: .movie, year: 2023, rating: 7.7, overview: "Accusée de la mort de son mari, une romancière voit son couple disséqué au tribunal, sous les yeux de leur fils."),
+        Entry(name: "Severance", kind: .series, year: 2022, rating: 8.4, overview: "Des employés acceptent que leurs souvenirs de travail soient séparés de leur vie privée. Jusqu'à ce qu'ils veuillent savoir pourquoi."),
+        Entry(name: "Vice-Versa 2", kind: .movie, year: 2024, rating: 7.6, overview: "Riley devient ado et de nouvelles émotions débarquent au quartier général, bien décidées à prendre les commandes."),
+        Entry(name: "The Bear", kind: .series, year: 2022, rating: 8.2, overview: "Un jeune chef étoilé reprend la sandwicherie familiale de Chicago et tente de la sauver, un service après l'autre."),
+        Entry(name: "Gladiator II", kind: .movie, year: 2024, rating: 6.8, overview: "Des années après la mort de Maximus, Lucius est réduit en esclavage et doit combattre dans l'arène pour l'avenir de Rome."),
+        Entry(name: "Arcane", kind: .series, year: 2021, rating: 8.8, overview: "Deux sœurs que tout oppose se retrouvent de part et d'autre du conflit entre la cité de Piltover et les bas-fonds de Zaun."),
     ]
 
     static func image(_ name: String) -> URL? { URL(string: "https://store.invalid/\(name).jpg") }
 
     static func title(_ id: Int) -> Title {
-        let index = (id - 1) % names.count
-        let (name, kind) = names[index]
+        let index = (id - 1) % entries.count
+        let entry = entries[index]
         return Title(
-            ref: TitleRef(kind: kind, id: id),
-            name: name,
-            year: 2018 + id % 8,
-            overview: overviews[index],
+            ref: TitleRef(kind: entry.kind, id: id),
+            name: entry.name,
+            year: entry.year,
+            overview: entry.overview,
             posterURL: image("poster-\(index + 1)"),
             backdropURL: image("backdrop-\(index + 1)"),
-            rating: 6.2 + Double(id % 7) * 0.4,
-            voteCount: 1200 + id * 37
+            rating: entry.rating,
+            voteCount: 4_000 + id * 731
         )
     }
 
@@ -178,43 +174,44 @@ private enum StoreData {
         TitleList(items: (first..<first + count).map(title), totalPages: 1, stale: false)
     }
 
-    static let seasons = (1...3).map { n in
-        SeasonEntry(number: n, name: "Saison \(n)", episodeCount: 8, airDate: "202\(n + 1)-03-01", posterURL: image("poster-s\(n)"))
-    }
+    static let seasons = [
+        SeasonEntry(number: 1, name: "Saison 1", episodeCount: 9, airDate: "2023-01-15", posterURL: image("poster-s1")),
+        SeasonEntry(number: 2, name: "Saison 2", episodeCount: 7, airDate: "2025-04-13", posterURL: image("poster-s2")),
+    ]
 
+    /// Fiche d'un titre ; sans distribution : aucune photo de personne réelle.
     static func sheet(_ ref: TitleRef) -> TitleSheet {
-        TitleSheet(
+        let series = ref.kind == .series
+        return TitleSheet(
             title: title(ref.id),
-            tagline: "Chaque frontière a son prix.",
-            genres: [TitleGenre(id: 18, name: "Drame"), TitleGenre(id: 80, name: "Crime"), TitleGenre(id: 9648, name: "Mystère")],
-            runtimeMinutes: 52,
-            seasonsCount: ref.kind == .series ? seasons.count : nil,
-            episodesCount: ref.kind == .series ? 24 : nil,
-            seasons: ref.kind == .series ? seasons : [],
-            cast: [("Camille Roux", "Inès"), ("Malik Benali", "Yanis"), ("Jeanne Morel", "Lucie"), ("Hugo Lambert", "Paul")]
-                .enumerated()
-                .map { CastPerson(name: $0.element.0, character: $0.element.1, profileURL: image("profile-\($0.offset)")) },
-            directors: ["Sarah Lenoir"],
+            tagline: nil,
+            genres: [TitleGenre(id: 18, name: "Drame"), TitleGenre(id: 10765, name: "Science-Fiction & Fantastique"), TitleGenre(id: 10759, name: "Action & Aventure")],
+            runtimeMinutes: 55,
+            seasonsCount: series ? seasons.count : nil,
+            episodesCount: series ? 16 : nil,
+            seasons: series ? seasons : [],
+            cast: [],
+            directors: ["Craig Mazin", "Neil Druckmann"],
             trailerURL: URL(string: "https://www.youtube.com/watch?v=exemple"),
-            similar: list(from: 5, count: 6).items,
+            similar: list(from: 4, count: 6).items,
             stale: false
         )
     }
 
     /// Sans « Disponible », qui veut dire arrivé sur Plex.
-    static let entries: [WatchlistEntry] = [
-        (RequestState.inProgress, nil as String?),
-        (.requested, nil),
-        (.refused, "Pas encore sorti en France"),
-        (.requested, nil),
+    static let watchlistEntries: [WatchlistEntry] = [
+        (6, RequestState.inProgress),
+        (2, .requested),
+        (9, .refused),
+        (10, .requested),
     ].enumerated().map { pair in
-        let (i, item) = pair
-        let title = title(i + 2)
+        let (i, (id, state)) = pair
+        let title = title(id)
         return WatchlistEntry(
             ref: title.ref, name: title.name, year: title.year, posterURL: title.posterURL,
             seasons: title.kind == .series ? [1, 2] : nil,
             addedAt: Date(timeIntervalSince1970: 1_790_000_000 - Double(i) * 86_400),
-            state: item.0, refusalReason: item.1, pending: i == 4
+            state: state, refusalReason: state == .refused ? "Pas encore sorti en vidéo" : nil, pending: i == 3
         )
     }
 
@@ -238,7 +235,7 @@ private enum StoreData {
 
     static func watchlist() async -> FakeWatchlistClient {
         let client = FakeWatchlistClient()
-        await client.set(stored: entries)
+        await client.set(stored: watchlistEntries)
         return client
     }
 }

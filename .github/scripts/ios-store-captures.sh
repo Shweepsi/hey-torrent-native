@@ -19,6 +19,9 @@ IFS=$'\t' read -r name udid < <(
 [[ -n "${udid:-}" && "$udid" != "null" ]] || { echo "Aucun iPhone Pro Max disponible." >&2; exit 1; }
 echo "Simulateur des captures : $name"
 
+# Vraies affiches (TMDB), copiées avant la compilation des tests.
+bash ../.github/scripts/store-posters.sh HeyWatchlistTests/StoreImages
+
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b
 

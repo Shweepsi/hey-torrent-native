@@ -177,6 +177,12 @@ jobs:
 
       - uses: ./.github/actions/setup-android
 
+      - name: Vraies affiches des captures pour les stores (lancement à la main)
+        # Seule exception à « jamais TMDB depuis la CI » (CLAUDE.md) : une
+        # vingtaine d'images, jamais versionnées ; sinon, affiches inventées.
+        if: github.event_name == 'workflow_dispatch' && hashFiles('.github/scripts/store-posters.sh') != ''
+        run: bash .github/scripts/store-posters.sh android/app/src/test/resources/store
+
       - name: Rendre les captures
         working-directory: android
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest -Pscreenshots --stacktrace

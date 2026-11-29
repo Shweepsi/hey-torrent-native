@@ -3,7 +3,6 @@ package app.heywatchlist.screenshots
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
-import app.heywatchlist.core.RequestState
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.discover.DetailContent
 import app.heywatchlist.ui.discover.DetailUiState
@@ -30,8 +29,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Captures des fiches Google Play (`store-*.png`), thème clair, titres et
- * affiches inventés. Rien de Plex : ni badge ni bouton « Sur Plex », ni
+ * Captures des fiches Google Play (`store-*.png`), thème clair, vrais titres
+ * ([StoreData]) ; vraies affiches quand la CI les a téléchargées, sinon
+ * affiches inventées. Rien de Plex : ni badge ni bouton « Sur Plex », ni
  * rangée Plex, ni état « Disponible », ni Réglages (qui parlent des
  * notifications Plex) ; aucun écran admin.
  * Lancées avec les autres captures (`-Pscreenshots`).
@@ -52,11 +52,11 @@ class StoreScreenshots {
             DiscoverContent(
                 state = DiscoverUiState(
                     shelves = DiscoverShelves.mapIndexed { i, shelf ->
-                        shelf to ShelfState.Loaded(SampleData.titles(8, offset = i * 3), stale = false)
+                        shelf to ShelfState.Loaded(StoreData.titles(i * 3 + 1), stale = false)
                     }.toMap(),
-                    genres = GenresState.Loaded(SampleData.genres),
+                    genres = GenresState.Loaded(StoreData.genres),
                     // « Pour toi » : tiré de la watchlist, sans Plex ni assistant.
-                    personal = mapOf(PersonalRow.ForYou to SampleData.titles(8, offset = 5)),
+                    personal = mapOf(PersonalRow.ForYou to StoreData.titles(6)),
                 ),
                 onRefresh = {},
                 onRetryShelf = {},
@@ -73,7 +73,7 @@ class StoreScreenshots {
 
     @Composable
     private fun DetailScene() = DetailContent(
-        state = DetailUiState.Loaded(SampleData.seriesDetail),
+        state = DetailUiState.Loaded(StoreData.seriesDetail),
         watchlist = WatchlistUiState(entries = emptyList(), loaded = true),
         onBack = {},
         onOpenTitle = {},
@@ -88,8 +88,7 @@ class StoreScreenshots {
     fun watchlist() = Screenshots.capture(rule, "store-3-watchlist") {
         Tabs(Tab.Watchlist) {
             WatchlistContent(
-                // Sans « Disponible », qui veut dire arrivé sur Plex.
-                state = WatchlistUiState(entries = SampleData.watchlist.filter { it.state != RequestState.Available }, loaded = true),
+                state = WatchlistUiState(entries = StoreData.watchlist, loaded = true),
                 onRefresh = {},
                 onOpenTitle = {},
             )
@@ -99,9 +98,9 @@ class StoreScreenshots {
     @Test
     fun recherche() = Screenshots.capture(rule, "store-4-recherche") {
         SearchContent(
-            text = "les",
+            text = "le",
             onTextChange = {},
-            state = SearchUiState(query = "les", state = SearchState.Results(SampleData.titles(12, offset = 3), nextPage = null)),
+            state = SearchUiState(query = "le", state = SearchState.Results(StoreData.titles(4, count = 12), nextPage = null)),
             onBack = {},
             onRetry = {},
             onLoadMore = {},
@@ -111,7 +110,7 @@ class StoreScreenshots {
 
     @Test
     fun accueil() = Screenshots.capture(rule, "store-5-accueil") {
-        WelcomeContent(AccountUiState.SignedOut(), onGoogle = {}, posters = SampleData.titles(16).mapNotNull { it.posterUrl })
+        WelcomeContent(AccountUiState.SignedOut(), onGoogle = {}, posters = StoreData.titles(1, count = 16).mapNotNull { it.posterUrl })
     }
 
     @Composable

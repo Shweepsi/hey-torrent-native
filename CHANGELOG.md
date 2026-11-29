@@ -13,7 +13,9 @@ récentes sont en tête.
   ni bouton, ni rangée, ni état « Disponible », ni Réglages) et sans écran
   admin : `StoreScreenshots` (Android, 1242 × 2484, thème clair) et
   `StoreScreenshotTests` (iPhone 6,9 pouces, sans barre d'état), lancées à la
-  main par la CI, qui les écrit en pleine taille dans le journal.
+  main par la CI, qui les écrit en pleine taille dans le journal. Vrais
+  titres ; la CI télécharge leurs affiches TMDB à ce moment-là
+  (`tools/store-images/tmdb.txt`), sinon affiches inventées.
   Aucun changement visible dans les apps.
 
 ## [0.16.3] - 2026-11-29
