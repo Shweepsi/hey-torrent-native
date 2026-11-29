@@ -13,6 +13,8 @@
 #   GITHUB_RUN_NUMBER, GITHUB_REPOSITORY_OWNER
 #                                           fournies par GitHub Actions
 #   IOS_TEST_DEVICE                         facultative : simulateur des tests (défaut : un iPhone de l'image)
+#   SIMULATOR_FILE                          facultative : fichier « nom<TAB>udid » écrit par la lane
+#                                           choose_simulator, relu par la lane test
 #
 # Aucune de ces valeurs ne doit jamais être affichée dans le journal.
 
@@ -118,29 +120,55 @@ def default_test_device
     UI.user_error!("Aucun simulateur iPhone disponible : définir IOS_TEST_DEVICE.")
 end
 
-# Démarre le simulateur et attend qu'il soit prêt avant xcodebuild : sur une
-# machine fraîche, le lancer à la volée échoue avec « Invalid device state ».
-def boot_simulator(name)
+# Identifiant (udid) du simulateur de ce nom, runtime le plus récent d'abord.
+def simulator_udid(name)
   require "json"
   list = JSON.parse(`xcrun simctl list devices available -j`)["devices"]
   udid = list.select { |k, _| k.include?("iOS") }.sort.reverse
              .flat_map { |_, v| v }.find { |d| d["name"] == name }&.fetch("udid", nil)
   UI.user_error!("Simulateur introuvable : #{name}") unless udid
-  sh("xcrun simctl bootstatus #{udid} -b")
+  udid
+end
+
+# Simulateur des tests : IOS_TEST_DEVICE, sinon un iPhone de l'image.
+def test_device
+  ENV["IOS_TEST_DEVICE"].to_s.empty? ? default_test_device : ENV["IOS_TEST_DEVICE"]
 end
 
 platform :ios do
+  desc "Choisit le simulateur des tests et l'écrit dans SIMULATOR_FILE (la CI le démarre en arrière-plan)"
+  lane :choose_simulator do
+    device = test_device
+    File.write(required_env("SIMULATOR_FILE"), "#{device}\t#{simulator_udid(device)}\n")
+    UI.message("Simulateur des tests : #{device}")
+  end
+
   desc "Tests unitaires sur un simulateur iPhone"
   lane :test do
-    device = ENV["IOS_TEST_DEVICE"].to_s.empty? ? default_test_device : ENV["IOS_TEST_DEVICE"]
+    # Même simulateur que celui que la CI a démarré en avance, s'il existe.
+    chosen = ENV["SIMULATOR_FILE"].to_s
+    device, udid = File.exist?(chosen) ? File.read(chosen).strip.split("\t", 2) : []
+    if device.to_s.empty? || udid.to_s.empty?
+      device = test_device
+      udid = simulator_udid(device)
+    end
     UI.message("Simulateur des tests : #{device}")
-    boot_simulator(device)
+    # Démarre le simulateur (ou attend la fin de son démarrage) avant
+    # xcodebuild : sur une machine fraîche, le lancer à la volée échoue avec
+    # « Invalid device state ».
+    sh("xcrun simctl bootstatus #{udid} -b")
     run_tests(
       project: xcode_project,
       scheme: app_scheme,
-      destination: "platform=iOS Simulator,name=#{device},OS=latest",
+      # Par son udid : exactement le simulateur démarré plus haut.
+      destination: "platform=iOS Simulator,id=#{udid}",
       result_bundle: true,
       output_directory: "build/test-results",
+      # Une seule compilation (celle des tests) au lieu d'une compilation de
+      # l'app seule puis d'une seconde avec les tests.
+      skip_build: true,
+      # Le projet n'a aucun paquet Swift : rien à résoudre.
+      skip_package_dependencies_resolution: true,
       # Journal xcodebuild brut : sans Mac, c'est lui qui permet de comprendre
       # un échec.
       xcodebuild_formatter: ""

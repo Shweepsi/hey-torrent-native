@@ -23,8 +23,8 @@ quel ordre, et où lire les résultats**.
 | Fichier | Se lance | Machine | Sert à |
 |---|---|---|---|
 | `ci-core.yml` | PR et `main`, si le cœur, les outils, les scripts ou Cargo changent | Linux | `cargo fmt`, `clippy -D warnings`, tests (sans puis avec `admin`) ; génération des liaisons Kotlin et Swift et contrôle du contrat (`admin_ping` seulement dans l'édition admin) ; ShellCheck |
-| `ci-android.yml` | PR, `main`, tags `v*`, si Android, le cœur, `build-android-core.sh`, `generate-bindings.sh` ou Cargo changent | Linux | tests du script d'envoi Google Play, tests de `buildSrc`, `./gradlew testPublicDebugUnitTest testAdminDebugUnitTest assembleAdminDebug`, `assemblePublicRelease` (contrôle de R8, rien n'est publié) ; sur `main` ou un tag, **si les secrets Android existent** : APK admin signé (App Distribution, ou artefact sans sa clé), APK public signé et AAB public ; sur un tag `v*` ou à la demande, **si la clé Google Play existe** : AAB envoyé sur le test fermé |
-| `ci-ios.yml` | PR (hors brouillons), `main`, tags `v*`, si iOS, le cœur, `build-ios-xcframework.sh`, `generate-bindings.sh` ou Cargo changent (jamais pour un `.md`) | **macOS** | XCFramework du cœur, XcodeGen, tests sur simulateur iPhone ; sur `main`, un tag ou un lancement manuel, **si les secrets iOS existent** : signature et envoi TestFlight |
+| `ci-android.yml` | PR, `main`, tags `v*`, si Android, le cœur, `build-android-core.sh`, `generate-bindings.sh` ou Cargo changent | Linux | jobs en parallèle. PR : tests du script d'envoi Google Play et `./gradlew testPublicDebugUnitTest testAdminDebugUnitTest assembleAdminDebug` ; à côté, tests de `buildSrc` et `assemblePublicRelease` (contrôle de R8, rien n'est publié) ; captures. Sur `main` ou un tag, les tests et, **si les secrets Android existent**, sans attendre les tests (déjà passés dans la PR), une machine par édition : APK admin signé (App Distribution, ou artefact sans sa clé), APK public signé et AAB public. Lancement à la main sans case cochée : captures seulement ; sur un tag `v*` ou à la demande, **si la clé Google Play existe** : AAB envoyé sur le test fermé |
+| `ci-ios.yml` | PR (hors brouillons), `main`, tags `v*`, si iOS, le cœur, `build-ios-xcframework.sh`, `generate-bindings.sh` ou Cargo changent (jamais pour un `.md`) | **macOS** | XCFramework du cœur, XcodeGen ; PR (ou lancement manuel sans envoi) : tests sur simulateur iPhone, démarré pendant la compilation du cœur ; sur `main`, un tag ou un lancement manuel, **si les secrets iOS existent** : signature et envoi TestFlight, sans refaire les tests déjà passés dans la PR |
 | `ios-setup-signing.yml` | À la main seulement | **macOS** | Crée le certificat et le profil de distribution (fastlane match) |
 | `ci-backend.yml` | PR et `main`, si `backend/` change | Linux | TypeScript et tests du Worker (Vitest dans `workerd`, rien n'appelle Cloudflare) ; sur `main`, **si les réglages Cloudflare existent** : migrations D1 puis déploiement du Worker `heywatchlist-api` |
 
@@ -278,7 +278,9 @@ est le plus long (cache vide). Pour économiser :
   en « Ready for review » en dernier ;
 - les PR hebdomadaires de Dependabot qui touchent `Cargo.lock` lancent `CI iOS`
   (macOS) : relevez-les en groupe plutôt qu'une à une ;
-- tests et envoi TestFlight se font dans un seul job (une seule machine) ;
+- tests et envoi TestFlight se font dans un seul job (une seule machine), et
+  un envoi (`main`, tag) ne refait pas les tests de la PR : environ 9 minutes
+  au lieu de 22 (mesuré le 2026-11-28) ;
 - n'utilisez pas « Re-run jobs » pour un envoi : le numéro de build ne change
   pas et Apple refuse un numéro déjà reçu. Relancez par **Run workflow**.
 

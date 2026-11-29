@@ -4,7 +4,10 @@
 # Les minutes macOS coûtent 10 fois celles de Linux : le workflow ne tourne que
 # si le cœur, l'app iOS, les scripts ou les fichiers Cargo changent (pas pour de
 # la documentation), jamais sur une pull request en brouillon, et fait tests et
-# envoi dans un seul job.
+# envoi dans un seul job. Les tests sur simulateur tournent sur les pull
+# requests (et à la main sans envoi) ; un envoi TestFlight (main, tag) ne les
+# refait pas : le code fusionné les a déjà passés, et la compilation Release de
+# l'envoi vérifie qu'il compile toujours. Gain : 13 minutes macOS par fusion.
 name: CI iOS
 
 on:
@@ -93,6 +96,8 @@ jobs:
     env:
       # Un push (main ou tag) ou un lancement manuel avec la case cochée.
       ENVOI_TESTFLIGHT: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight) }}
+      # Simulateur des tests, choisi une fois par la lane `choose_simulator`.
+      SIMULATOR_FILE: ${{ github.workspace }}/ios/build/simulator.txt
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,6 +132,18 @@ jobs:
 
       - uses: ./.github/actions/setup-fastlane
 
+      # Le démarrage d'un simulateur neuf (migration des données) prend une à
+      # deux minutes : il se fait en arrière-plan pendant la compilation du cœur.
+      - name: Démarrer le simulateur (en arrière-plan)
+        if: env.ENVOI_TESTFLIGHT != 'true'
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          bundle exec fastlane choose_simulator
+          udid="$(cut -f2 "$SIMULATOR_FILE")"
+          nohup xcrun simctl bootstatus "$udid" -b >"$RUNNER_TEMP/simulateur.log" 2>&1 &
+
       # Produit ios/Frameworks, ios/Generated et ios/Config/Version.xcconfig
       # (version lue dans Cargo.toml, numéro de build = GITHUB_RUN_NUMBER).
       - name: Compiler le cœur Rust pour iOS
@@ -137,6 +154,7 @@ jobs:
         run: xcodegen generate
 
       - name: Tests sur simulateur iPhone
+        if: env.ENVOI_TESTFLIGHT != 'true'
         working-directory: ios
         run: bundle exec fastlane test
 
