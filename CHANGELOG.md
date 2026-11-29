@@ -5,6 +5,18 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.13.7] - 2026-11-29
+
+### Modifié
+
+- Android : plus de surimpression entre deux écrans. L'écran qu'on ouvre
+  (recherche, genre, fiche) arrive en glissant depuis la droite, opaque, et
+  recouvre le précédent ; au retour il repart vers la droite. Avant, les deux
+  écrans se voyaient l'un à travers l'autre pendant le fondu.
+- Android : la page d'un genre suit le reste de l'app. Grand titre et choix
+  Films / Séries en tête de la grille, qui défilent avec elle ; seul le bouton
+  retour flotte, sur le même fondu de verre en haut et en bas.
+
 ## [0.13.6] - 2026-11-29
 
 ### Modifié

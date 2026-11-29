@@ -8,12 +8,9 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -171,28 +168,23 @@ fun MainScreen(
 private data class Shown(val entry: DiscoverEntry?, val depth: Int)
 
 /**
- * Ouverture : le nouvel écran glisse un peu depuis la droite en apparaissant,
- * l'ancien reste en place dessous jusqu'à la fin. Retour : l'écran quitté
- * repasse au premier plan, glisse et s'efface ; celui du dessous est déjà là.
+ * Ouverture : le nouvel écran, opaque, arrive en glissant depuis la droite et
+ * recouvre l'ancien, qui reste en place dessous. Retour : l'écran quitté repart
+ * vers la droite et découvre celui du dessous, déjà là. Aucun fondu : deux
+ * écrans à moitié transparents l'un sur l'autre se lisaient en surimpression.
  */
 private fun stackTransition(forward: Boolean, animations: Boolean): ContentTransform {
     if (!animations) return EnterTransition.None togetherWith ExitTransition.None
-    val slide = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val slide = tween<IntOffset>(durationMillis = SLIDE_MILLIS, easing = FastOutSlowInEasing)
     return if (forward) {
-        (slideInHorizontally(slide) { it / SLIDE_FRACTION } + fadeIn(tween(ENTER_MILLIS))) togetherWith
-            fadeOut(snap(delayMillis = HOLD_MILLIS))
+        slideInHorizontally(slide) { it } togetherWith fadeOut(snap(delayMillis = SLIDE_MILLIS))
     } else {
-        (EnterTransition.None togetherWith (slideOutHorizontally(slide) { it / SLIDE_FRACTION } + fadeOut(tween(EXIT_MILLIS))))
+        (EnterTransition.None togetherWith slideOutHorizontally(slide) { it })
             .apply { targetContentZIndex = -1f }
     }
 }
 
-private const val SLIDE_FRACTION = 8
-private const val ENTER_MILLIS = 220
-private const val EXIT_MILLIS = 200
-
-/** L'écran du dessous reste affiché jusqu'à ce que le nouveau soit en place. */
-private const val HOLD_MILLIS = 320
+private const val SLIDE_MILLIS = 300
 
 /**
  * Écran de la pile, posé sur son propre décor opaque : pendant une transition,
