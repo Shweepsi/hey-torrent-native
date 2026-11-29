@@ -163,6 +163,20 @@ private enum StoreData {
         ("Le Jardin des machines", .movie),
     ]
 
+    /// Synopsis inventés, dans l'ordre de `names`.
+    static let overviews = [
+        "Deux gardiens de phare isolés par la tempête découvrent qu'un navire fantôme appelle à l'aide chaque nuit.",
+        "Un hiver inattendu recouvre Valparaíso de neige ; une famille dispersée se retrouve coincée sous le même toit.",
+        "À la frontière, une douanière découvre que son frère dirige le réseau qu'elle traque depuis trois ans.",
+        "Un été caniculaire dans la Beauce : un orage révèle un secret que tout un village voulait oublier.",
+        "Le dernier train de la nuit, deux inconnus et une valise qui n'appartient à personne.",
+        "À bord d'une station en orbite, l'équipage perd le contact avec la Terre. Puis quelqu'un frappe à la porte.",
+        "Une pianiste qui perd la mémoire réapprend sa vie grâce aux lettres qu'elle s'est écrites.",
+        "Trois cartographes partent dresser la carte d'une île qui n'apparaît sur aucun relevé.",
+        "Une nuit à Tanger, un musicien croise la femme qu'il cherche depuis vingt ans.",
+        "Dans un jardin abandonné, une enfant répare des automates qui semblent se souvenir de tout.",
+    ]
+
     static func image(_ name: String) -> URL? { URL(string: "https://store.invalid/\(name).jpg") }
 
     static func title(_ id: Int) -> Title {
@@ -172,7 +186,7 @@ private enum StoreData {
             ref: TitleRef(kind: kind, id: id),
             name: name,
             year: 2018 + id % 8,
-            overview: "Une frontière, deux familles et un secret que chacun croyait enterré. Un été suffit pour tout faire remonter.",
+            overview: overviews[index],
             posterURL: image("poster-\(index + 1)"),
             backdropURL: image("backdrop-\(index + 1)"),
             rating: 6.2 + Double(id % 7) * 0.4,
