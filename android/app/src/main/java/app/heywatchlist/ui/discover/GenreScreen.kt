@@ -2,13 +2,13 @@ package app.heywatchlist.ui.discover
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -20,33 +20,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
 import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Title
+import app.heywatchlist.ui.components.BottomFade
+import app.heywatchlist.ui.components.BottomFadeHeight
 import app.heywatchlist.ui.components.ErrorPanel
-import app.heywatchlist.ui.components.FloatingHeaderLayout
-import app.heywatchlist.ui.components.GlassBar
+import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeySegmented
 import app.heywatchlist.ui.components.HeySpinner
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TitleCardSkeleton
+import app.heywatchlist.ui.components.barsPadding
+import app.heywatchlist.ui.components.navigationBarHeight
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.underBars
-import app.heywatchlist.ui.components.underHeaderPadding
 import app.heywatchlist.ui.theme.HeyTheme
 
 private val MinCardWidth = 104.dp
@@ -81,120 +82,110 @@ internal fun GenreContent(
     // Films ou séries : chaque liste repart du haut.
     val gridState = rememberSaveable(state.kind, saver = LazyGridState.Saver) { LazyGridState() }
     val haze = LocalHazeState.current
+    val list = state.list
+    val loading = stringResource(R.string.status_loading)
     CompositionLocalProvider(LocalSkeletonPulse provides pulse) {
-        // En-tête flottant : la grille défile dessous, il la floute.
-        FloatingHeaderLayout(
-            header = {
-                GlassBar(revealed = { if (state.list is GenreListState.Loaded) gridState.scrolledFraction() else 0f }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        HeyIconButton(
-                            icon = HeyIcons.Back,
-                            contentDescription = stringResource(R.string.action_back),
-                            onClick = onBack,
-                        )
-                        HeyText(
-                            text = genre.name,
-                            style = HeyTheme.typography.headline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
-                    }
-                    val kinds = listOf(MediaKind.Movie, MediaKind.Tv)
-                    HeySegmented(
-                        options = listOf(stringResource(R.string.kind_movies), stringResource(R.string.kind_series_plural)),
-                        selectedIndex = kinds.indexOf(state.kind),
-                        onSelect = { onSelect(kinds[it]) },
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                    )
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (list is GenreListState.Loaded) {
+                NearEndEffect(gridState = gridState, key = list.titles.size, onNearEnd = onLoadMore)
+            }
+            // Comme les onglets et la fiche : le grand titre et le choix Films / Séries sont en tête
+            // de la grille et défilent avec elle ; seul le retour flotte, sur un fondu de verre.
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = MinCardWidth),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .underBars(haze)
+                    .then(if (list is GenreListState.Loading) Modifier.semantics { contentDescription = loading } else Modifier),
+                contentPadding = barsPadding(horizontal = 16.dp, bottom = 16.dp, topBar = true),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                userScrollEnabled = list is GenreListState.Loaded,
+            ) {
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                    GenreHeader(genre = genre, kind = state.kind, onSelect = onSelect)
                 }
-            },
-        ) { headerHeight ->
-            val padding = underHeaderPadding(headerHeight)
-            when (val list = state.list) {
-                GenreListState.Loading -> SkeletonGrid(padding)
-                is GenreListState.Failed -> ErrorPanel(list.failure, onRetry, Modifier.padding(padding).padding(top = 8.dp))
-                is GenreListState.Loaded -> if (list.titles.isEmpty()) {
-                    // Côté séries, une page vide est aussi un genre qui n'a pas d'équivalent.
-                    val message = if (state.kind == MediaKind.Tv) R.string.genre_no_series else R.string.genre_no_titles
-                    Message(stringResource(message), padding)
-                } else {
-                    TitleGrid(list, gridState, padding, onLoadMore, onOpenTitle, Modifier.underBars(haze))
+                when (list) {
+                    GenreListState.Loading -> items(count = SKELETON_CARDS) {
+                        TitleCardSkeleton(modifier = Modifier.fillMaxWidth())
+                    }
+
+                    is GenreListState.Failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) {
+                        ErrorPanel(list.failure, onRetry)
+                    }
+
+                    is GenreListState.Loaded -> if (list.titles.isEmpty()) {
+                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            // Côté séries, une page vide est aussi un genre qui n'a pas d'équivalent.
+                            val message = if (state.kind == MediaKind.Tv) R.string.genre_no_series else R.string.genre_no_titles
+                            HeyText(
+                                text = stringResource(message),
+                                color = HeyTheme.colors.onBackgroundMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                            )
+                        }
+                    } else {
+                        loadedItems(list, onLoadMore, onOpenTitle)
+                    }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Message(text: String, padding: PaddingValues) {
-    HeyText(
-        text = text,
-        color = HeyTheme.colors.onBackgroundMuted,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(padding).padding(horizontal = 16.dp, vertical = 40.dp),
-    )
-}
-
-@Composable
-private fun TitleGrid(
-    list: GenreListState.Loaded,
-    gridState: LazyGridState,
-    padding: PaddingValues,
-    onLoadMore: () -> Unit,
-    onOpenTitle: (Title) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    NearEndEffect(gridState = gridState, key = list.titles.size, onNearEnd = onLoadMore)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = MinCardWidth),
-        state = gridState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = padding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (list.stale) {
-            item(key = "stale", span = { GridItemSpan(maxLineSpan) }) { StaleBanner() }
-        }
-        items(list.titles, key = { it.key }) { title ->
-            TitleCard(
-                title = title,
-                onClick = { onOpenTitle(title) },
-                modifier = Modifier.fillMaxWidth(),
-                caption = title.year?.toString(),
+            BottomFade(
+                height = navigationBarHeight() + BottomFadeHeight,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            FloatingTopBar(
+                revealed = { gridState.scrolledFraction() },
+                navigation = {
+                    HeyIconButton(
+                        icon = HeyIcons.Back,
+                        contentDescription = stringResource(R.string.action_back),
+                        onClick = onBack,
+                    )
+                },
             )
         }
-        if (list.loadingMore) {
-            item(key = "loading-more", span = { GridItemSpan(maxLineSpan) }) {
-                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    HeySpinner(description = stringResource(R.string.status_loading))
-                }
-            }
-        }
-        list.moreFailure?.let { failure ->
-            item(key = "more-failure", span = { GridItemSpan(maxLineSpan) }) {
-                ErrorPanel(failure = failure, onRetry = onLoadMore)
-            }
-        }
     }
 }
 
+/** Grand titre du genre et choix Films / Séries, en tête de la grille. */
 @Composable
-private fun SkeletonGrid(padding: PaddingValues) {
-    val loading = stringResource(R.string.status_loading)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = MinCardWidth),
-        modifier = Modifier.fillMaxSize().semantics { contentDescription = loading },
-        contentPadding = padding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        userScrollEnabled = false,
-    ) {
-        items(count = SKELETON_CARDS) { TitleCardSkeleton(modifier = Modifier.fillMaxWidth()) }
+private fun GenreHeader(genre: Genre, kind: MediaKind, onSelect: (MediaKind) -> Unit) {
+    val kinds = listOf(MediaKind.Movie, MediaKind.Tv)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LargeTitle(title = genre.name)
+        HeySegmented(
+            options = listOf(stringResource(R.string.kind_movies), stringResource(R.string.kind_series_plural)),
+            selectedIndex = kinds.indexOf(kind),
+            onSelect = { onSelect(kinds[it]) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun LazyGridScope.loadedItems(list: GenreListState.Loaded, onLoadMore: () -> Unit, onOpenTitle: (Title) -> Unit) {
+    if (list.stale) {
+        item(key = "stale", span = { GridItemSpan(maxLineSpan) }) { StaleBanner() }
+    }
+    items(list.titles, key = { it.key }) { title ->
+        TitleCard(
+            title = title,
+            onClick = { onOpenTitle(title) },
+            modifier = Modifier.fillMaxWidth(),
+            caption = title.year?.toString(),
+        )
+    }
+    if (list.loadingMore) {
+        item(key = "loading-more", span = { GridItemSpan(maxLineSpan) }) {
+            Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                HeySpinner(description = stringResource(R.string.status_loading))
+            }
+        }
+    }
+    list.moreFailure?.let { failure ->
+        item(key = "more-failure", span = { GridItemSpan(maxLineSpan) }) {
+            ErrorPanel(failure = failure, onRetry = onLoadMore)
+        }
     }
 }
