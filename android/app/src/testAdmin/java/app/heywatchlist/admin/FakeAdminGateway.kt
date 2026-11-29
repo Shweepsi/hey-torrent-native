@@ -8,6 +8,7 @@ import uniffi.heywatchlist_core.Download
 import uniffi.heywatchlist_core.DownloadState
 import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.PlexSettings
 import uniffi.heywatchlist_core.QbitSettings
@@ -155,6 +156,17 @@ class FakeAdminGateway : AdminGateway {
 
     override suspend fun decide(memberId: String, granted: Boolean) {
         calls += "decide:$memberId:$granted"
+    }
+
+    var plexAccountsResult: () -> List<PlexAccount> = { emptyList() }
+
+    override suspend fun plexAccounts(): List<PlexAccount> {
+        calls += "plexAccounts"
+        return plexAccountsResult()
+    }
+
+    override suspend fun setPlexAccount(memberId: String, account: PlexAccount?) {
+        calls += "plex:$memberId:${account?.id}"
     }
 
     override suspend fun allowedEmails(): List<AllowedEmail> {

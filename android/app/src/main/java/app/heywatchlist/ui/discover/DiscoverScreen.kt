@@ -222,7 +222,7 @@ private fun DiscoverList(
         item(key = "genres") { GenresSection(state.genres, onOpenGenre, onRetryGenres) }
         items(personal, key = { it.name }) { row ->
             ShelfRow(
-                heading = stringResource(personalTitleRes(row)),
+                heading = stringResource(personalTitleRes(row, state.chosenByAssistant)),
                 state = ShelfState.Loaded(state.personal[row].orEmpty(), stale = false),
                 onOpen = onOpenTitle,
                 onRetry = {},
@@ -441,8 +441,8 @@ private fun mixedCaption(title: Title, kindLabel: String): String =
     listOfNotNull(kindLabel, title.year?.toString()).joinToString(META_SEPARATOR)
 
 @StringRes
-private fun personalTitleRes(row: PersonalRow): Int = when (row) {
-    PersonalRow.ForYou -> R.string.shelf_for_you
+private fun personalTitleRes(row: PersonalRow, chosenByAssistant: Boolean): Int = when (row) {
+    PersonalRow.ForYou -> if (chosenByAssistant) R.string.shelf_chosen_for_you else R.string.shelf_for_you
     PersonalRow.RecentlyOnPlex -> R.string.shelf_recently_on_plex
 }
 

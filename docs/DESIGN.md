@@ -38,6 +38,12 @@ lancés avec les captures d'écran de la CI Android.
   Plex » à la place de la rangée d'ajout, la bande-annonce libellée en pleine
   largeur dessous ; sur Découvrir, « Pour toi » et « Arrivé récemment sur
   Plex » entre les genres et les tendances, masquées quand elles sont vides.
+- **Ajouts de la v0.15.0** (seconde PR demandée par le propriétaire) : la
+  rangée « Pour toi » s'intitule « Choisi pour toi » quand Claude a choisi,
+  sans autre changement ; dans Réglages, une carte « Choisi pour toi » (texte
+  de l'accord, bouton Activer / Désactiver) pour les seuls comptes reliés à
+  Plex ; dans Accès (APK admin), une ligne « Compte Plex » par compte accepté
+  et une fenêtre de choix.
 - **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de

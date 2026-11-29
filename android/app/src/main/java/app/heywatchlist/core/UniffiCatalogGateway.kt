@@ -43,7 +43,8 @@ class UniffiCatalogGateway(
     override suspend fun search(query: String, page: Int): TitlePage =
         call { core -> core.search(query, page.toCorePage()).toPage() }
 
-    override suspend fun forYou(): TitlePage = call { core -> core.forYou().toPage() }
+    override suspend fun forYou(): ForYou =
+        call { core -> core.forYou().let { ForYou(titles = it.page.toPage(), byAssistant = it.byAssistant) } }
 
     override suspend fun recentlyAdded(): TitlePage = call { core -> core.recentlyAdded().toPage() }
 

@@ -22,6 +22,10 @@ export interface User {
 export interface PublicUser extends User {
   /** Fournisseurs rattachés : l'app iPhone sait ainsi s'il faut révoquer Apple. */
   providers: string[];
+  /** L'administrateur a relié ce compte à un compte Plex : son historique sert aux recommandations. */
+  plex_linked: boolean;
+  /** Accord donné pour l'envoi de l'historique à Claude. */
+  ai_consent: boolean;
 }
 
 const USER_COLUMNS = "u.id, u.role, u.display_name, u.status";
@@ -31,12 +35,17 @@ export async function publicUser(env: Env, user: User): Promise<PublicUser> {
   const rows = await env.DB.prepare("SELECT provider FROM identities WHERE user_id = ? ORDER BY provider")
     .bind(user.id)
     .all<{ provider: string }>();
+  const taste = await env.DB.prepare("SELECT plex_account_id, ai_consent_at FROM users WHERE id = ?")
+    .bind(user.id)
+    .first<{ plex_account_id: number | null; ai_consent_at: number | null }>();
   return {
     id: user.id,
     role: user.role,
     display_name: user.display_name,
     status: user.status,
     providers: rows.results.map((row) => row.provider),
+    plex_linked: taste?.plex_account_id != null,
+    ai_consent: taste?.ai_consent_at != null,
   };
 }
 

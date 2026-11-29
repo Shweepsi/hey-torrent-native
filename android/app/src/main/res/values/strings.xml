@@ -50,6 +50,7 @@
     <string name="discover_subtitle">Films et séries du moment</string>
     <string name="discover_genres">Genres</string>
     <string name="shelf_for_you">Pour toi</string>
+    <string name="shelf_chosen_for_you">Choisi pour toi</string>
     <string name="shelf_recently_on_plex">Arrivé récemment sur Plex</string>
     <string name="badge_on_plex">Sur Plex</string>
     <string name="shelf_trending">Tendances</string>
@@ -183,6 +184,11 @@
     <string name="push_access_request_named">%1$s demande l’accès à HeyWatchlist.</string>
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
 
+    <string name="settings_ai_title">Choisi pour toi</string>
+    <string name="settings_ai_body">Avec votre accord, Claude (l’IA d’Anthropic) reçoit les titres que vous avez regardés sur Plex et ceux de votre watchlist, sans votre nom ni votre adresse, et choisit chaque semaine des titres qui pourraient vous plaire. Sans accord, rien ne lui est envoyé et les suggestions viennent de TMDB.</string>
+    <string name="settings_ai_on">Activé</string>
+    <string name="settings_ai_enable">Activer</string>
+    <string name="settings_ai_disable">Désactiver</string>
     <string name="settings_push_title">Notifications</string>
     <string name="settings_push_body">Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex.</string>
     <string name="settings_push_unavailable">Les notifications ne sont pas disponibles dans cette version de l’app.</string>

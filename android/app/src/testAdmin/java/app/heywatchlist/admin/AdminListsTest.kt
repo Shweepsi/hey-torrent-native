@@ -11,6 +11,7 @@ import org.junit.Test
 import uniffi.heywatchlist_core.AccessStatus
 import uniffi.heywatchlist_core.DownloadState
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.RequestFilter
 import uniffi.heywatchlist_core.RequestStatus
 
@@ -99,6 +100,49 @@ class AdminListsTest {
         advanceUntilIdle()
         assertEquals(listOf("members", "emails", "decide:m1:true", "members", "emails"), gateway.calls)
         assertEquals(emptySet<String>(), model.uiState.value.busy)
+    }
+
+    @Test
+    fun `relier un compte Plex lit les comptes du serveur puis relit la liste`() = runTest(main.dispatcher) {
+        val lina = Member(
+            id = "m1",
+            displayName = "Lina",
+            email = null,
+            access = AccessStatus.ACTIVE,
+            isAdmin = false,
+            createdAt = 1_800_000_000L,
+            statusChangedAt = null,
+        )
+        val account = PlexAccount(id = 7u, name = "lina-plex")
+        val gateway = FakeAdminGateway().apply {
+            membersResult = listOf(lina)
+            plexAccountsResult = { listOf(account) }
+        }
+        val model = AccessViewModel(gateway)
+        advanceUntilIdle()
+        assertEquals(null, model.uiState.value.plexAccounts)
+
+        model.loadPlexAccounts()
+        advanceUntilIdle()
+        assertEquals(listOf(account), model.uiState.value.plexAccounts)
+
+        model.setPlexAccount(lina, account)
+        model.setPlexAccount(lina, null)
+        advanceUntilIdle()
+        assertEquals(
+            listOf("members", "emails", "plexAccounts", "plex:m1:7", "members", "emails"),
+            gateway.calls,
+        )
+    }
+
+    @Test
+    fun `Plex injoignable est dit dans le choix du compte`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply { plexAccountsResult = { throw AdminFailureException(AdminFailure.PlexUnreachable) } }
+        val model = AccessViewModel(gateway)
+        advanceUntilIdle()
+        model.loadPlexAccounts()
+        advanceUntilIdle()
+        assertEquals(AdminFailure.PlexUnreachable, model.uiState.value.plexFailure)
     }
 
     @Test

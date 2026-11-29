@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use heywatchlist_core::{
     AccessStatus, Account, AdminError, AdminSpace, AssistantStatus, AudioLanguage, DownloadState,
-    IdentityProvider, MediaType, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Release,
-    RequestFilter, RequestStatus, SearchObserver, SearchQuery, ServerSettings, SessionStore,
-    SignInRequest, SourceFailure, SourceReport, TorznabSource,
+    IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings,
+    Release, RequestFilter, RequestStatus, SearchObserver, SearchQuery, ServerSettings,
+    SessionStore, SignInRequest, SourceFailure, SourceReport, TorznabSource,
 };
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
@@ -979,7 +979,8 @@ async fn members_are_listed_approved_and_refused() {
         .respond_with(
             ResponseTemplate::new(200).set_body_json(json!({ "members": [
                 { "id": MEMBER_ID, "role": "member", "display_name": "Lina", "status": "pending",
-                  "email": "lina@example.com", "created_at": 10, "status_changed_at": null },
+                  "email": "lina@example.com", "created_at": 10, "status_changed_at": null,
+                  "plex_account_id": 7, "plex_account_name": "lina-plex" },
                 { "id": "admin", "role": "admin", "display_name": "Loïc", "status": "active",
                   "email": null, "created_at": 1, "status_changed_at": 1 },
                 { "id": "x", "status": "banni" }
@@ -1005,6 +1006,15 @@ async fn members_are_listed_approved_and_refused() {
     assert_eq!(members[0].access, AccessStatus::Pending);
     assert_eq!(members[0].email.as_deref(), Some("lina@example.com"));
     assert!(members[1].is_admin);
+    assert_eq!(
+        members[0].plex_account,
+        Some(PlexAccount {
+            id: 7,
+            name: "lina-plex".into()
+        })
+    );
+    // Serveur d'avant l'historique Plex : pas de lien.
+    assert_eq!(members[1].plex_account, None);
 
     space.approve_member(MEMBER_ID.into()).await.unwrap();
     assert!(matches!(
@@ -1317,4 +1327,81 @@ async fn the_queue_can_be_cleared() {
     let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
     let cleared = space.clear_requests().await.unwrap();
     assert_eq!((cleared.requests, cleared.people), (5, 2));
+}
+
+#[tokio::test]
+async fn plex_accounts_are_listed_linked_and_unlinked() {
+    let worker = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/admin/plex/accounts"))
+        .and(header("authorization", "Bearer acces-admin"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "accounts": [
+                { "id": 7, "name": "lina-plex" },
+                { "id": 0, "name": "interne" },
+                { "id": 9, "name": " " },
+                { "name": "sans identifiant" },
+                { "id": 12, "name": "sam" }
+            ]})),
+        )
+        .mount(&worker)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path(format!("/v1/admin/members/{MEMBER_ID}/plex")))
+        .and(body_string_contains(r#""account_id":7"#))
+        .and(body_string_contains(r#""account_name":"lina-plex""#))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&worker)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path(format!("/v1/admin/members/{MEMBER_ID}/plex")))
+        .respond_with(ResponseTemplate::new(409).set_body_json(json!({ "error": "conflict" })))
+        .mount(&worker)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path(format!("/v1/admin/members/{MEMBER_ID}/plex")))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&worker)
+        .await;
+    let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
+
+    let accounts = space.plex_accounts().await.unwrap();
+    assert_eq!(
+        accounts.iter().map(|a| a.id).collect::<Vec<_>>(),
+        vec![7, 12]
+    );
+    space
+        .link_plex_account(MEMBER_ID.into(), accounts[0].clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        space
+            .link_plex_account(MEMBER_ID.into(), accounts[1].clone())
+            .await,
+        Err(AdminError::Conflict)
+    ));
+    space.unlink_plex_account(MEMBER_ID.into()).await.unwrap();
+    assert!(matches!(
+        space.unlink_plex_account("../settings".into()).await,
+        Err(AdminError::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn plex_accounts_report_an_unreachable_plex() {
+    let worker = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/admin/plex/accounts"))
+        .respond_with(
+            ResponseTemplate::new(502).set_body_json(json!({ "error": "plex_unreachable" })),
+        )
+        .mount(&worker)
+        .await;
+    let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
+    assert!(matches!(
+        space.plex_accounts().await,
+        Err(AdminError::PlexUnreachable)
+    ));
 }

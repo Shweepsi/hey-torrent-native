@@ -37,6 +37,19 @@ struct DiscoverModelTests {
         #expect(Set(await client.personalCalls) == Set(PersonalRow.allCases))
     }
 
+    @Test func theForYouRowSaysWhenTheAssistantChoseIt() async {
+        let client = FakeCatalogClient()
+        await client.set(personal: { _ in
+            var list = TitleList.sample([4])
+            list.byAssistant = true
+            return list
+        })
+        let model = DiscoverModel(client: client)
+        #expect(!model.chosenByAssistant)
+        await model.start()
+        #expect(model.chosenByAssistant)
+    }
+
     @Test func aFailingPersonalRowStaysHiddenAndKeepsWhatWasShown() async {
         let client = FakeCatalogClient()
         await client.set(personal: { _ in throw CatalogFailure.unavailable })

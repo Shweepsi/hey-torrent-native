@@ -200,6 +200,11 @@ pub(crate) struct WireUser {
     /// validation des comptes, où tout compte était actif.
     #[serde(default)]
     pub status: Option<String>,
+    /// Absents d'un serveur d'avant l'historique Plex : ni lien ni accord.
+    #[serde(default)]
+    pub plex_linked: bool,
+    #[serde(default)]
+    pub ai_consent: bool,
 }
 
 impl WireUser {
@@ -211,6 +216,8 @@ impl WireUser {
                 .clone()
                 .filter(|name| !name.trim().is_empty()),
             has_apple: self.providers.iter().any(|p| p == "apple"),
+            plex_linked: self.plex_linked,
+            ai_consent: self.ai_consent,
             access: match self.status.as_deref() {
                 None | Some("active") => AccessStatus::Active,
                 Some("refused") => AccessStatus::Refused,
@@ -384,6 +391,8 @@ mod tests {
             display_name: Some("  ".into()),
             providers: vec!["google".into()],
             status: None,
+            plex_linked: false,
+            ai_consent: false,
         };
         let profile = user.profile();
         assert_eq!(profile.role, UserRole::Member);
@@ -401,6 +410,8 @@ mod tests {
             display_name: None,
             providers: vec![],
             status: Some(status.into()),
+            plex_linked: true,
+            ai_consent: false,
         };
         assert_eq!(with("active").profile().access, AccessStatus::Active);
         assert_eq!(with("pending").profile().access, AccessStatus::Pending);

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 
 data class AccessUiState(
     val members: List<Member> = emptyList(),
@@ -24,11 +25,14 @@ data class AccessUiState(
     /** Après l'ajout d'une adresse : comptes en attente acceptés du même coup. */
     val approvedByEmail: Int? = null,
     val actionFailure: AdminFailure? = null,
+    /** Comptes du serveur Plex, lus à l'ouverture du choix ; `null` : pas encore lus. */
+    val plexAccounts: List<PlexAccount>? = null,
+    val plexFailure: AdminFailure? = null,
 )
 
 /**
  * Accès des comptes : demandes en attente à accepter ou refuser, membres dont
- * on peut retirer l'accès, adresses acceptées d'avance (proches, compte de
+ * on peut retirer l'accès et relier à leur compte Plex, adresses acceptées d'avance (proches, compte de
  * démonstration pour la vérification d'Apple).
  */
 class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
@@ -52,6 +56,19 @@ class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
 
     /** Accepte ([granted]) ou refuse l'accès de ce compte. */
     fun decide(member: Member, granted: Boolean) = act(member.id) { gateway.decide(member.id, granted) }
+
+    /** Lit les comptes du serveur Plex, pour le choix du compte d'un invité. */
+    fun loadPlexAccounts() {
+        _uiState.update { it.copy(plexAccounts = null, plexFailure = null) }
+        viewModelScope.launch {
+            attemptAdmin { gateway.plexAccounts() }
+                .onSuccess { accounts -> _uiState.update { it.copy(plexAccounts = accounts) } }
+                .onFailure { error -> _uiState.update { it.copy(plexFailure = error.adminFailure) } }
+        }
+    }
+
+    /** Relie ce compte à un compte Plex ; `null` : retire le lien. */
+    fun setPlexAccount(member: Member, account: PlexAccount?) = act(member.id) { gateway.setPlexAccount(member.id, account) }
 
     fun removeEmail(email: AllowedEmail) = act(email.email) { gateway.removeAllowedEmail(email.email) }
 

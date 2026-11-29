@@ -27,13 +27,14 @@ pub use account::{
 pub use admin::{
     AdminError, AdminRequest, AdminSpace, AllowedEmail, AssistantStatus, AudioLanguage,
     AutoSourceReport, AutomationStatus, ClearedRequests, Download, DownloadState, Member,
-    PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release, ReleaseInfo,
-    ReleaseSource, RequestFilter, RequestFollower, Resolution, SearchObserver, SearchOutcome,
-    SearchQuery, ServerSettings, SourceFailure, SourceReport, TorznabSource, VideoCodec,
+    PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release,
+    ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, Resolution, SearchObserver,
+    SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport, TorznabSource,
+    VideoCodec,
 };
 pub use catalog::{
-    CastMember, Catalog, CatalogError, Episode, Genre, MediaType, SeasonDetail, SeasonSummary,
-    Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
+    CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, SeasonDetail,
+    SeasonSummary, Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
 };
 pub use error::CoreError;
 pub use google::{GoogleAuthorization, begin_google_sign_in, complete_google_sign_in};

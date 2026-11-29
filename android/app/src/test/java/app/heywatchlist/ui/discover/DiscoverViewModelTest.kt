@@ -79,6 +79,20 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun forYouSaysWhenTheAssistantChose() = runTest(main.dispatcher) {
+        catalog.onForYou = { pageOf(titleOf(1)) }
+        catalog.onRecentlyAdded = { pageOf(titleOf(3)) }
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.chosenByAssistant)
+
+        catalog.forYouByAssistant = true
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.chosenByAssistant)
+    }
+
+    @Test
     fun aFailingPersonalRowStaysAbsentAndDoesNotStopTheRest() = runTest(main.dispatcher) {
         catalog.onForYou = { failing(CatalogFailure.Server) }
         catalog.onRecentlyAdded = { pageOf(titleOf(3)) }

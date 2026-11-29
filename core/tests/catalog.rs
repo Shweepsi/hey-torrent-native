@@ -1590,14 +1590,16 @@ async fn for_you_is_one_page_sorted_by_language_and_marked() {
     let mut foreign = listed(13, "movie");
     foreign["original_language"] = json!("th");
     worker_route("/v1/discover/for-you")
-        .respond_with(ok(&json!({ "results": [
+        .respond_with(ok(&json!({ "source": "tmdb", "results": [
             listed(11, "movie"), listed(12, "tv"), foreign, { "id": 14 }
         ]})
         .to_string()))
         .expect(1)
         .mount(&server)
         .await;
-    let page = catalog.for_you().await.unwrap();
+    let for_you = catalog.for_you().await.unwrap();
+    assert!(!for_you.by_assistant);
+    let page = for_you.page;
     assert_eq!((page.page, page.total_pages, page.stale), (1, 1, false));
     assert_eq!(on_plex(&page), vec![(11, false), (12, true)]);
     assert_eq!(
@@ -1618,7 +1620,29 @@ async fn an_empty_for_you_reads_no_library() {
         .respond_with(ok(r#"{"results": []}"#))
         .mount(&server)
         .await;
-    assert!(catalog.for_you().await.unwrap().items.is_empty());
+    let for_you = catalog.for_you().await.unwrap();
+    assert!(for_you.page.items.is_empty());
+    // Serveur d'avant les choix de Claude : pas de `source`, donc TMDB.
+    assert!(!for_you.by_assistant);
+}
+
+#[tokio::test]
+async fn for_you_says_when_the_assistant_chose() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [11], "tv": []}"#))
+        .mount(&server)
+        .await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(&json!({ "source": "assistant", "results": [
+            listed(12, "tv"), listed(11, "movie")
+        ]})
+        .to_string()))
+        .mount(&server)
+        .await;
+    let for_you = catalog.for_you().await.unwrap();
+    assert!(for_you.by_assistant);
+    assert_eq!(on_plex(&for_you.page), vec![(12, false), (11, true)]);
 }
 
 #[tokio::test]
@@ -1662,7 +1686,7 @@ async fn personalised_rows_map_failures_and_unreadable_bodies() {
 }
 
 #[tokio::test]
-async fn personalised_rows_are_served_stale_without_network() {
+async fn for_you_is_never_kept_on_the_device() {
     let workspace = Workspace::new();
     let (server, store, catalog) = cached_setup(&workspace).await;
     worker_route("/v1/library")
@@ -1673,15 +1697,19 @@ async fn personalised_rows_are_served_stale_without_network() {
         .respond_with(ok(&json!({ "results": [listed(31, "movie")] }).to_string()))
         .mount(&server)
         .await;
-    assert_eq!(on_plex(&catalog.for_you().await.unwrap()), vec![(31, true)]);
+    assert_eq!(
+        on_plex(&catalog.for_you().await.unwrap().page),
+        vec![(31, true)]
+    );
     drop(catalog);
     workspace.age_entries(600);
 
     let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
-    let page = offline.for_you().await.unwrap();
-    assert!(page.stale);
-    // La bibliothèque vient elle aussi du cache.
-    assert_eq!(on_plex(&page), vec![(31, true)]);
+    // Propre au compte : un autre compte sur cet appareil ne doit pas la lire.
+    assert!(matches!(
+        offline.for_you().await,
+        Err(CatalogError::Network)
+    ));
 }
 
 /// Fiche de film avec des titres proches et, si demandé, une saga.

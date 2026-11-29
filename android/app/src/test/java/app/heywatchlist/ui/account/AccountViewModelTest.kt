@@ -42,7 +42,11 @@ class AccountViewModelTest {
         var deleteAnswer: () -> Unit = {},
         var clientId: String? = "web.apps.googleusercontent.com",
         var posters: () -> List<String> = { emptyList() },
+        var consentAnswer: (Boolean) -> Profile = { granted ->
+            Profile(firstName = "Camille", isAdmin = false, plexLinked = true, aiConsent = granted)
+        },
     ) : AccountGateway {
+        val consents = mutableListOf<Boolean>()
         var signedOut = false
         var posterCalls = 0
 
@@ -60,6 +64,10 @@ class AccountViewModelTest {
             signedOut = true
         }
         override suspend fun deleteAccount() = deleteAnswer()
+        override suspend fun setAiConsent(granted: Boolean): Profile {
+            consents += granted
+            return consentAnswer(granted)
+        }
     }
 
     @Test
@@ -226,5 +234,33 @@ class AccountViewModelTest {
         viewModel.confirmDeletion()
         advanceUntilIdle()
         assertEquals(AccountUiState.SignedIn(camille, "0.2.0", errorRes = R.string.error_network), viewModel.uiState.value)
+    }
+
+    @Test
+    fun aiConsentIsSentAndTheProfileFollows() = runTest(dispatcher) {
+        val linked = camille.copy(plexLinked = true)
+        val gateway = FakeGateway(stored = linked)
+        val viewModel = AccountViewModel(gateway)
+        advanceUntilIdle()
+
+        viewModel.setAiConsent(true)
+        advanceUntilIdle()
+        assertEquals(AccountUiState.SignedIn(linked.copy(aiConsent = true), "0.2.0"), viewModel.uiState.value)
+
+        viewModel.setAiConsent(false)
+        advanceUntilIdle()
+        assertEquals(AccountUiState.SignedIn(linked, "0.2.0"), viewModel.uiState.value)
+        assertEquals(listOf(true, false), gateway.consents)
+    }
+
+    @Test
+    fun aFailedAiConsentKeepsTheProfileAndExplains() = runTest(dispatcher) {
+        val linked = camille.copy(plexLinked = true)
+        val gateway = FakeGateway(stored = linked, consentAnswer = { throw AccountFailureException(AccountFailure.Network) })
+        val viewModel = AccountViewModel(gateway)
+        advanceUntilIdle()
+        viewModel.setAiConsent(true)
+        advanceUntilIdle()
+        assertEquals(AccountUiState.SignedIn(linked, "0.2.0", errorRes = R.string.error_network), viewModel.uiState.value)
     }
 }

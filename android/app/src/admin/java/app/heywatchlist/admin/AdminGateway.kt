@@ -8,6 +8,7 @@ import uniffi.heywatchlist_core.AutomationStatus
 import uniffi.heywatchlist_core.ClearedRequests
 import uniffi.heywatchlist_core.Download
 import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.PlexSettings
 import uniffi.heywatchlist_core.QbitSettings
 import uniffi.heywatchlist_core.Recommendation
@@ -117,6 +118,12 @@ interface AdminGateway {
 
     /** Accepte un compte (la personne est prévenue) ; [granted] faux : refuse ou retire l'accès. */
     suspend fun decide(memberId: String, granted: Boolean)
+
+    /** Comptes du serveur Plex, pour relier un invité au sien. */
+    suspend fun plexAccounts(): List<PlexAccount>
+
+    /** Relie ce compte à un compte Plex ; `null` : retire le lien. */
+    suspend fun setPlexAccount(memberId: String, account: PlexAccount?)
 
     suspend fun allowedEmails(): List<AllowedEmail>
 

@@ -1,11 +1,12 @@
 /**
- * Découverte personnalisée, sans IA :
+ * Découverte personnalisée :
  *
  * - `GET /v1/library` : identifiants TMDB des titres présents sur Plex, pour le
  *   badge « Sur Plex » (le cœur marque lui-même les titres qu'il affiche) ;
  * - `GET /v1/library/recent` : derniers titres ajoutés à Plex ;
- * - `GET /v1/discover/for-you` : titres recommandés par TMDB à partir des
- *   derniers ajouts de la watchlist du compte.
+ * - `GET /v1/discover/for-you` : titres choisis par Claude (`history.ts`) ou,
+ *   à défaut, recommandés par TMDB à partir des derniers ajouts de la
+ *   watchlist du compte et de ses derniers titres vus sur Plex.
  *
  * Les deux listes ont la forme d'une page TMDB (`{"results": [...]}`, chaque
  * titre avec son `media_type`) : le cœur les décode comme les autres. Tout
@@ -25,7 +26,7 @@ export const FOR_YOU_PATH = "/v1/discover/for-you";
 
 /** Titres rendus au plus par « Arrivé récemment ». */
 export const MAX_RECENT = 20;
-/** Derniers ajouts de la watchlist qui servent de graines à « Pour toi ». */
+/** Derniers ajouts de la watchlist, et derniers titres vus, qui servent de graines à « Pour toi ». */
 export const MAX_SEEDS = 5;
 /** Titres rendus au plus par « Pour toi ». */
 export const MAX_FOR_YOU = 30;
@@ -36,7 +37,7 @@ const RECENT_TTL = 3600;
 const RECENT_CACHE_KEY = "library/recent";
 
 /** Un titre au format des listes TMDB, avec son type. */
-type Title = Record<string, unknown> & { id: number; media_type: MediaType };
+export type Title = Record<string, unknown> & { id: number; media_type: MediaType };
 
 function parse(body: string): Record<string, unknown> | null {
   try {
@@ -48,7 +49,7 @@ function parse(body: string): Record<string, unknown> | null {
 }
 
 /** Fiche TMDB d'un titre, `null` si elle est introuvable, en échec ou illisible. */
-async function detail(env: Env, fetcher: FetchLike, mediaType: MediaType, tmdbId: number, now: number): Promise<Record<string, unknown> | null> {
+export async function tmdbDetail(env: Env, fetcher: FetchLike, mediaType: MediaType, tmdbId: number, now: number): Promise<Record<string, unknown> | null> {
   try {
     return parse(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now));
   } catch {
@@ -111,7 +112,7 @@ export async function recentlyAdded(request: Request, env: Env, fetcher: FetchLi
   )
     .bind(MAX_RECENT)
     .all<{ media_type: MediaType; tmdb_id: number }>();
-  const details = await Promise.all(rows.map((row) => detail(env, fetcher, row.media_type, row.tmdb_id, now)));
+  const details = await Promise.all(rows.map((row) => tmdbDetail(env, fetcher, row.media_type, row.tmdb_id, now)));
   const results: Title[] = [];
   rows.forEach((row, index) => {
     const root = details[index];
@@ -130,7 +131,7 @@ export async function recentlyAdded(request: Request, env: Env, fetcher: FetchLi
  * de TMDB. Une entrée sans identifiant, sans affiche ou trop confidentielle est
  * écartée. `mediaType` complète une entrée sans `media_type`.
  */
-function recommendationsOf(root: Record<string, unknown>, mediaType: MediaType): Title[] {
+export function recommendationsOf(root: Record<string, unknown>, mediaType: MediaType): Title[] {
   const list = (root.recommendations as { results?: unknown } | null | undefined)?.results;
   if (!Array.isArray(list)) return [];
   const titles: Title[] = [];
@@ -170,25 +171,72 @@ export function rankRecommendations(lists: Title[][], excluded: Set<string>, lim
     .map((entry) => entry.title);
 }
 
+/** Mêle deux listes en alternant leurs éléments, la première d'abord. */
+function interleave<T>(first: T[], second: T[]): T[] {
+  const mixed: T[] = [];
+  for (let index = 0; index < Math.max(first.length, second.length); index += 1) {
+    const a = first[index];
+    const b = second[index];
+    if (a !== undefined) mixed.push(a);
+    if (b !== undefined) mixed.push(b);
+  }
+  return mixed;
+}
+
+/** Choix de Claude gardés pour ce compte, s'il a donné son accord ; sinon `[]`. */
+async function assistantPicks(env: Env, userId: string): Promise<Title[]> {
+  const row = await env.DB.prepare(
+    `SELECT p.titles FROM picks p JOIN users u ON u.id = p.user_id
+     WHERE p.user_id = ? AND u.ai_consent_at IS NOT NULL AND u.plex_account_id IS NOT NULL`,
+  )
+    .bind(userId)
+    .first<{ titles: string }>();
+  if (!row) return [];
+  try {
+    const titles: unknown = JSON.parse(row.titles);
+    return Array.isArray(titles)
+      ? titles.filter(
+          (t): t is Title =>
+            typeof t === "object" && t !== null && Number.isInteger((t as Title).id) && ((t as Title).media_type === "movie" || (t as Title).media_type === "tv"),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * `GET /v1/discover/for-you` : recommandations pour le compte, à partir de ses
- * derniers ajouts à la watchlist. Jamais un titre déjà dans sa watchlist.
- * Watchlist vide, ou TMDB en échec pour toutes les graines : liste vide.
+ * `GET /v1/discover/for-you` : `{source, results}` pour le compte. Jamais un
+ * titre déjà dans sa watchlist ni déjà vu sur Plex (compte relié).
+ *
+ * - `source: "assistant"` : les titres choisis par Claude (accord donné, choix
+ *   gardés), dans son ordre ;
+ * - `source: "tmdb"` : sinon, les recommandations de TMDB à partir de ses
+ *   derniers ajouts à la watchlist et de ses derniers titres vus. Rien à
+ *   proposer, ou TMDB en échec pour toutes les graines : liste vide.
  */
 export async function forYou(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
   const claims = await authenticateCatalog(request, env, now);
-  const { results: items } = await env.DB.prepare(
-    `SELECT media_type, tmdb_id FROM watchlist_items WHERE user_id = ? AND deleted_at IS NULL
-     ORDER BY added_at DESC, tmdb_id DESC`,
-  )
-    .bind(claims.userId)
-    .all<{ media_type: MediaType; tmdb_id: number }>();
-  const excluded = new Set(items.map((item) => `${item.media_type}:${item.tmdb_id}`));
-  const seeds = items.slice(0, MAX_SEEDS);
-  const details = await Promise.all(seeds.map((seed) => detail(env, fetcher, seed.media_type, seed.tmdb_id, now)));
+  const [{ results: items }, { results: seen }] = await Promise.all([
+    env.DB.prepare(
+      `SELECT media_type, tmdb_id FROM watchlist_items WHERE user_id = ? AND deleted_at IS NULL
+       ORDER BY added_at DESC, tmdb_id DESC`,
+    )
+      .bind(claims.userId)
+      .all<{ media_type: MediaType; tmdb_id: number }>(),
+    env.DB.prepare("SELECT media_type, tmdb_id FROM plex_history WHERE user_id = ? ORDER BY viewed_at DESC, tmdb_id DESC")
+      .bind(claims.userId)
+      .all<{ media_type: MediaType; tmdb_id: number }>(),
+  ]);
+  const excluded = new Set([...items, ...seen].map((item) => `${item.media_type}:${item.tmdb_id}`));
+  const picks = (await assistantPicks(env, claims.userId)).filter((title) => !excluded.has(`${title.media_type}:${title.id}`));
+  if (picks.length > 0) return json({ source: "assistant", results: picks });
+
+  const seeds = interleave(items.slice(0, MAX_SEEDS), seen.slice(0, MAX_SEEDS));
+  const details = await Promise.all(seeds.map((seed) => tmdbDetail(env, fetcher, seed.media_type, seed.tmdb_id, now)));
   const lists = details.map((root, index) => {
     const seed = seeds[index];
     return root && seed ? recommendationsOf(root, seed.media_type) : [];
   });
-  return json({ results: rankRecommendations(lists, excluded, MAX_FOR_YOU) });
+  return json({ source: "tmdb", results: rankRecommendations(lists, excluded, MAX_FOR_YOU) });
 }

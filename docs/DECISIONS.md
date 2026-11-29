@@ -364,12 +364,42 @@ Choisi par le propriétaire, en deux PR. La première (v0.14.0) est sans IA :
   pour compléter sous 10 titres ; 20 au plus, ceux sur Plex en premier.
   **« De la même saga »** pour un film d'une collection TMDB.
 - **Pas de rangée « cercle »** (ce que les autres invités attendent) : écartée.
-- Seconde PR, à venir : le propriétaire relie chaque invité à son compte Plex
-  dans l'APK admin (choix dans une liste) ; l'historique Plex sert sans IA à
-  tous les invités reliés ; avec l'accord de l'invité, Claude choisit chaque
-  semaine une quinzaine de titres (« Choisi pour toi », affiches seules, sans
-  phrase), avec les recommandations TMDB en secours.
 - Reportés : recherche en langage naturel, mode « Ce soir ».
+
+La seconde (v0.15.0) ajoute l'historique Plex et Claude :
+
+- **Lien invité ↔ compte Plex** : fait par le propriétaire dans l'APK admin
+  (Accès), en choisissant dans la liste des comptes du serveur Plex. Aucun
+  identifiant Plex demandé aux invités, aucun rapprochement par e-mail. Un
+  compte Plex ne sert qu'à un invité.
+- **Historique** : lu par le Worker avec le jeton Plex du propriétaire, après
+  chaque lecture complète réussie de la bibliothèque (toutes les 6 h), à partir
+  de la dernière date connue, page par page (5 000 lectures au plus par
+  passage). Seuls les titres présents dans `library` sont
+  retenus (`rating_key` → identifiant TMDB) ; un épisode compte pour sa série.
+  Il sert **sans IA à tout invité relié** : les titres vus sortent de « Pour
+  toi », et les cinq derniers vus servent de point de départ avec la watchlist.
+- **Accord** : demandé à chaque invité relié, dans Réglages, seulement pour
+  l'envoi à Claude (exigé par Apple, gardé sur Android). Le retirer efface les
+  choix gardés.
+- **« Choisi pour toi »** : avec l'accord, Claude Opus 5.5 choisit et classe
+  15 titres au plus parmi 80 candidats (recommandations TMDB des 10 derniers
+  titres vus et des 5 derniers ajouts de la watchlist), une fois par semaine,
+  deux invités au plus par passage horaire. Il reçoit les titres vus, la
+  watchlist et les candidats, sans nom, e-mail ni identifiant. Affiches seules,
+  aucune phrase. Sans accord, sans lien, sans clé Anthropic ou si Claude
+  échoue (nouvel essai le lendemain) : recommandations TMDB. Claude ne passe
+  pas tant que l'historique de l'invité n'a pas été lu une première fois.
+- « Pour toi » est propre au compte : le cœur ne la garde pas sur l'appareil
+  (pas de lecture hors ligne, la rangée est alors masquée).
+- **Non vérifié sur un vrai serveur** : la liste des comptes (`/accounts`) et
+  l'historique (`/status/sessions/history/all`) de Plex ne sont pas documentés
+  officiellement ; les noms de champs viennent d'usages connus et le décodage
+  est tolérant. À confirmer sur le serveur du propriétaire. L'historique de
+  Plex contient aussi les lectures commencées : « vu » veut dire « vu ou
+  commencé ».
+- Limite connue : l'accord se donne dans Réglages ; rien ne le signale sur
+  Découvrir (design validé inchangé).
 
 ## Par défaut, à confirmer par le propriétaire
 

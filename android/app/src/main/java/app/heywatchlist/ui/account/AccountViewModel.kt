@@ -126,6 +126,14 @@ class AccountViewModel(
         _uiState.value = AccountUiState.SignedOut()
     }
 
+    /** Réglages : accord donné ou retiré pour les titres choisis par Claude. */
+    fun setAiConsent(granted: Boolean) = runSignedIn {
+        val profile = gateway.setAiConsent(granted)
+        _uiState.update { state ->
+            if (state is AccountUiState.SignedIn) state.copy(profile = profile, busy = false) else state
+        }
+    }
+
     fun requestDeletion() = _uiState.update { state ->
         if (state is AccountUiState.SignedIn) state.copy(confirmingDeletion = true, errorRes = null) else state
     }

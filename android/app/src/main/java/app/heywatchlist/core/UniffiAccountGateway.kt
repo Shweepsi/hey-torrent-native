@@ -83,6 +83,11 @@ class UniffiAccountGateway(
         call { current.deleteAccount(null) }
     }
 
+    override suspend fun setAiConsent(granted: Boolean): Profile {
+        val current = account()
+        return call { current.setAiConsent(granted).toProfile() }
+    }
+
     /** Exécute un appel au cœur hors du fil principal et traduit ses erreurs. */
     suspend fun <T> call(block: suspend () -> T): T = withContext(dispatcher) {
         try {
@@ -112,6 +117,8 @@ fun UserProfile.toProfile() = Profile(
         AccessStatus.PENDING -> Access.Pending
         AccessStatus.REFUSED -> Access.Refused
     },
+    plexLinked = plexLinked,
+    aiConsent = aiConsent,
 )
 
 private fun AccountException.toFailure(): AccountFailure = when (this) {

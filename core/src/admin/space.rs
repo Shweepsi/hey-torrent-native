@@ -15,8 +15,8 @@ use super::search::{
 use super::settings::{PlexSettings, QbitSettings, ServerSettings, TorznabSource};
 use super::torznab;
 use super::worker::{
-    self, AdminRequest, AllowedEmail, AutomationStatus, ClearedRequests, Member, Recommendation,
-    RequestFilter,
+    self, AdminRequest, AllowedEmail, AutomationStatus, ClearedRequests, Member, PlexAccount,
+    Recommendation, RequestFilter,
 };
 use crate::account::{Account, SessionStore};
 use crate::cache::unix_now;
@@ -353,6 +353,28 @@ impl AdminSpace {
     /// Accepte un compte en attente (ou rend l'accès) ; la personne est prévenue.
     pub async fn approve_member(&self, id: String) -> Result<(), AdminError> {
         worker::decide(&self.account, &id, true).await
+    }
+
+    /// Comptes du serveur Plex, pour relier un invité au sien.
+    /// [`AdminError::PlexUnreachable`] si Plex n'est pas réglé ou injoignable.
+    pub async fn plex_accounts(&self) -> Result<Vec<PlexAccount>, AdminError> {
+        worker::plex_accounts(&self.account).await
+    }
+
+    /// Relie le compte `member_id` à ce compte Plex : son historique Plex
+    /// servira à ses recommandations. [`AdminError::Conflict`] si ce compte
+    /// Plex est déjà relié à quelqu'un d'autre.
+    pub async fn link_plex_account(
+        &self,
+        member_id: String,
+        plex: PlexAccount,
+    ) -> Result<(), AdminError> {
+        worker::set_plex_account(&self.account, &member_id, Some(&plex)).await
+    }
+
+    /// Retire le lien : le serveur efface l'historique et les choix gardés.
+    pub async fn unlink_plex_account(&self, member_id: String) -> Result<(), AdminError> {
+        worker::set_plex_account(&self.account, &member_id, None).await
     }
 
     /// Refuse un compte en attente, ou retire l'accès d'un membre.

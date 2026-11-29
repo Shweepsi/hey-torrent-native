@@ -49,6 +49,8 @@ data class DiscoverUiState(
     val shelves: Map<Shelf, ShelfState> = DiscoverShelves.associateWith { ShelfState.Loading },
     /** Titres des rangées personnelles ; une rangée absente, vide ou en échec ne s'affiche pas. */
     val personal: Map<PersonalRow, List<Title>> = emptyMap(),
+    /** Les titres de [PersonalRow.ForYou] ont été choisis par Claude : la rangée s'appelle « Choisi pour toi ». */
+    val chosenByAssistant: Boolean = false,
     val genres: GenresState = GenresState.Loading,
     /** Un geste « tirer pour rafraîchir » est en cours. */
     val refreshing: Boolean = false,

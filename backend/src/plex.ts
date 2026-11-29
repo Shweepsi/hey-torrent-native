@@ -1,7 +1,7 @@
 /**
  * Connexion directe à Plex Media Server (adresse HTTPS + jeton de
  * l'administrateur), en plus des webhooks : le Worker lit la bibliothèque
- * toutes les 6 h, note ce qui s'y trouve (`library`, les titres retirés de
+ * toutes les 6 h (puis l'historique des invités reliés, `history.ts`), note ce qui s'y trouve (`library`, les titres retirés de
  * Plex en sortent) et passe « disponible »
  * les demandes déjà servies, par le même chemin qu'une arrivée de webhook
  * (`processArrival` : dédoublonnage, saisons complètes, push). Une série
@@ -88,6 +88,96 @@ async function sections(fetcher: FetchLike, connection: PlexConnection): Promise
     if (dir.type === "show") return [{ key, mediaType: "tv" }];
     return [];
   });
+}
+
+export interface PlexAccount {
+  id: number;
+  name: string;
+}
+
+/**
+ * Comptes connus du serveur (`/accounts`) : le propriétaire et les personnes
+ * avec qui il partage. Le compte 0 (sans nom, interne à Plex) est écarté.
+ */
+export async function plexAccounts(connection: PlexConnection, fetcher: FetchLike): Promise<PlexAccount[]> {
+  let container: Record<string, unknown>;
+  try {
+    container = await get(fetcher, connection, "/accounts");
+  } catch (error) {
+    if (error instanceof PlexError && error.status === "auth_failed") throw new ApiError("plex_auth_failed");
+    throw new ApiError("plex_unreachable");
+  }
+  return list(container, "Account")
+    .flatMap((account): PlexAccount[] => {
+      const id = integerOf(account.id);
+      const name = typeof account.name === "string" ? account.name.trim().slice(0, 100) : "";
+      return id !== undefined && id > 0 && name ? [{ id, name }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** Lectures rendues au plus par appel à l'historique. */
+const HISTORY_PAGE = 500;
+/** Pages lues au plus pour un compte : 5 000 lectures, de quoi couvrir la première lecture. */
+const HISTORY_MAX_PAGES = 10;
+
+/** Entier donné en nombre ou en texte, selon les versions de Plex. */
+const integerOf = (value: unknown): number | undefined => {
+  const number = typeof value === "number" ? value : typeof value === "string" && /^[0-9]+$/.test(value) ? Number(value) : Number.NaN;
+  return Number.isInteger(number) ? number : undefined;
+};
+
+export interface PlexView {
+  /** Identifiant Plex du film, ou de la série d'un épisode. */
+  ratingKey: string;
+  viewedAt: number;
+}
+
+const ratingKeyOf = (value: unknown): string | undefined => {
+  const key = typeof value === "number" ? String(value) : typeof value === "string" ? value : "";
+  return /^[0-9]+$/.test(key) ? key : undefined;
+};
+
+/**
+ * Dernières lectures d'un compte Plex (`/status/sessions/history/all`), de la
+ * plus récente à la plus ancienne, après `since`, page par page
+ * (`HISTORY_MAX_PAGES` au plus). Un épisode compte pour sa
+ * série. Plex note une lecture dès qu'elle commence : l'historique dit « vu
+ * ou commencé », pas « vu en entier ». Une entrée d'un autre compte est
+ * écartée même si Plex ignore le filtre.
+ */
+export async function plexHistory(fetcher: FetchLike, connection: PlexConnection, accountId: number, since: number): Promise<PlexView[]> {
+  const views: PlexView[] = [];
+  for (let page = 0; page < HISTORY_MAX_PAGES; page += 1) {
+    const container = await get(fetcher, connection, "/status/sessions/history/all", {
+      accountID: String(accountId),
+      sort: "viewedAt:desc",
+      "X-Plex-Container-Start": String(page * HISTORY_PAGE),
+      "X-Plex-Container-Size": String(HISTORY_PAGE),
+    });
+    const entries = list(container, "Metadata");
+    let reachedKnown = false;
+    for (const entry of entries) {
+      const viewedAt = integerOf(entry.viewedAt);
+      if (viewedAt === undefined) continue;
+      if (viewedAt <= since) {
+        // Tri du plus récent au plus ancien : la suite est déjà connue.
+        reachedKnown = true;
+        continue;
+      }
+      if (integerOf(entry.accountID) !== accountId) continue;
+      let ratingKey: string | undefined;
+      if (entry.type === "movie") {
+        ratingKey = ratingKeyOf(entry.ratingKey);
+      } else if (entry.type === "episode") {
+        const fromKey = typeof entry.grandparentKey === "string" ? /^\/library\/metadata\/([0-9]+)$/.exec(entry.grandparentKey)?.[1] : undefined;
+        ratingKey = ratingKeyOf(entry.grandparentRatingKey) ?? fromKey;
+      }
+      if (ratingKey) views.push({ ratingKey, viewedAt });
+    }
+    if (reachedKnown || entries.length < HISTORY_PAGE) break;
+  }
+  return views;
 }
 
 /** Test depuis Serveurs : nombre de bibliothèques films et séries. */
@@ -182,9 +272,9 @@ export async function syncPlex(
     await env.DB.batch(
       items.slice(start, start + 100).map((item) =>
         env.DB.prepare(
-          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3))
-           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3)`,
-        ).bind(item.mediaType, item.tmdbId, now, item.addedAt),
+          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at, rating_key) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3), ?5)
+           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3), rating_key = ?5`,
+        ).bind(item.mediaType, item.tmdbId, now, item.addedAt, item.ratingKey),
       ),
     );
   }

@@ -99,6 +99,10 @@ actor LiveAccountClient: AccountClient {
     func deleteAccount(appleAuthorizationCode: String?) async throws {
         try await call { try await $0.deleteAccount(appleAuthorizationCode: appleAuthorizationCode) }
     }
+
+    func setAiConsent(_ granted: Bool) async throws -> Profile {
+        try await call { try await $0.setAiConsent(granted: granted).profile }
+    }
 }
 
 private extension UserProfile {
@@ -108,6 +112,13 @@ private extension UserProfile {
         case .pending: .pending
         case .refused: .refused
         }
-        return Profile(firstName: displayName, isAdmin: role == .admin, hasApple: hasApple, access: access)
+        return Profile(
+            firstName: displayName,
+            isAdmin: role == .admin,
+            hasApple: hasApple,
+            access: access,
+            plexLinked: plexLinked,
+            aiConsent: aiConsent
+        )
     }
 }

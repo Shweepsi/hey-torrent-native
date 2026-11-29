@@ -9,7 +9,7 @@ use heywatchlist_core::{
     AccessStatus, Account, AccountError, IdentityProvider, SessionStore, SignInRequest, UserRole,
 };
 use serde_json::json;
-use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::matchers::{body_json, body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 /// Coffre en mémoire, à la place du Keychain ou du Keystore.
@@ -261,6 +261,48 @@ async fn refresh_profile_uses_the_access_token() {
     let profile = account.refresh_profile().await.unwrap();
     assert_eq!(profile.display_name.as_deref(), Some("Cam"));
     assert!(store.value().unwrap().contains("Cam"));
+}
+
+#[tokio::test]
+async fn ai_consent_is_sent_and_the_profile_follows() {
+    let server = MockServer::start().await;
+    let store = Arc::new(MemoryStore::default());
+    let account = signed_in(&server, store.clone(), 900).await;
+    // Serveur d'avant l'historique Plex : ni lien ni accord dans le profil.
+    let before = account.current_user().await.unwrap();
+    assert!(!before.plex_linked && !before.ai_consent);
+
+    let mut linked = user(Some("Camille"));
+    linked["plex_linked"] = json!(true);
+    linked["ai_consent"] = json!(true);
+    Mock::given(method("PUT"))
+        .and(path("/v1/me/ai-consent"))
+        .and(header("authorization", "Bearer acces-1"))
+        .and(body_json(json!({ "granted": true })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "user": linked })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/v1/me/ai-consent"))
+        .and(body_json(json!({ "granted": false })))
+        .respond_with(ResponseTemplate::new(503).set_body_json(json!({ "error": "internal" })))
+        .mount(&server)
+        .await;
+
+    let profile = account.set_ai_consent(true).await.unwrap();
+    assert!(profile.plex_linked && profile.ai_consent);
+    assert_eq!(
+        account.current_user().await.map(|p| p.ai_consent),
+        Some(true)
+    );
+    assert!(store.value().unwrap().contains("ai_consent"));
+    // Un échec ne change pas ce que l'app affiche.
+    assert!(account.set_ai_consent(false).await.is_err());
+    assert_eq!(
+        account.current_user().await.map(|p| p.ai_consent),
+        Some(true)
+    );
 }
 
 #[tokio::test]

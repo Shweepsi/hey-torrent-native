@@ -481,6 +481,18 @@
         }
       }
     },
+    "discover.shelf.chosenForYou" : {
+      "comment" : "Rangée de Découvrir : titres choisis par l'assistant d'après l'historique Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisi pour toi"
+          }
+        }
+      }
+    },
     "discover.shelf.empty" : {
       "comment" : "Rangée sans titre.",
       "extractionState" : "manual",
@@ -921,6 +933,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Films, séries"
+          }
+        }
+      }
+    },
+    "settings.ai.body" : {
+      "comment" : "Réglages : ce que l'accord permet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec votre accord, Claude (l’IA d’Anthropic) reçoit les titres que vous avez regardés sur Plex et ceux de votre watchlist, sans votre nom ni votre adresse, et choisit chaque semaine des titres qui pourraient vous plaire. Sans accord, rien ne lui est envoyé et les suggestions viennent de TMDB."
+          }
+        }
+      }
+    },
+    "settings.ai.title" : {
+      "comment" : "Réglages : accord pour les choix de l'assistant.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisi pour toi"
           }
         }
       }

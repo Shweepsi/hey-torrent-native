@@ -5,6 +5,38 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.15.0] - 2026-11-29
+
+### Ajouté
+
+- Accès (APK admin) : chaque compte accepté peut être relié à un compte du
+  serveur Plex, choisi dans la liste. Un compte Plex ne sert qu'à une personne.
+- Le Worker lit l'historique Plex des comptes reliés après chaque lecture de la
+  bibliothèque. Sans IA, pour tout compte relié : les titres déjà vus (ou
+  commencés) sortent de « Pour toi », et les derniers titres vus servent de
+  point de départ avec la watchlist.
+- Réglages (Android et iPhone) : carte « Choisi pour toi » pour les comptes
+  reliés, qui demande l'accord avant tout envoi à Claude. Le retirer efface les
+  choix gardés.
+- Découvrir : avec l'accord, Claude choisit chaque semaine 15 titres au plus ;
+  la rangée s'intitule alors « Choisi pour toi » (affiches seules). Sinon, ou
+  si Claude échoue, les recommandations de TMDB comme avant.
+- Worker : `PUT /v1/me/ai-consent`, `GET /v1/admin/plex/accounts`,
+  `PUT` et `DELETE /v1/admin/members/<id>/plex` ; `GET /v1/discover/for-you`
+  rend aussi `source` ; migration `0010_historique_plex.sql`.
+- Politique de confidentialité : historique Plex et envoi à Anthropic.
+
+### Corrigé
+
+- « Pour toi » n'est plus gardée sur l'appareil : après un changement de
+  compte, la rangée de l'ancien compte ne peut plus s'afficher, et un accord
+  donné ou un ajout à la watchlist se voit au rafraîchissement suivant.
+
+### À savoir
+
+- Les réponses de Plex pour les comptes et l'historique n'ont pas pu être
+  vérifiées sur un vrai serveur : à confirmer sur celui du propriétaire.
+
 ## [0.14.0] - 2026-11-29
 
 ### Ajouté

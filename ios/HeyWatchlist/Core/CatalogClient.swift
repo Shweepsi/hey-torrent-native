@@ -64,6 +64,8 @@ struct TitleList: Equatable, Sendable {
     /// Page vraiment rendue : le cœur saute les pages que le tri par langue
     /// vide. `nil` : celle demandée.
     var page: Int? = nil
+    /// Rangée « Pour toi » choisie par l'assistant (titre « Choisi pour toi »).
+    var byAssistant = false
 }
 
 struct TitleGenre: Identifiable, Hashable, Sendable {
