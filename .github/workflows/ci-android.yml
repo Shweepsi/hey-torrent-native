@@ -182,7 +182,7 @@ jobs:
         # vingtaine d'images, jamais versionnées ; sinon, affiches inventées.
         if: github.event_name == 'workflow_dispatch' && hashFiles('.github/scripts/store-posters.sh') != ''
         env:
-          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: bash .github/scripts/store-posters.sh android/app/src/test/resources/store
 
       - name: Rendre les captures
