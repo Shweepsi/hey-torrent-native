@@ -27,6 +27,10 @@ class SessionAwareCatalogGateway(
 
     override suspend fun season(tvId: Long, number: Int): SeasonDetail = watched { delegate.season(tvId, number) }
 
+    override suspend fun ask(query: String): TitlePage = watched { delegate.ask(query) }
+
+    override suspend fun plexLink(kind: MediaKind, id: Long): String? = delegate.plexLink(kind, id)
+
     private suspend fun <T> watched(read: suspend () -> T): T = try {
         read()
     } catch (error: CatalogFailureException) {

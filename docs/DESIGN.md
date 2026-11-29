@@ -44,6 +44,15 @@ lancés avec les captures d'écran de la CI Android.
   de l'accord, bouton Activer / Désactiver) pour les seuls comptes reliés à
   Plex ; dans Accès (APK admin), une ligne « Compte Plex » par compte accepté
   et une fenêtre de choix.
+- **Ajouts de la v0.16.0** (retours du propriétaire) : pastille « En attente »
+  (horloge) au même style que « Sur Plex » pour un titre demandé pas encore
+  sur Plex ; sur la fiche d'un titre sur Plex, « ▶ Ouvrir dans Plex » (verre
+  neutre, pleine largeur) ; passage animé au choix des saisons (fondu et
+  agrandissement, rien si les animations sont coupées) ; feuille d'accord
+  « Choisi pour toi » ouverte d'elle-même ; adresse et compte Plex sous le rôle
+  dans Réglages ; dans Rechercher, un bouton étoile « Demander à l'IA » et une
+  légende au-dessus de ses résultats ; dans Serveurs (APK admin),
+  « Notifications Plex » réduit à une ligne qui ouvre une feuille.
 - **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de

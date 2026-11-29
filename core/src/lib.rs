@@ -33,8 +33,9 @@ pub use admin::{
     VideoCodec,
 };
 pub use catalog::{
-    CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, SeasonDetail,
+    AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, SeasonDetail,
     SeasonSummary, Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
+    ask_query_max_length,
 };
 pub use error::CoreError;
 pub use google::{GoogleAuthorization, begin_google_sign_in, complete_google_sign_in};

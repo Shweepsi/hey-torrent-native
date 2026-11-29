@@ -5,6 +5,37 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.16.0] - 2026-11-29
+
+### Ajouté
+
+- Rechercher (Android et iPhone) : bouton « Demander à l'IA ». La phrase saisie
+  (et elle seule) part chez Claude avec la clé de l'administrateur, qui propose
+  jusqu'à 12 titres retrouvés sur TMDB. 20 recherches par personne et par
+  24 h. Worker : `POST /v1/discover/ask`.
+- Fiche d'un titre sur Plex : bouton « Ouvrir dans Plex » (app Plex si elle
+  prend le lien, sinon le navigateur). Worker : `GET /v1/library/link`, qui
+  retient l'identifiant du serveur Plex à chaque lecture de la bibliothèque.
+- Pastille « En attente » sur l'affiche d'un titre demandé.
+- Réglages : adresse e-mail du compte et compte Plex relié.
+- Demande d'accord « Choisi pour toi » ouverte d'elle-même dès que le compte
+  est relié à Plex, jusqu'à une réponse ; le profil est relu au retour dans
+  l'app. Migration `0011_lien_plex_recherche_ia.sql`.
+- Choix des saisons (Android) : passage animé.
+
+### Modifié
+
+- Textes « Choisi pour toi » et mention TMDB raccourcis.
+- Serveurs (APK admin) : « Notifications Plex » tient sur une ligne ; adresses
+  et réglages dans une feuille.
+- Le code administrateur n'apparaît plus une fois un administrateur créé
+  (Worker : `GET /v1/auth/bootstrap`).
+
+### Corrigé
+
+- Une source retirée dans Serveurs est aussitôt enregistrée : elle ne revient
+  plus à la synchronisation suivante.
+
 ## [0.15.0] - 2026-11-29
 
 ### Ajouté

@@ -111,6 +111,17 @@ actor LiveCatalogClient: CatalogClient {
             ))
         }
     }
+
+    func ask(_ query: String) async throws -> TitleList {
+        try await call { try await TitleList(core: $0.ask(query: query)) }
+    }
+
+    func plexLink(for ref: TitleRef) async -> URL? {
+        guard let catalog = try? await core(),
+              let link = await catalog.plexLink(mediaType: ref.kind.core, id: UInt64(clamping: ref.id))
+        else { return nil }
+        return URL(string: link)
+    }
 }
 
 // MARK: Traduction cœur vers domaine

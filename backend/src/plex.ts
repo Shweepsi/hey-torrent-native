@@ -221,6 +221,26 @@ async function libraryItems(fetcher: FetchLike, connection: PlexConnection): Pro
   return items;
 }
 
+/** Identifiant du serveur (`/identity`) ; `null` s'il ne se lit pas (la lecture continue sans). */
+async function machineIdentifier(fetcher: FetchLike, connection: PlexConnection): Promise<string | null> {
+  try {
+    const id = (await get(fetcher, connection, "/identity")).machineIdentifier;
+    return typeof id === "string" && /^[A-Za-z0-9-]{1,128}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lien qui ouvre un titre de la bibliothèque dans Plex (app Plex si elle prend
+ * ce lien, sinon Plex dans le navigateur). Aucun jeton : la personne ouvre le
+ * titre avec son propre compte Plex.
+ */
+export function plexWebLink(machineId: string, ratingKey: string): string {
+  const key = encodeURIComponent(`/library/metadata/${ratingKey}`);
+  return `https://app.plex.tv/desktop/#!/server/${encodeURIComponent(machineId)}/details?key=${key}`;
+}
+
 async function episodesOf(fetcher: FetchLike, connection: PlexConnection, ratingKey: string): Promise<{ season: number; episode: number }[]> {
   const container = await get(fetcher, connection, `/library/metadata/${ratingKey}/allLeaves`);
   const nonNegative = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
@@ -279,6 +299,8 @@ export async function syncPlex(
     );
   }
   await forgetRemoved(env, items.length, now);
+  const machineId = await machineIdentifier(fetcher, connection);
+  if (machineId) await env.DB.prepare("UPDATE automation SET plex_machine_id = ? WHERE id = 1").bind(machineId).run();
   const { results: open } = await env.DB.prepare(
     "SELECT media_type, tmdb_id FROM requests WHERE status IN ('requested', 'in_progress')",
   ).all<{ media_type: MediaType; tmdb_id: number }>();

@@ -65,6 +65,8 @@ beforeEach(async () => {
     }
     if (url.hostname !== "plex.test") return new Response("{}", { status: 404 });
     switch (url.pathname) {
+      case "/identity":
+        return Response.json({ MediaContainer: { machineIdentifier: "abc123def" } });
       case "/accounts":
         return Response.json({ MediaContainer: { Account: accounts } });
       case "/library/sections":
@@ -97,8 +99,11 @@ beforeEach(async () => {
     env.DB.prepare("DELETE FROM library"),
     env.DB.prepare("DELETE FROM plex_history"),
     env.DB.prepare("DELETE FROM picks"),
-    env.DB.prepare("UPDATE users SET plex_account_id = NULL, plex_account_name = NULL, ai_consent_at = NULL, picks_checked_at = NULL"),
-    env.DB.prepare("UPDATE automation SET plex_synced_at = NULL, plex_status = NULL, plex_items = NULL"),
+    env.DB.prepare(
+      "UPDATE users SET plex_account_id = NULL, plex_account_name = NULL, ai_consent_at = NULL, ai_consent_answered_at = NULL, picks_checked_at = NULL",
+    ),
+    env.DB.prepare("UPDATE automation SET plex_synced_at = NULL, plex_status = NULL, plex_items = NULL, plex_machine_id = NULL"),
+    env.DB.prepare("DELETE FROM ai_searches"),
   ]);
 });
 
@@ -173,7 +178,7 @@ describe("lien avec un compte Plex", () => {
     expect(members.find((m) => m.id === other.user.id)).toMatchObject({ plex_account_id: null, plex_account_name: null });
 
     const me = ((await (await call("GET", "/v1/me", undefined, member.access_token)).json()) as { user: Record<string, unknown> }).user;
-    expect(me).toMatchObject({ plex_linked: true, ai_consent: false });
+    expect(me).toMatchObject({ plex_linked: true, ai_consent: false, ai_consent_answered: false, plex_account_name: "Zoé" });
   });
 
   it("retirer le lien, ou changer de compte Plex, efface l'historique et les choix gardés", async () => {
@@ -191,7 +196,99 @@ describe("lien avec un compte Plex", () => {
     expect((await call("DELETE", `/v1/admin/members/${member.user.id}/plex`, undefined, admin.access_token)).status).toBe(204);
     expect(await historyOf(member)).toEqual([]);
     const me = ((await (await call("GET", "/v1/me", undefined, member.access_token)).json()) as { user: Record<string, unknown> }).user;
-    expect(me).toMatchObject({ plex_linked: false });
+    expect(me).toMatchObject({ plex_linked: false, plex_account_name: null });
+  });
+});
+
+describe("lien « Ouvrir dans Plex »", () => {
+  const linkOf = (session: SessionBody, mediaType: string, id: number) =>
+    call("GET", `/v1/library/link?media_type=${mediaType}&id=${id}`, undefined, session.access_token);
+
+  it("ouvre un titre de la bibliothèque, une fois l'identifiant du serveur lu", async () => {
+    expect((await linkOf(member, "movie", 603)).status).toBe(404);
+    await saveSettings({ plex: PLEX });
+    await run();
+    const response = await linkOf(member, "movie", 603);
+    expect(await response.json()).toEqual({
+      url: "https://app.plex.tv/desktop/#!/server/abc123def/details?key=%2Flibrary%2Fmetadata%2F11",
+    });
+    expect(((await (await linkOf(member, "tv", 4242)).json()) as { url: string }).url).toContain("metadata%2F21");
+    // Le lien ne porte jamais le jeton Plex.
+    expect(JSON.stringify(await (await linkOf(member, "movie", 603)).json())).not.toContain("jeton");
+  });
+
+  it("refuse un titre absent de Plex, une requête illisible et un appel sans session", async () => {
+    await saveSettings({ plex: PLEX });
+    await run();
+    expect((await linkOf(member, "movie", 999)).status).toBe(404);
+    expect((await linkOf(member, "person", 603)).status).toBe(400);
+    expect((await call("GET", "/v1/library/link?media_type=movie&id=603")).status).toBe(401);
+  });
+});
+
+describe("recherche avec l'IA", () => {
+  const ask = (session: SessionBody, query: string) => call("POST", "/v1/discover/ask", { query }, session.access_token);
+  const claudeTitles = (titles: unknown[]) =>
+    Response.json({
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      model: RECOMMEND_MODEL,
+      content: [{ type: "text", text: JSON.stringify({ titles }) }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 100, output_tokens: 40 },
+    });
+
+  beforeEach(() => {
+    titles["/3/search/multi"] = {
+      results: [
+        { id: 1, media_type: "tv", name: "Matrix, la série", first_air_date: "2020-01-01" },
+        { id: 603, media_type: "movie", title: "Matrix", release_date: "1999-03-31" },
+        { id: 605, media_type: "movie", title: "Matrix Revolutions", release_date: "2003-11-05" },
+      ],
+    };
+  });
+
+  it("n'envoie que la phrase, et rend les titres retrouvés sur TMDB", async () => {
+    await saveSettings({ anthropic_api_key: KEY });
+    claude = () =>
+      claudeTitles([
+        { type: "film", titre: "Matrix", annee: 1999 },
+        { type: "film", titre: "Matrix Revolutions", annee: 2003 },
+        { type: "film", titre: "Matrix", annee: 1999 },
+        { type: "inconnu", titre: "Illisible" },
+      ]);
+    const response = await ask(member, "  un film de science-fiction culte  ");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { results: { id: number; media_type: string }[] };
+    expect(body.results.map((t) => [t.media_type, t.id])).toEqual([
+      ["movie", 603],
+      ["movie", 605],
+    ]);
+    const sent = JSON.parse(callsTo("api.anthropic.com")[0]?.body ?? "{}") as { model: string; messages: { content: string }[] };
+    expect(sent.model).toBe(RECOMMEND_MODEL);
+    expect(sent.messages).toEqual([{ role: "user", content: "un film de science-fiction culte" }]);
+    expect(JSON.stringify(sent)).not.toContain(member.user.id);
+  });
+
+  it("limite chaque compte à 20 recherches par jour", async () => {
+    await saveSettings({ anthropic_api_key: KEY });
+    claude = () => claudeTitles([]);
+    for (let i = 0; i < 20; i += 1) expect((await ask(member, "drôle")).status).toBe(200);
+    expect(((await (await ask(member, "drôle")).json()) as { error: string }).error).toBe("rate_limited");
+    expect((await ask(other, "drôle")).status).toBe(200);
+    // 24 h plus tard, les recherches d'hier ne comptent plus.
+    await env.DB.prepare("UPDATE ai_searches SET searched_at = searched_at - 86400").run();
+    expect((await ask(member, "drôle")).status).toBe(200);
+  });
+
+  it("sans clé Anthropic, Claude en échec ou phrase vide : une erreur typée", async () => {
+    expect(((await (await ask(member, "drôle")).json()) as { error: string }).error).toBe("assistant_not_configured");
+    await saveSettings({ anthropic_api_key: KEY });
+    expect(((await (await ask(member, "drôle")).json()) as { error: string }).error).toBe("assistant_unavailable");
+    expect((await ask(member, "   ")).status).toBe(400);
+    expect((await call("POST", "/v1/discover/ask", { query: "drôle" })).status).toBe(401);
   });
 });
 
@@ -345,7 +442,11 @@ describe("accord et choix de Claude", () => {
     expect(callsTo("api.anthropic.com")).toHaveLength(2);
 
     const response = await consent(member, false);
-    expect(((await response.json()) as { user: Record<string, unknown> }).user).toMatchObject({ ai_consent: false });
+    // Un « non » est une réponse : l'app ne repose plus la question d'elle-même.
+    expect(((await response.json()) as { user: Record<string, unknown> }).user).toMatchObject({
+      ai_consent: false,
+      ai_consent_answered: true,
+    });
     expect(await picksOf(member)).toBeNull();
     expect(await forYou(member)).toEqual({ source: "tmdb", ids: [1, 2, 3] });
     expect((await consent(member, "oui" as unknown as boolean)).status).toBe(400);

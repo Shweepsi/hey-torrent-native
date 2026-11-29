@@ -5,10 +5,12 @@ import SwiftUI
 /// film déjà sur Plex affiche « Disponible sur Plex » à la place du bouton.
 ///
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
-/// saisons attend).
+/// saisons attend). `plexLink` : bouton « Ouvrir dans Plex » d'un titre présent
+/// sur Plex (l'app Plex si elle prend le lien, sinon le navigateur).
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
+    var plexLink: URL?
 
     @Environment(WatchlistModel.self) private var watchlist
     @State private var picking = false
@@ -22,6 +24,27 @@ struct WatchlistSection: View {
     private var alreadyOnPlex: Bool { title.onPlex && !isSeries }
 
     var body: some View {
+        VStack(spacing: 12) {
+            requestArea
+            if title.onPlex, let plexLink {
+                Link(destination: plexLink) {
+                    Label("detail.openInPlex", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+            }
+        }
+        .sheet(isPresented: $picking) {
+            SeasonPickerSheet(seasons: choices, initial: entry?.seasons) { chosen in
+                picking = false
+                Task { await watchlist.add(title, seasons: chosen) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var requestArea: some View {
         Group {
             if let entry {
                 inWatchlist(entry)
@@ -42,12 +65,6 @@ struct WatchlistSection: View {
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
                 .disabled(busy || (isSeries && seasons == nil))
-            }
-        }
-        .sheet(isPresented: $picking) {
-            SeasonPickerSheet(seasons: choices, initial: entry?.seasons) { chosen in
-                picking = false
-                Task { await watchlist.add(title, seasons: chosen) }
             }
         }
     }

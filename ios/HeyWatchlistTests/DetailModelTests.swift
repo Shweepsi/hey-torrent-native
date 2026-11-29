@@ -91,4 +91,24 @@ struct DetailModelTests {
         await opening.value
         #expect(model.season == nil)
     }
+
+    @Test func aTitleOnPlexGetsItsPlexLink() async throws {
+        var onPlex = Title.sample(604)
+        onPlex.onPlex = true
+        let link = try #require(URL(string: "https://app.plex.tv/desktop/#!/server/abc/details"))
+        let client = FakeCatalogClient()
+        await client.set(plexLink: link, for: onPlex.ref)
+        let model = DetailModel(title: onPlex, client: client)
+        await model.start()
+        #expect(model.plexLink == link)
+    }
+
+    @Test func aTitleNotOnPlexHasNoPlexLink() async throws {
+        let link = try #require(URL(string: "https://app.plex.tv/desktop/#!/server/abc/details"))
+        let client = FakeCatalogClient()
+        await client.set(plexLink: link, for: movie.ref)
+        let model = DetailModel(title: movie, client: client)
+        await model.start()
+        #expect(model.plexLink == nil)
+    }
 }

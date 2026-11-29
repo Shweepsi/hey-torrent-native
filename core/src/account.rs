@@ -90,6 +90,13 @@ pub struct UserProfile {
     /// Accord donné pour que l'historique Plex et la watchlist soient envoyés
     /// à Claude, qui choisit alors les titres de « Choisi pour toi ».
     pub ai_consent: bool,
+    /// La personne a déjà répondu (oui ou non) à la demande d'accord : l'app
+    /// ne la lui présente plus d'elle-même (la carte de Réglages reste).
+    pub ai_consent_answered: bool,
+    /// Adresse e-mail du compte, si le fournisseur en a donné une.
+    pub email: Option<String>,
+    /// Nom du compte Plex relié par l'administrateur (`None` sans lien).
+    pub plex_account_name: Option<String>,
 }
 
 /// Fournisseur d'identité.
@@ -545,6 +552,23 @@ impl Account {
 #[cfg(feature = "admin")]
 #[uniffi::export(async_runtime = "tokio")]
 impl Account {
+    /// Le code d'amorçage peut-il encore servir (aucun administrateur) ?
+    /// L'écran d'attente de l'édition admin ne le propose que dans ce cas.
+    pub async fn admin_claimable(&self) -> Result<bool, AccountError> {
+        #[derive(serde::Deserialize)]
+        struct Status {
+            claimable: bool,
+        }
+        let response = self
+            .authorized(|http, token| {
+                http.get(self.base.join("/v1/auth/bootstrap"))
+                    .bearer_auth(token)
+            })
+            .await?;
+        let status: Status = api::read(response).await?;
+        Ok(status.claimable)
+    }
+
     /// Premier déploiement : le code d'amorçage fait de ce compte
     /// l'administrateur, tant qu'il n'y en a aucun.
     /// [`AccountError::Forbidden`] si le code est faux ou déjà servi.

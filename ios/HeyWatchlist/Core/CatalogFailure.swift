@@ -15,11 +15,28 @@ enum CatalogFailure: Error, Equatable, Sendable, CaseIterable {
     case server
     /// Adresse du serveur absente de cette compilation de l'app.
     case notConfigured
+    /// Recherche avec l'IA non réglée par l'administrateur.
+    case assistantOff
+    /// L'IA est occupée : réessayer un peu plus tard.
+    case assistantBusy
+    /// Trop de recherches avec l'IA aujourd'hui.
+    case askLimitReached
     case unexpected
 
     init(_ error: any Error) {
         if let failure = error as? CatalogFailure {
             self = failure
+            return
+        }
+        if let ask = error as? AskError {
+            switch ask {
+            case .Network: self = .network
+            case .SignedOut: self = .signedOut
+            case .NotAvailable: self = .assistantOff
+            case .Busy: self = .assistantBusy
+            case .LimitReached: self = .askLimitReached
+            case .EmptyQuery, .Unexpected, .Internal: self = .unexpected
+            }
             return
         }
         switch error as? CatalogError {
@@ -41,6 +58,9 @@ enum CatalogFailure: Error, Equatable, Sendable, CaseIterable {
         case .unavailable: "catalog.error.unavailable"
         case .server: "catalog.error.server"
         case .notConfigured: "catalog.error.notConfigured"
+        case .assistantOff: "catalog.error.assistantOff"
+        case .assistantBusy: "catalog.error.assistantBusy"
+        case .askLimitReached: "catalog.error.askLimitReached"
         case .unexpected: "catalog.error.unexpected"
         }
     }

@@ -11,12 +11,12 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use heywatchlist_core::{
-    Account, Catalog, CatalogError, IdentityProvider, MediaType, SessionStore, Shelf,
+    Account, AskError, Catalog, CatalogError, IdentityProvider, MediaType, SessionStore, Shelf,
     SignInRequest, TitlePage, VideoKind,
 };
 use rusqlite::Connection;
 use serde_json::json;
-use wiremock::matchers::{any, header, method, path, query_param};
+use wiremock::matchers::{any, body_json, header, method, path, query_param};
 use wiremock::{Mock, MockBuilder, MockServer, ResponseTemplate};
 
 const TRENDING: &str = include_str!("fixtures/trending_all_week.json");
@@ -1800,4 +1800,122 @@ async fn an_unreadable_saga_never_fails_the_detail() {
         assert!(detail.collection.is_empty());
         assert_eq!(detail.similar.len(), 4);
     }
+}
+
+// ------------------------------------------------------ recherche avec l'IA
+
+#[tokio::test]
+async fn ask_sends_the_trimmed_sentence_and_marks_titles() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [21], "tv": []}"#))
+        .mount(&server)
+        .await;
+    let mut foreign = listed(23, "movie");
+    // La recherche avec l'IA garde toutes les langues : la personne a demandé.
+    foreign["original_language"] = json!("ko");
+    Mock::given(method("POST"))
+        .and(path("/v1/discover/ask"))
+        .and(header("authorization", "Bearer acces-1"))
+        .and(body_json(json!({ "query": "un thriller coréen" })))
+        .respond_with(ok(&json!({ "results": [
+            listed(21, "movie"), listed(22, "tv"), foreign, { "id": "illisible" }
+        ]})
+        .to_string()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let page = catalog.ask("  un thriller coréen  ".into()).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(21, true), (22, false), (23, false)]);
+}
+
+#[tokio::test]
+async fn ask_names_each_failure() {
+    let (server, catalog) = setup().await;
+    assert!(matches!(
+        catalog.ask("   ".into()).await,
+        Err(AskError::EmptyQuery)
+    ));
+    for (status, code, expected) in [
+        (409, "assistant_not_configured", "NotAvailable"),
+        (502, "assistant_auth_failed", "NotAvailable"),
+        (503, "assistant_unavailable", "Busy"),
+        (429, "rate_limited", "LimitReached"),
+    ] {
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/discover/ask"))
+            .respond_with(failure(status, code))
+            .mount(&server)
+            .await;
+        let error = catalog.ask("drôle".into()).await.unwrap_err();
+        assert_eq!(format!("{error:?}"), expected, "{code}");
+    }
+}
+
+#[tokio::test]
+async fn ask_cuts_a_long_sentence() {
+    let (server, catalog) = setup().await;
+    let long = "é".repeat(300);
+    Mock::given(method("POST"))
+        .and(path("/v1/discover/ask"))
+        .and(body_json(json!({ "query": "é".repeat(200) })))
+        .respond_with(ok(r#"{"results": []}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert!(catalog.ask(long).await.unwrap().items.is_empty());
+    assert_eq!(heywatchlist_core::ask_query_max_length(), 200);
+}
+
+#[tokio::test]
+async fn ask_counts_an_emoji_as_two_like_the_worker() {
+    let (server, catalog) = setup().await;
+    // 150 emojis = 300 unités UTF-16 : le Worker refuserait plus de 200.
+    Mock::given(method("POST"))
+        .and(path("/v1/discover/ask"))
+        .and(body_json(json!({ "query": "🎬".repeat(100) })))
+        .respond_with(ok(r#"{"results": []}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert!(
+        catalog
+            .ask("🎬".repeat(150))
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+}
+
+// ------------------------------------------------------------ lien vers Plex
+
+#[tokio::test]
+async fn plex_link_is_read_and_any_failure_means_none() {
+    let (server, catalog) = setup().await;
+    let url = "https://app.plex.tv/desktop/#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F11";
+    worker_route("/v1/library/link")
+        .and(query_param("media_type", "movie"))
+        .and(query_param("id", "603"))
+        .respond_with(ok(&json!({ "url": url }).to_string()))
+        .mount(&server)
+        .await;
+    worker_route("/v1/library/link")
+        .and(query_param("id", "604"))
+        .respond_with(ok(r#"{"url": "javascript:alert(1)"}"#))
+        .mount(&server)
+        .await;
+    worker_route("/v1/library/link")
+        .and(query_param("id", "605"))
+        .respond_with(failure(404, "not_found"))
+        .mount(&server)
+        .await;
+    assert_eq!(
+        catalog.plex_link(MediaType::Movie, 603).await.as_deref(),
+        Some(url)
+    );
+    assert_eq!(catalog.plex_link(MediaType::Movie, 604).await, None);
+    assert_eq!(catalog.plex_link(MediaType::Movie, 605).await, None);
+    assert_eq!(catalog.plex_link(MediaType::Movie, 0).await, None);
 }

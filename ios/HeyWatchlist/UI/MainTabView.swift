@@ -20,6 +20,9 @@ struct MainTabView: View {
     @State private var search: SearchModel
     /// Partagée par l'onglet Watchlist et les fiches de tous les onglets.
     @State private var watchlist: WatchlistModel
+    /// Demande d'accord fermée sans réponse : reposée au prochain lancement.
+    @State private var consentLater = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(model: AccountModel, state: AccountModel.SignedIn, catalog: any CatalogClient, watchlist: any WatchlistClient) {
         self.model = model
@@ -50,6 +53,20 @@ struct MainTabView: View {
         .environment(watchlist)
         // À chaque arrivée sur les onglets : copie locale, puis synchronisation.
         .task { await watchlist.open() }
+        // Retour dans l'app : le profil est relu (compte relié à Plex entre-temps par l'administrateur).
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refresh() } }
+        }
+        // Accord pour « Choisi pour toi » : demandé de lui-même une fois le compte relié à Plex.
+        .sheet(isPresented: Binding(
+            get: { state.profile.plexLinked && !state.profile.aiConsentAnswered && !consentLater },
+            set: { shown in if !shown { consentLater = true } }
+        )) {
+            AiConsentSheet(busy: state.busy) { granted in
+                Task { await model.setAiConsent(granted) }
+            }
+            .presentationDetents([.medium])
+        }
         .alert(
             Text("watchlist.error.title"),
             isPresented: Binding(

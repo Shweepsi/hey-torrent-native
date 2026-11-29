@@ -248,8 +248,67 @@ impl From<ApiFailure> for CatalogError {
             ApiFailure::Unavailable => Self::Unavailable,
             ApiFailure::Server => Self::Server,
             // Le catalogue n'envoie que des requêtes valides : un refus est imprévu.
-            ApiFailure::Rejected | ApiFailure::Unexpected => Self::Unexpected,
+            ApiFailure::Rejected
+            | ApiFailure::Unexpected
+            | ApiFailure::AssistantOff
+            | ApiFailure::AssistantBusy
+            | ApiFailure::LimitReached => Self::Unexpected,
             ApiFailure::Internal => Self::Internal,
+        }
+    }
+}
+
+/// Longueur maximale (en unités UTF-16, comme `String.length` du Worker) d'une phrase de recherche avec l'IA.
+const MAX_ASK_QUERY: usize = 200;
+
+/// Longueur maximale d'une phrase de recherche avec l'IA, pour le champ de saisie.
+#[uniffi::export]
+pub fn ask_query_max_length() -> u32 {
+    MAX_ASK_QUERY as u32
+}
+
+/// Erreur d'une recherche avec l'IA. L'interface traduit chaque cas en
+/// français ; le texte ci-dessous ne sert qu'aux journaux.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum AskError {
+    /// Pas de réseau, serveur injoignable ou délai dépassé.
+    #[error("network unavailable")]
+    Network,
+    /// Session absente, expirée ou révoquée : se reconnecter.
+    #[error("signed out")]
+    SignedOut,
+    /// Phrase vide.
+    #[error("empty query")]
+    EmptyQuery,
+    /// L'administrateur n'a pas réglé Claude, ou sa clé est refusée.
+    #[error("assistant not available")]
+    NotAvailable,
+    /// Claude ne répond pas pour l'instant : réessayer plus tard.
+    #[error("assistant busy")]
+    Busy,
+    /// Limite de recherches du jour atteinte.
+    #[error("daily limit reached")]
+    LimitReached,
+    /// Réponse imprévue.
+    #[error("unexpected response")]
+    Unexpected,
+    /// Défaillance interne.
+    #[error("internal error")]
+    Internal,
+}
+
+impl From<ApiFailure> for AskError {
+    fn from(failure: ApiFailure) -> Self {
+        match failure {
+            ApiFailure::Network => Self::Network,
+            ApiFailure::SignedOut => Self::SignedOut,
+            ApiFailure::AssistantOff => Self::NotAvailable,
+            ApiFailure::AssistantBusy | ApiFailure::Unavailable | ApiFailure::Server => Self::Busy,
+            ApiFailure::LimitReached => Self::LimitReached,
+            ApiFailure::Internal => Self::Internal,
+            ApiFailure::NotFound | ApiFailure::Rejected | ApiFailure::Unexpected => {
+                Self::Unexpected
+            }
         }
     }
 }
@@ -377,6 +436,55 @@ impl Catalog {
             mark(self.library().await.as_ref(), &mut for_you.page.items);
         }
         Ok(for_you)
+    }
+
+    /// Recherche avec l'IA : Claude propose des titres pour une phrase libre
+    /// (« un thriller nordique des années 2010 »), retrouvés sur TMDB par le
+    /// Worker. Seule la phrase part chez Anthropic ; rien n'est gardé sur
+    /// l'appareil. La phrase est coupée à [`MAX_ASK_QUERY`] unités UTF-16,
+    /// comme le Worker les compte (un emoji en vaut deux).
+    pub async fn ask(&self, query: String) -> Result<TitlePage, AskError> {
+        let mut units = 0;
+        let query: String = query
+            .trim()
+            .chars()
+            .take_while(|c| {
+                units += c.len_utf16();
+                units <= MAX_ASK_QUERY
+            })
+            .collect();
+        if query.is_empty() {
+            return Err(AskError::EmptyQuery);
+        }
+        let body = serde_json::json!({ "query": query });
+        let bytes = self
+            .account
+            .send_bytes(reqwest::Method::POST, "/v1/discover/ask", Some(&body))
+            .await?;
+        let mut page =
+            tmdb::decode_page(&bytes, None, 1, Origin::Any).ok_or(AskError::Unexpected)?;
+        if !page.items.is_empty() {
+            mark(self.library().await.as_ref(), &mut page.items);
+        }
+        Ok(page)
+    }
+
+    /// Lien qui ouvre un titre présent sur Plex (app Plex ou navigateur).
+    /// `None` si le titre n'y est pas, si le serveur ne connaît pas encore le
+    /// lien, ou en cas d'échec : la fiche se passe alors du bouton.
+    pub async fn plex_link(&self, media_type: MediaType, id: u64) -> Option<String> {
+        #[derive(serde::Deserialize)]
+        struct Link {
+            url: String,
+        }
+        if !(1..=MAX_ID).contains(&id) {
+            return None;
+        }
+        let target = format!("/v1/library/link?media_type={}&id={id}", media_type.wire());
+        let bytes = self.account.get_bytes(&target).await.ok()?;
+        let link: Link = serde_json::from_slice(&bytes).ok()?;
+        let url = url::Url::parse(&link.url).ok()?;
+        (url.scheme() == "https").then_some(link.url)
     }
 
     /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une

@@ -283,7 +283,7 @@ private fun SectionLabel(text: String) {
 
 /** Groupe de lignes sur une même surface de verre (sans flou : la liste défile). */
 @Composable
-private fun ServiceGroup(content: @Composable () -> Unit) {
+internal fun ServiceGroup(content: @Composable () -> Unit) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.card
     Column(
@@ -309,7 +309,7 @@ private fun RowDivider() {
 
 /** Un service : pastille, nom, adresse, état ; la ligne entière ouvre sa feuille. */
 @Composable
-private fun ServiceRow(
+internal fun ServiceRow(
     title: String,
     subtitle: String,
     badge: @Composable () -> Unit,
@@ -341,7 +341,7 @@ private fun ServiceRow(
 }
 
 @Composable
-private fun IconBadge(icon: ImageVector) {
+internal fun IconBadge(icon: ImageVector) {
     val colors = HeyTheme.colors
     Box(
         modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(colors.primary.copy(alpha = 0.14f)),

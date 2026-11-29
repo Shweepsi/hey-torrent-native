@@ -23,6 +23,12 @@ data class Profile(
     val plexLinked: Boolean = false,
     /** Accord donné pour l'envoi de l'historique Plex et de la watchlist à Claude. */
     val aiConsent: Boolean = false,
+    /** Déjà répondu (oui ou non) à la demande d'accord : elle ne s'ouvre plus d'elle-même. */
+    val aiConsentAnswered: Boolean = false,
+    /** Adresse e-mail du compte, si le fournisseur en a donné une. */
+    val email: String? = null,
+    /** Nom du compte Plex relié par l'administrateur. */
+    val plexAccountName: String? = null,
 )
 
 /** Jeton d'identité obtenu de Google, à faire vérifier par le serveur. */

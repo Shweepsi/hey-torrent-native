@@ -124,6 +124,15 @@ enum class CatalogFailure(@param:StringRes val messageRes: Int) {
     /** La bibliothèque native n'a pas pu être chargée. */
     CoreUnavailable(R.string.catalog_error_core_unavailable),
     Unknown(R.string.catalog_error_unknown),
+
+    /** Recherche avec l'IA : Claude n'est pas réglé par l'administrateur, ou sa clé est refusée. */
+    AssistantOff(R.string.ask_error_off),
+
+    /** Recherche avec l'IA : Claude ne répond pas pour l'instant. */
+    AssistantBusy(R.string.ask_error_busy),
+
+    /** Recherche avec l'IA : limite du jour atteinte. */
+    AskLimitReached(R.string.ask_error_limit),
 }
 
 class CatalogFailureException(val failure: CatalogFailure, cause: Throwable? = null) :
@@ -155,6 +164,16 @@ interface CatalogGateway {
     suspend fun detail(kind: MediaKind, id: Long): TitleDetail
 
     suspend fun season(tvId: Long, number: Int): SeasonDetail
+
+    /**
+     * Recherche avec l'IA : titres proposés par Claude pour une phrase libre.
+     * Échecs propres : [CatalogFailure.AssistantOff], [CatalogFailure.AssistantBusy],
+     * [CatalogFailure.AskLimitReached].
+     */
+    suspend fun ask(query: String): TitlePage
+
+    /** Lien qui ouvre un titre présent sur Plex ; `null` s'il n'y en a pas. Jamais d'échec. */
+    suspend fun plexLink(kind: MediaKind, id: Long): String?
 }
 
 /** Résultat d'une lecture : la valeur, ou la cause de l'échec. */

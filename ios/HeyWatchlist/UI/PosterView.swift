@@ -76,10 +76,12 @@ struct RemoteImage: View {
 }
 
 /// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
-/// seule la pastille « Sur Plex », sur son fond sombre opaque.
+/// seule la pastille « Sur Plex » (ou « En attente »), sur son fond sombre opaque.
 struct PosterView: View {
     let url: URL?
     var onPlex = false
+    /// Titre demandé, pas encore disponible.
+    var waiting = false
 
     private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
@@ -90,7 +92,11 @@ struct PosterView: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
             .overlay(alignment: .topLeading) {
-                if onPlex { OnPlexBadge().padding(6) }
+                if onPlex {
+                    OnPlexBadge().padding(6)
+                } else if waiting {
+                    PosterBadge(text: "badge.waiting", systemImage: "clock").padding(6)
+                }
             }
             .accessibilityHidden(true)
     }
@@ -100,7 +106,17 @@ struct PosterView: View {
 /// se répète dans des listes qui défilent.
 struct OnPlexBadge: View {
     var body: some View {
-        Label("badge.onPlex", systemImage: "checkmark")
+        PosterBadge(text: "badge.onPlex", systemImage: "checkmark")
+    }
+}
+
+/// Pastille d'une affiche (« Sur Plex », « En attente ») : même style pour toutes.
+struct PosterBadge: View {
+    let text: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        Label(text, systemImage: systemImage)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
@@ -128,11 +144,19 @@ struct PosterCard: View {
     let context: String
     let zoom: Namespace.ID
 
+    @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
+
+    /// Demandé (ou en cours de téléchargement), pas encore sur Plex.
+    private var waiting: Bool {
+        guard !title.onPlex, let state = watchlist?.entry(for: title.ref)?.state else { return false }
+        return state == .requested || state == .inProgress
+    }
+
     var body: some View {
         let route = TitleRoute(title, in: context)
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 8) {
-                PosterView(url: title.posterURL, onPlex: title.onPlex)
+                PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting)
                     .matchedTransitionSource(id: route.source, in: zoom)
                 // Hauteur fixe (deux lignes de titre, une de légende) : la rangée ne
                 // saute pas. L'année suit le titre, la place libre reste en bas.
@@ -161,7 +185,7 @@ struct PosterCard: View {
         }
         .buttonStyle(.plain)
         // L'affiche est muette pour VoiceOver : la présence sur Plex se dit ici.
-        .accessibilityValue(title.onPlex ? Text("badge.onPlex") : Text(verbatim: ""))
+        .accessibilityValue(title.onPlex ? Text("badge.onPlex") : waiting ? Text("badge.waiting") : Text(verbatim: ""))
     }
 }
 

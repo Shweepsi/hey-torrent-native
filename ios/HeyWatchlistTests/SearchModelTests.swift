@@ -199,4 +199,50 @@ struct SearchModelTests {
         #expect(model.pager.phase == .loaded)
         #expect(model.pager.items.map(\.ref.id) == [5])
     }
+
+    @Test func askingTheAssistantSendsTheTrimmedPhrase() async {
+        let client = FakeCatalogClient()
+        let model = makeModel(client)
+        model.query = " un thriller nordique "
+        await model.pending?.value
+        model.askAssistant()
+        #expect(model.asked)
+        await model.pending?.value
+        #expect(await client.askCalls == ["un thriller nordique"])
+        #expect(model.pager.items.map(\.ref.id) == [7, 8])
+    }
+
+    @Test func askingWithAnEmptyFieldDoesNothing() async {
+        let client = FakeCatalogClient()
+        let model = makeModel(client)
+        model.askAssistant()
+        #expect(!model.asked)
+        #expect(await client.askCalls.isEmpty)
+    }
+
+    @Test func typingAfterAskingGoesBackToTheTitleSearch() async {
+        let client = FakeCatalogClient()
+        let model = makeModel(client)
+        model.query = "nordique"
+        model.askAssistant()
+        await model.pending?.value
+        model.query = "dune"
+        #expect(!model.asked)
+        await model.pending?.value
+        #expect(await client.searchCalls.last == SearchCall(query: "dune", page: 1))
+    }
+
+    @Test func anAssistantFailureIsShownAndRetriedWithTheAssistant() async {
+        let client = FakeCatalogClient()
+        await client.set(ask: { _ in throw CatalogFailure.askLimitReached })
+        let model = makeModel(client)
+        model.query = "nordique"
+        model.askAssistant()
+        await model.pending?.value
+        #expect(model.pager.phase == .failed(.askLimitReached))
+        await client.set(ask: { _ in .sample([9]) })
+        await model.pager.retry()
+        #expect(await client.askCalls.count == 2)
+        #expect(model.pager.items.map(\.ref.id) == [9])
+    }
 }

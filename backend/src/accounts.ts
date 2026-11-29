@@ -26,26 +26,43 @@ export interface PublicUser extends User {
   plex_linked: boolean;
   /** Accord donné pour l'envoi de l'historique à Claude. */
   ai_consent: boolean;
+  /** L'invité a déjà répondu (oui ou non) à la demande d'accord. */
+  ai_consent_answered: boolean;
+  /** Adresse du compte (celle de la première connexion qui en donne une), affichée dans Réglages. */
+  email: string | null;
+  /** Nom du compte Plex relié par l'administrateur, affiché dans Réglages. */
+  plex_account_name: string | null;
 }
 
 const USER_COLUMNS = "u.id, u.role, u.display_name, u.status";
 
 /** Ce que l'API renvoie d'un compte. */
 export async function publicUser(env: Env, user: User): Promise<PublicUser> {
-  const rows = await env.DB.prepare("SELECT provider FROM identities WHERE user_id = ? ORDER BY provider")
+  const rows = await env.DB.prepare("SELECT provider, email FROM identities WHERE user_id = ? ORDER BY created_at, provider")
     .bind(user.id)
-    .all<{ provider: string }>();
-  const taste = await env.DB.prepare("SELECT plex_account_id, ai_consent_at FROM users WHERE id = ?")
+    .all<{ provider: string; email: string | null }>();
+  const taste = await env.DB.prepare(
+    "SELECT plex_account_id, plex_account_name, ai_consent_at, ai_consent_answered_at FROM users WHERE id = ?",
+  )
     .bind(user.id)
-    .first<{ plex_account_id: number | null; ai_consent_at: number | null }>();
+    .first<{
+      plex_account_id: number | null;
+      plex_account_name: string | null;
+      ai_consent_at: number | null;
+      ai_consent_answered_at: number | null;
+    }>();
+  const linked = taste?.plex_account_id != null;
   return {
     id: user.id,
     role: user.role,
     display_name: user.display_name,
     status: user.status,
-    providers: rows.results.map((row) => row.provider),
-    plex_linked: taste?.plex_account_id != null,
+    providers: [...new Set(rows.results.map((row) => row.provider))].sort(),
+    plex_linked: linked,
     ai_consent: taste?.ai_consent_at != null,
+    ai_consent_answered: taste?.ai_consent_answered_at != null,
+    email: rows.results.find((row) => row.email)?.email ?? null,
+    plex_account_name: linked ? (taste?.plex_account_name ?? null) : null,
   };
 }
 
@@ -152,6 +169,11 @@ export async function claimAdmin(env: Env, userId: string, code: string, now: nu
   const user = await findUser(env, userId);
   if (!user) throw new ApiError("unauthorized");
   return user;
+}
+
+/** Un administrateur existe déjà : le code d'amorçage ne sert plus. */
+export async function hasAdmin(env: Env): Promise<boolean> {
+  return (await env.DB.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").first()) !== null;
 }
 
 /** Comptes administrateurs : prévenus d'une nouvelle demande d'accès. */

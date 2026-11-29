@@ -12,6 +12,8 @@ import Observation
 final class SearchModel {
     /// Résultats paginés ; `phase` vaut `.idle` tant que la requête est vide.
     let pager = TitlePager()
+    /// Les résultats affichés viennent de l'IA (et non de la recherche par titre).
+    private(set) var asked = false
 
     private var text = ""
     private let client: any CatalogClient
@@ -42,6 +44,7 @@ final class SearchModel {
         // Un espace en plus ou en moins ne relance rien.
         guard newTerm != term else { return }
         term = newTerm
+        asked = false
         pending?.cancel()
         pending = nil
         // Terme vidé : la liste se vide. Sinon elle garde ses titres jusqu'à la nouvelle page.
@@ -53,6 +56,21 @@ final class SearchModel {
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled else { return }
             await self.pager.begin(keepingItems: true) { page in try await client.search(newTerm, page: page) }
+        }
+    }
+
+    /// Recherche avec l'IA : la phrase saisie part chez Claude, qui propose des
+    /// titres (une seule page). Rien à demander tant que le champ est vide.
+    func askAssistant() {
+        let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty else { return }
+        term = phrase
+        asked = true
+        pending?.cancel()
+        pager.reset(loading: true)
+        let client = client
+        pending = Task {
+            await self.pager.begin { _ in try await client.ask(phrase) }
         }
     }
 }

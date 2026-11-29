@@ -15,7 +15,8 @@
  */
 import type { FetchLike } from "./apple";
 import type { Env } from "./env";
-import { json } from "./http";
+import { ApiError, json } from "./http";
+import { plexWebLink } from "./plex";
 import { authenticateCatalog } from "./sessions";
 import { cachedTmdb, readCache, writeCache } from "./tmdb";
 import type { MediaType } from "./watchlist";
@@ -23,6 +24,7 @@ import type { MediaType } from "./watchlist";
 export const LIBRARY_PATH = "/v1/library";
 export const RECENT_PATH = "/v1/library/recent";
 export const FOR_YOU_PATH = "/v1/discover/for-you";
+export const PLEX_LINK_PATH = "/v1/library/link";
 
 /** Titres rendus au plus par « Arrivé récemment ». */
 export const MAX_RECENT = 20;
@@ -94,6 +96,27 @@ export async function library(request: Request, env: Env, now: number): Promise<
   const ids: Record<MediaType, number[]> = { movie: [], tv: [] };
   for (const row of results) ids[row.media_type]?.push(row.tmdb_id);
   return json(ids);
+}
+
+/**
+ * `GET /v1/library/link?media_type=movie&id=603` : `{url}`, le lien qui ouvre
+ * ce titre dans Plex ; `not_found` s'il n'est pas sur Plex ou si l'identifiant
+ * du serveur n'est pas encore connu.
+ */
+export async function plexLink(request: Request, env: Env, now: number): Promise<Response> {
+  await authenticateCatalog(request, env, now);
+  const params = new URL(request.url).searchParams;
+  const mediaType = params.get("media_type");
+  const id = Number(params.get("id"));
+  if ((mediaType !== "movie" && mediaType !== "tv") || !Number.isInteger(id) || id <= 0) throw new ApiError("invalid_request");
+  const row = await env.DB.prepare(
+    `SELECT l.rating_key, a.plex_machine_id FROM library l, automation a
+     WHERE l.media_type = ? AND l.tmdb_id = ? AND a.id = 1`,
+  )
+    .bind(mediaType, id)
+    .first<{ rating_key: string | null; plex_machine_id: string | null }>();
+  if (!row?.rating_key || !row.plex_machine_id) throw new ApiError("not_found");
+  return json({ url: plexWebLink(row.plex_machine_id, row.rating_key) });
 }
 
 /**

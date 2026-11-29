@@ -36,7 +36,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons)
+                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons, plexLink: model.plexLink)
                         sections
                     }
                     .padding(.horizontal, 20)

@@ -118,7 +118,10 @@ private extension UserProfile {
             hasApple: hasApple,
             access: access,
             plexLinked: plexLinked,
-            aiConsent: aiConsent
+            aiConsent: aiConsent,
+            aiConsentAnswered: aiConsentAnswered,
+            email: email,
+            plexAccountName: plexAccountName
         )
     }
 }

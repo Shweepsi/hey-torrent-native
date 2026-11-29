@@ -119,6 +119,9 @@ fun UserProfile.toProfile() = Profile(
     },
     plexLinked = plexLinked,
     aiConsent = aiConsent,
+    aiConsentAnswered = aiConsentAnswered,
+    email = email,
+    plexAccountName = plexAccountName,
 )
 
 private fun AccountException.toFailure(): AccountFailure = when (this) {

@@ -275,6 +275,8 @@ async fn ai_consent_is_sent_and_the_profile_follows() {
     let mut linked = user(Some("Camille"));
     linked["plex_linked"] = json!(true);
     linked["ai_consent"] = json!(true);
+    linked["email"] = json!("camille@example.com");
+    linked["plex_account_name"] = json!("cam");
     Mock::given(method("PUT"))
         .and(path("/v1/me/ai-consent"))
         .and(header("authorization", "Bearer acces-1"))
@@ -292,6 +294,8 @@ async fn ai_consent_is_sent_and_the_profile_follows() {
 
     let profile = account.set_ai_consent(true).await.unwrap();
     assert!(profile.plex_linked && profile.ai_consent);
+    assert_eq!(profile.email.as_deref(), Some("camille@example.com"));
+    assert_eq!(profile.plex_account_name.as_deref(), Some("cam"));
     assert_eq!(
         account.current_user().await.map(|p| p.ai_consent),
         Some(true)
@@ -566,4 +570,26 @@ async fn welcome_posters_report_an_unavailable_provider() {
         .await;
     let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
     assert!(account.welcome_posters().await.is_err());
+}
+
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn the_admin_apk_asks_whether_the_bootstrap_code_still_works() {
+    let server = MockServer::start().await;
+    let account = signed_in(&server, Arc::new(MemoryStore::default()), 900).await;
+    Mock::given(method("GET"))
+        .and(path("/v1/auth/bootstrap"))
+        .and(header("authorization", "Bearer acces-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "claimable": false })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert!(!account.admin_claimable().await.unwrap());
+    server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/auth/bootstrap"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "claimable": true })))
+        .mount(&server)
+        .await;
+    assert!(account.admin_claimable().await.unwrap());
 }
