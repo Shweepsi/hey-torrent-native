@@ -156,7 +156,8 @@ jobs:
 
   # Captures des écrans (données et images inventées), rendues sur la JVM par
   # Robolectric : de quoi juger l'interface sans installer l'app. Artefact
-  # `captures-android`, des PNG.
+  # `captures-android`, des PNG. Lance aussi `DesignGuard` : le job échoue si le
+  # design validé (docs/DESIGN.md) régresse.
   captures:
     name: Captures d'écran
     if: github.event_name != 'push'

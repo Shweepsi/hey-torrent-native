@@ -4,6 +4,42 @@
 §7.1. On ne reproduit l'apparence d'aucune app existante : on vise la
 simplicité, la stabilité et un style propre à HeyWatchlist.
 
+## Design validé (Android, v0.13.9)
+
+Le 29 novembre 2026, le propriétaire a validé le design de l'app Android tel
+que livré en v0.13.9, après l'avoir essayé sur son téléphone. **C'est la
+référence** : on ne change rien de ce qui suit sans sa demande explicite, et
+toute nouvelle interface (iPhone compris) s'y aligne. Les garde-fous
+automatiques sont dans `android/app/src/testPublic/.../screenshots/DesignGuard.kt`,
+lancés avec les captures d'écran de la CI Android.
+
+- **Barres** : jamais de titre dans une barre du haut, sur aucun écran. Seulement
+  un fondu de verre sous la barre d'état (`FloatingTopBar`), avec le retour sur
+  les écrans empilés et la loupe sur Découvrir (qui n'apparaît qu'une fois le
+  champ de recherche passé dessous). En bas, un fondu de verre efface le contenu
+  vers la barre d'onglets ou le bord de l'écran (`BottomFade`).
+- **En-têtes** : un grand titre (`LargeTitle`) dans le contenu, même marge et
+  même taille partout : onglets et page d'un genre (titre du genre, puis
+  Films / Séries juste dessous).
+- **Affiches et distribution** : le nom puis l'année (ou le rôle) collés sous
+  l'image, hauteur de légende fixe et place libre en bas, pour que la rangée ne
+  saute pas quand un nom tient sur une ligne ou deux.
+- **Fiche d'un titre** : fond du titre en parallaxe, sans texte dessus, qui ne
+  clignote jamais (l'aperçu de la liste reste dessous jusqu'à ce que la grande
+  image le couvre). Pas encore dans la watchlist : « ▶ Bande-annonce » (verre
+  neutre) et « + Watchlist » (bouton principal) côte à côte, à parts égales.
+  Dans la watchlist : une ligne compacte (coche, « Dans ma watchlist », état,
+  « Retirer »), puis « Modifier les saisons » pour une série, puis la
+  bande-annonce en pleine largeur. Toujours un libellé sur la bande-annonce : un
+  rond ▶ seul désoriente.
+- **Transitions entre écrans** : fondu enchaîné court (300 ms). L'écran quitté
+  s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
+  glissant de l'autre côté. Les deux ne se superposent jamais. Pas de
+  glissement sur toute la largeur (il clignotait).
+- **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
+  téléphone, pas de l'app ; on n'y touche pas.
+- **Thème** : clair ou sombre selon le réglage du téléphone.
+
 ## Principe : le verre dépoli
 
 Des **surfaces translucides et floutées** (barre d'onglets, barres de
@@ -51,8 +87,8 @@ taille sur les trois onglets, sous-titre estompé facultatif. Quand le contenu
 passe dessous, la barre flottante des onglets ne reprend pas le titre (il est
 déjà dans la barre d'onglets) : seulement un fondu de verre sous la barre
 d'état, et la loupe sur Découvrir. Le même fondu efface le contenu vers la barre
-d'onglets en bas. La fiche suit la même règle : jamais de titre dans la barre
-du haut, fondus en haut et en bas. Une action
+d'onglets en bas. La fiche et la page d'un genre suivent la même règle : jamais
+de titre dans la barre du haut, fondus en haut et en bas. Une action
 n'apparaît jamais deux fois : la loupe de la barre de Découvrir ne se montre
 qu'une fois le champ de recherche passé dessous.
 
@@ -82,8 +118,6 @@ Barre d'onglets en verre, identique pour tout le monde :
 L'espace admin n'ajoute **pas** d'onglet : il vit uniquement dans l'APK admin
 Android, jamais dans les apps publiques (voir `docs/DECISIONS.md`).
 
-L'onglet Découvrir est construit (jalon 3) ; Watchlist reste un espace
-réservé jusqu'au jalon 4.
 
 ## iPhone : Liquid Glass natif (iOS 26)
 
@@ -113,15 +147,17 @@ réservé jusqu'au jalon 4.
   sous la barre d'onglets en pilule. Les barres floutent ce qui passe dessous :
   le décor est la source de flou du plan 0, la liste qui défile celle du plan 1
   (`underBars`), et une barre posée hors de la liste floute les deux. Le verre
-  des cartes reste dans la liste et ne floute que le décor. Au repos, la barre
-  du haut est transparente (le grand titre est dans le contenu) ; dès que le
-  contenu passe dessous, le verre apparaît avec le titre en petit. Le contenu
+  des cartes reste dans la liste et ne floute que le décor. La barre du haut
+  n'a jamais de titre (le grand titre est dans le contenu) : c'est un fondu de
+  verre qui efface le contenu sous la barre d'état. Le contenu
   réserve la place des barres par ses marges (`barsPadding`,
   `underHeaderPadding`) : rien n'est caché au repos ni au bout de la liste.
 - **Sans clignotement** : une image déjà en mémoire s'affiche sans fondu ;
-  l'écran du dessus de la pile est opaque et celui du dessous reste affiché
-  pendant la transition (jamais de passage par le décor seul) ; un changement
-  d'onglet est immédiat, avec un court fondu d'arrivée.
+  quand l'adresse d'une image change pendant son fondu (aperçu de la liste,
+  puis grande taille sur la fiche), l'image arrivée reste dessous jusqu'à ce
+  que la nouvelle la couvre (`HeyPoster`) ; entre deux écrans, fondu enchaîné
+  sans superposition (voir « Design validé ») ; un changement d'onglet est
+  immédiat, avec un court fondu d'arrivée.
 
 ## Règles de lisibilité
 
@@ -148,8 +184,9 @@ réservé jusqu'au jalon 4.
 
 ## Mouvement
 
-Transitions courtes et naturelles (ressorts), affiche qui s'agrandit vers la
-fiche détail, squelettes de chargement animés dès qu'une recherche part. L'écran
+Transitions courtes et naturelles : sur iPhone, l'affiche s'agrandit vers la
+fiche (zoom du système) ; sur Android, fondu enchaîné court (voir « Design
+validé »). Squelettes de chargement animés dès qu'une recherche part. L'écran
 ne gèle jamais.
 
 ## Mentions obligatoires

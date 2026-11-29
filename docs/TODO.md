@@ -64,9 +64,10 @@ appareil.
 - [ ] Poser le secret `TMDB_API_KEY` sur le Worker (relancer
       `backend/scripts/configurer-backend.mjs`), puis déployer : sans lui le
       relais répond `provider_unavailable`.
-- [ ] Voir les écrans Découvrir, Genre, recherche et fiche sur un vrai
-      appareil (APK, TestFlight) : la CI prouve la compilation et les tests,
-      pas le rendu.
+- [x] Android : écrans Découvrir, Genre, recherche et fiche vus sur le
+      téléphone du propriétaire ; design validé en v0.13.9 (`docs/DESIGN.md`).
+- [ ] iPhone : voir ces écrans sur un vrai appareil (TestFlight) et les
+      aligner sur le design validé d'Android.
 - [ ] Confirmer la raison `E174.1` de `DiskSpace` dans `PrivacyInfo.xcprivacy`.
 - [ ] Badge « Sur Plex » lu dans `library` (voir point à trancher n°2) : pas
       codé tant que le propriétaire n'a pas choisi.
