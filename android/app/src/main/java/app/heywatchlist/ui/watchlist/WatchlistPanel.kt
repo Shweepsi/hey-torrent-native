@@ -15,7 +15,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -158,9 +157,12 @@ private sealed interface PanelMode {
 /** Fondu enchaîné court et hauteur animée ; rien sans les animations du système. */
 private fun panelTransition(animations: Boolean): ContentTransform {
     if (!animations) return EnterTransition.None togetherWith ExitTransition.None
-    return (fadeIn(tween(PANEL_FADE_IN_MILLIS, delayMillis = PANEL_FADE_OUT_MILLIS)) + expandVertically(tween(PANEL_SIZE_MILLIS)))
-        .togetherWith(fadeOut(tween(PANEL_FADE_OUT_MILLIS)))
-        .using(SizeTransform(clip = false) { _, _ -> tween(PANEL_SIZE_MILLIS, easing = FastOutSlowInEasing) })
+    return ContentTransform(
+        targetContentEnter = fadeIn(tween(PANEL_FADE_IN_MILLIS, delayMillis = PANEL_FADE_OUT_MILLIS)) +
+            expandVertically(tween(PANEL_SIZE_MILLIS)),
+        initialContentExit = fadeOut(tween(PANEL_FADE_OUT_MILLIS)),
+        sizeTransform = SizeTransform(clip = false) { _, _ -> tween(PANEL_SIZE_MILLIS, easing = FastOutSlowInEasing) },
+    )
 }
 
 private const val PANEL_FADE_OUT_MILLIS = 90
