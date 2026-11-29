@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,7 @@ import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.theme.HeyTheme
 
@@ -81,7 +83,12 @@ fun WatchlistPanel(
     modifier: Modifier = Modifier,
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
     plexLink: PlexLinks? = null,
+    loading: Boolean = false,
 ) {
+    if (loading) {
+        LoadingPanel(title, entry, busy, onRemove, modifier)
+        return
+    }
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
     val isSeries = title.kind == MediaKind.Tv
     val choices = seasons.orEmpty().distinctBy { it.number }
@@ -158,6 +165,45 @@ fun WatchlistPanel(
         }
     }
 }
+
+/**
+ * Panneau pendant le chargement de la fiche : l'état de la demande s'il est connu, et la
+ * place des boutons à leur taille (bande-annonce et ajout ou Plex, côte à côte). Montrer
+ * d'abord un bouton seul puis la rangée finale faisait sauter la fiche.
+ */
+@Composable
+private fun LoadingPanel(
+    title: Title,
+    entry: WatchlistEntry?,
+    busy: Boolean,
+    onRemove: () -> Unit,
+    modifier: Modifier,
+) {
+    // Série sur Plex pas encore demandée : l'ajout puis Plex, sur deux rangées.
+    val rows = if (entry == null && title.onPlex && title.kind == MediaKind.Tv) 2 else 1
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (entry != null) {
+            // « Modifier les saisons » garde sa place ; il agit une fois les saisons lues.
+            InWatchlist(
+                entry = entry,
+                busy = busy,
+                canEditSeasons = title.kind == MediaKind.Tv,
+                onEditSeasons = {},
+                onRemove = onRemove,
+            )
+        }
+        repeat(rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(2) {
+                    Skeleton(modifier = Modifier.weight(1f).height(ButtonRowHeight), shape = HeyTheme.shapes.pill)
+                }
+            }
+        }
+    }
+}
+
+/** Hauteur d'un bouton ([HeyButton]). */
+private val ButtonRowHeight = 52.dp
 
 /** Bande-annonce et « Ouvrir dans Plex » côte à côte, à parts égales ; Plex seul en pleine largeur sans bande-annonce. */
 @Composable

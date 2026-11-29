@@ -12,7 +12,7 @@ struct AiConsentSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("settings.ai.title")
                 .font(.title2.bold())
-            Text("settings.ai.body")
+            Text("consent.ai.body")
                 .foregroundStyle(.secondary)
             Button {
                 onAnswer(true)

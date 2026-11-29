@@ -30,7 +30,9 @@ struct RemoteImage: View {
 
     var body: some View {
         ZStack {
-            if let image = current {
+            // Pendant qu'une nouvelle adresse se lit (aperçu de la liste, puis fiche), l'image
+            // d'avant reste affichée : sans elle, un fond vide clignotait entre les deux.
+            if let image = current ?? (failed == url ? nil : loaded?.image) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if url == nil || failed == url {
                 Image(systemName: fallbackSymbol)

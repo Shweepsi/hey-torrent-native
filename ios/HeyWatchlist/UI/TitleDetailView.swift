@@ -36,7 +36,12 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons, hasPlexLink: plexLink != nil)
+                        // Pendant le chargement, l'encart « Disponible sur Plex » attend : le lien arrive avec la fiche.
+                        WatchlistSection(
+                            title: model.shownTitle,
+                            seasons: watchlistSeasons,
+                            hasPlexLink: plexLink != nil || (model.sheet == nil && model.title.onPlex)
+                        )
                         sections
                     }
                     .padding(.horizontal, 20)
@@ -71,7 +76,7 @@ struct TitleDetailView: View {
     private var backdrop: some View {
         Color.clear
             .frame(height: 280)
-            .overlay { RemoteImage(url: model.shownTitle.backdropURL) }
+            .overlay { RemoteImage(url: artwork.backdropURL ?? model.shownTitle.backdropURL) }
             .overlay {
                 LinearGradient(
                     stops: [
@@ -93,7 +98,7 @@ struct TitleDetailView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
             // L'affiche déborde sur le fond d'écran ; le texte reste sur le fond uni.
-            PosterView(url: model.shownTitle.posterURL)
+            PosterView(url: artwork.posterURL ?? model.shownTitle.posterURL)
                 .frame(width: 120)
                 .padding(.top, -80)
             VStack(alignment: .leading, spacing: 8) {
@@ -101,11 +106,6 @@ struct TitleDetailView: View {
                     .font(.title.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                if let tagline = model.sheet?.tagline {
-                    Text(verbatim: tagline)
-                        .font(.subheadline.italic())
-                        .foregroundStyle(.secondary)
-                }
                 Text(verbatim: model.sheet?.metaLine ?? model.title.caption)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -119,7 +119,14 @@ struct TitleDetailView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("detail.rating \(rating)"))
                 }
-                if let genres = model.sheet?.genres, !genres.isEmpty {
+                if case .loading = model.state {
+                    // Place des genres : l'en-tête ne grandit pas à leur arrivée.
+                    Text(verbatim: " ")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .leading) { SkeletonBlock(cornerRadius: 5).frame(width: 140, height: 12) }
+                        .accessibilityHidden(true)
+                } else if let genres = model.sheet?.genres, !genres.isEmpty {
                     Text(verbatim: genres.map(\.name).joined(separator: " · "))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -135,22 +142,32 @@ struct TitleDetailView: View {
     private var sections: some View {
         switch model.state {
         case .loading:
+            // Place de la bande-annonce et de Plex, à la taille d'un bouton : le synopsis ne descend pas à leur arrivée.
+            Button {} label: { Label("detail.trailer", systemImage: "play.fill") }
+                .buttonStyle(.glass)
+                .hidden()
+                .overlay { SkeletonBlock(cornerRadius: 22) }
+                .accessibilityHidden(true)
             if model.title.overview.isEmpty {
                 TextSkeleton(lines: 4)
             } else {
-                synopsis(model.title.overview)
+                synopsis(model.title.overview, tagline: nil)
             }
             SkeletonBlock(cornerRadius: 16).frame(height: 56)
             SkeletonBlock(cornerRadius: 16).frame(height: 96)
         case .failed(let failure):
             if !model.title.overview.isEmpty {
-                synopsis(model.title.overview)
+                synopsis(model.title.overview, tagline: nil)
             }
             FailureCard(failure: failure) { Task { await model.retry() } }
         case .loaded(let sheet):
             loaded(sheet)
         }
     }
+
+    /// Images de la fiche : celles de la liste d'où l'on vient, gardées toute la visite.
+    /// Passer aux images plus grandes de la fiche les rechargeait et les faisait clignoter.
+    private var artwork: Title { model.title }
 
     /// Lien Plex d'un titre présent sur Plex, une fois lu.
     private var plexLink: URL? { model.shownTitle.onPlex ? model.plexLink : nil }
@@ -185,7 +202,7 @@ struct TitleDetailView: View {
         if sheet.title.overview.isEmpty {
             Text("detail.overview.none").foregroundStyle(.secondary)
         } else {
-            synopsis(sheet.title.overview)
+            synopsis(sheet.title.overview, tagline: sheet.tagline)
         }
         if !sheet.directors.isEmpty {
             credits(of: sheet)
@@ -206,9 +223,15 @@ struct TitleDetailView: View {
         }
     }
 
-    private func synopsis(_ text: String) -> some View {
+    /// Synopsis, sous sa phrase d'accroche : posée dans l'en-tête, elle le faisait grandir à l'arrivée de la fiche.
+    private func synopsis(_ text: String, tagline: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("detail.overview")
+            if let tagline {
+                Text(verbatim: tagline)
+                    .font(.subheadline.italic())
+                    .foregroundStyle(.secondary)
+            }
             Text(verbatim: text)
         }
     }

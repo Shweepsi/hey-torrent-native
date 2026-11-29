@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -174,7 +175,7 @@ internal fun DetailContent(
             val revealLength = with(density) { TopBarHeight.toPx() }
             Box(modifier = Modifier.fillMaxSize().background(HeyTheme.colors.background)) {
                 AmbientArtwork(
-                    url = state.preview.posterUrl ?: state.preview.backdropUrl,
+                    url = state.posterUrl() ?: state.backdropUrl(),
                     modifier = Modifier.hazeSource(barHaze, zIndex = 0f),
                 )
                 DetailList(
@@ -269,6 +270,9 @@ private fun DetailList(
             DetailHeader(
                 title = state.preview,
                 detail = (state as? DetailUiState.Loaded)?.detail,
+                posterUrl = state.posterUrl(),
+                backdropUrl = state.backdropUrl(),
+                loading = state is DetailUiState.Loading,
                 // Lu au dessin seulement : le défilement ne recompose pas l'en-tête.
                 scrollOffset = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
             )
@@ -289,6 +293,8 @@ private fun DetailList(
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
                 plexLink = (state as? DetailUiState.Loaded)?.plexLink,
+                // Pendant le chargement, la rangée de boutons garde sa place (bande-annonce attendue).
+                loading = state is DetailUiState.Loading,
                 // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
                 trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
                     { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }
@@ -399,7 +405,14 @@ private fun LazyListScope.seasonItems(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () -> Int) {
+private fun DetailHeader(
+    title: Title,
+    detail: TitleDetail?,
+    posterUrl: String?,
+    backdropUrl: String?,
+    loading: Boolean,
+    scrollOffset: () -> Int,
+) {
     val colors = HeyTheme.colors
     val meta = buildList {
         add(kindLabel(title.kind))
@@ -413,10 +426,11 @@ private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (title.backdropUrl != null) BackdropHeight else BackdropHeightWithoutImage),
+                    // Hauteur gardée pendant le chargement : la fiche peut apporter le fond qui manquait à la liste.
+                    .height(if (backdropUrl != null || loading) BackdropHeight else BackdropHeightWithoutImage),
             ) {
                 HeyPoster(
-                    url = title.backdropUrl,
+                    url = backdropUrl,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -447,7 +461,7 @@ private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () ->
                 verticalAlignment = Alignment.Bottom,
             ) {
                 HeyPoster(
-                    url = title.posterUrl,
+                    url = posterUrl,
                     modifier = Modifier
                         .width(PosterWidth)
                         .aspectRatio(POSTER_ASPECT_RATIO)
@@ -473,7 +487,9 @@ private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () ->
                 }
             }
         }
-        if (detail != null && detail.genres.isNotEmpty()) {
+        if (loading) {
+            GenresSkeleton()
+        } else if (detail != null && detail.genres.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.screenPadding().padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -484,6 +500,34 @@ private fun DetailHeader(title: Title, detail: TitleDetail?, scrollOffset: () ->
         }
     }
 }
+
+/** Place des genres pendant le chargement, à la hauteur d'une rangée d'étiquettes : rien ne descend ensuite. */
+@Composable
+private fun GenresSkeleton() {
+    Row(
+        modifier = Modifier.screenPadding().padding(top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GenreTagWidths.forEach { width ->
+            Box(modifier = Modifier.width(width)) {
+                Skeleton(modifier = Modifier.matchParentSize(), shape = CircleShape)
+                // Texte invisible : la hauteur suit celle d'une vraie étiquette.
+                HeyText(
+                    text = " ",
+                    style = HeyTheme.typography.caption,
+                    modifier = Modifier.padding(vertical = 6.dp).alpha(0f),
+                )
+            }
+        }
+    }
+}
+
+private val GenreTagWidths = listOf(72.dp, 96.dp, 64.dp)
+
+/** Images de la fiche : celles de la liste d'où l'on vient, sinon celles de la fiche. */
+private fun DetailUiState.posterUrl(): String? = artwork.posterUrl ?: preview.posterUrl
+
+private fun DetailUiState.backdropUrl(): String? = artwork.backdropUrl ?: preview.backdropUrl
 
 @Composable
 private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = Modifier) {

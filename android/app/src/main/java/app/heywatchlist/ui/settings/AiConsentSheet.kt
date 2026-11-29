@@ -20,7 +20,7 @@ import app.heywatchlist.ui.components.HeySheet
 fun AiConsentSheet(busy: Boolean, onAnswer: (granted: Boolean) -> Unit, onLater: () -> Unit) {
     HeySheet(
         title = stringResource(R.string.settings_ai_title),
-        body = stringResource(R.string.settings_ai_body),
+        body = stringResource(R.string.consent_ai_body),
         onDismiss = onLater,
     ) {
         HeyButton(

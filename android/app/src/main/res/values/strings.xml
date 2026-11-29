@@ -71,7 +71,7 @@
     <string name="search_clear">Effacer la recherche</string>
     <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez l’étoile pour demander à l’IA.</string>
     <string name="search_ask">Demander à l’IA</string>
-    <string name="search_ask_caption">Proposé par l’IA</string>
+    <string name="search_ask_caption">Proposés par l’IA</string>
     <string name="search_ask_no_results">Claude n’a rien trouvé pour «&#160;%1$s&#160;».</string>
     <string name="ask_error_off">La recherche avec l’IA n’est pas disponible pour le moment.</string>
     <string name="ask_error_busy">L’IA ne répond pas. Réessayez dans un instant.</string>
@@ -93,7 +93,7 @@
     <string name="detail_collection">De la même saga</string>
     <string name="detail_on_plex">Disponible sur Plex</string>
     <string name="detail_open_in_plex">Ouvrir dans Plex</string>
-    <string name="detail_open_in_plex_short">Dans Plex</string>
+    <string name="detail_open_in_plex_short">Sur Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
@@ -151,7 +151,7 @@
     <string name="settings_version">Version %1$s</string>
     <string name="settings_privacy">Politique de confidentialité</string>
     <string name="settings_privacy_unavailable">Aucun navigateur pour ouvrir la page.</string>
-    <string name="settings_tmdb_notice">Informations et affiches fournies par TMDB, merci à eux. HeyWatchlist utilise l’API de TMDB, sans être une app officielle de TMDB.</string>
+    <string name="settings_tmdb_notice">Informations et affiches fournies par TMDB.</string>
 
     <string name="delete_title">Supprimer votre compte ?</string>
     <string name="delete_body">Votre compte, votre watchlist et vos demandes seront effacés définitivement. Pour revenir, votre accès devra de nouveau être validé.</string>
@@ -193,8 +193,8 @@
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
 
     <string name="settings_ai_title">Choisi pour toi</string>
-    <string name="settings_ai_body">Claude (l’IA d’Anthropic) choisit chaque semaine des titres pour vous, d’après ce que vous avez vu sur Plex et votre watchlist. Sans votre accord, rien ne lui est envoyé.</string>
-    <string name="settings_ai_on">Activé</string>
+    <string name="settings_ai_body">Chaque semaine, l’IA vous propose des titres selon ce que vous regardez.</string>
+    <string name="consent_ai_body">Chaque semaine, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez.</string>
     <string name="settings_ai_enable">Activer</string>
     <string name="settings_ai_disable">Désactiver</string>
     <string name="consent_decline">Non merci</string>

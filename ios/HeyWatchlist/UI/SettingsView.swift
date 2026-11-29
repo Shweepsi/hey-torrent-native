@@ -73,22 +73,24 @@ struct SettingsView: View {
     }
 
     /// Accord pour les choix de l'assistant, proposé aux comptes reliés à Plex.
+    /// « Choisi pour toi » sur une rangée : le nom, une phrase et l'interrupteur.
     private var assistantCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: Binding(
-                get: { state.profile.aiConsent },
-                set: { granted in Task { await model.setAiConsent(granted) } }
-            )) {
+        Toggle(isOn: Binding(
+            get: { state.profile.aiConsent },
+            set: { granted in Task { await model.setAiConsent(granted) } }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("settings.ai.title")
-                    .font(.title2.bold())
+                    .font(.headline)
+                Text("settings.ai.body")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .disabled(state.busy)
-            Text("settings.ai.body")
-                .foregroundStyle(.secondary)
         }
-        .padding(24)
+        .disabled(state.busy)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
     }
 
     private var accountCard: some View {

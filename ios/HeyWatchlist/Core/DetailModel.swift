@@ -59,16 +59,27 @@ final class DetailModel {
         await loadSeason(entry)
     }
 
+    /// Lit la fiche et, pour un titre sur Plex, son lien en même temps, puis
+    /// publie les deux d'un coup : la fiche ne se remet pas en page à l'arrivée
+    /// du lien (l'encart « Disponible sur Plex » cédait alors sa place au bouton).
     private func load() async {
         await finishingEvenIfCancelled {
+            let ref = self.title.ref
+            let client = self.client
+            let readEarly = self.title.onPlex && self.plexLink == nil
+            async let early: URL? = readEarly ? client.plexLink(for: ref) : nil
+            let result: Loadable<TitleSheet>
             do {
-                self.state = .loaded(try await self.client.sheet(of: self.title.ref))
+                result = .loaded(try await client.sheet(of: ref))
             } catch {
-                self.state = .failed(CatalogFailure(error))
+                result = .failed(CatalogFailure(error))
             }
-            if self.title.onPlex || self.shownTitle.onPlex, self.plexLink == nil {
-                self.plexLink = await self.client.plexLink(for: self.title.ref)
+            var link = await early
+            if link == nil, self.plexLink == nil, !self.title.onPlex, result.value?.title.onPlex == true {
+                link = await client.plexLink(for: ref)
             }
+            if let link { self.plexLink = link }
+            self.state = result
         }
     }
 

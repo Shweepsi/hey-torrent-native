@@ -11,6 +11,8 @@ import app.heywatchlist.core.failing
 import app.heywatchlist.core.seasonOf
 import app.heywatchlist.core.titleOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -178,6 +180,50 @@ class DetailViewModelTest {
         val viewModel = DetailViewModel(catalog, movie)
         advanceUntilIdle()
         assertEquals(PlexLinks(web = "https://app.plex.tv/desktop/#!/server/a/details?key=k", app = "plex://libraries/a/unmatched/k"), loaded(viewModel).plexLink)
+    }
+
+    @Test
+    fun theSheetAndItsPlexLinkArriveTogether() = runTest(main.dispatcher) {
+        val movie = titleOf(603).copy(onPlex = true)
+        val link = PlexLinks(web = "https://app.plex.tv/x", app = null)
+        catalog.onDetail = { _, _ -> detailOf(movie) }
+        catalog.onPlexLink = { _, _ ->
+            delay(300)
+            link
+        }
+        val viewModel = DetailViewModel(catalog, movie)
+        // Fiche lue, lien pas encore : rien n'est publié (la fiche se remettait en page à l'arrivée du lien).
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(DetailUiState.Loading(movie), viewModel.uiState.value)
+        advanceUntilIdle()
+        assertEquals(link, loaded(viewModel).plexLink)
+    }
+
+    @Test
+    fun aSlowPlexLinkDoesNotHoldTheSheet() = runTest(main.dispatcher) {
+        val movie = titleOf(603).copy(onPlex = true)
+        val link = PlexLinks(web = "https://app.plex.tv/x", app = null)
+        catalog.onDetail = { _, _ -> detailOf(movie) }
+        catalog.onPlexLink = { _, _ ->
+            delay(10_000)
+            link
+        }
+        val viewModel = DetailViewModel(catalog, movie)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertNull(loaded(viewModel).plexLink)
+        advanceUntilIdle()
+        assertEquals(link, loaded(viewModel).plexLink)
+    }
+
+    @Test
+    fun theSheetKeepsTheImagesOfTheList() = runTest(main.dispatcher) {
+        val movie = titleOf(603).copy(posterUrl = "https://image.tmdb.org/t/p/w342/p.jpg")
+        catalog.onDetail = { _, _ -> detailOf(movie.copy(posterUrl = "https://image.tmdb.org/t/p/w500/p.jpg")) }
+        val viewModel = DetailViewModel(catalog, movie)
+        advanceUntilIdle()
+        assertEquals(movie.posterUrl, loaded(viewModel).artwork.posterUrl)
     }
 
     @Test
