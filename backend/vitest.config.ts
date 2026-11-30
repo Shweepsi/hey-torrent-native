@@ -13,6 +13,7 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
           SESSION_SIGNING_KEY: "dGVzdC1zaWduaW5nLWtleS1vZi0zMi1ieXRlcy0hISE=",
           BOOTSTRAP_CODE: "BOOT-STRA-P234",
+          DEMO_CODE: "DEMO-TEST-CODE-2345",
           GOOGLE_WEB_CLIENT_ID: "web-client.apps.googleusercontent.com",
           GOOGLE_IOS_CLIENT_ID: "ios-client.apps.googleusercontent.com",
           // Fausse clé v3 (32 caractères hexadécimaux) : TMDB est simulé.

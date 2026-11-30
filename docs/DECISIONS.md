@@ -281,6 +281,12 @@ facile.
   d'avance (accès validé par l'administrateur, PR #16). L'app publique n'a
   aucun écran qui touche aux serveurs de l'administrateur : un serveur de démo
   ne montrerait rien de plus.
+- **Décidé par le propriétaire le 2026-11-30** : le compte Google de
+  démonstration est remplacé par un **code de démonstration** saisi dans l'app
+  (lien « J'ai un code de démonstration » sur l'accueil, secret `DEMO_CODE`
+  créé par hey-kit, compte `demo` accepté d'emblée). Google demandait de
+  vérifier l'identité du compte sur l'appareil inconnu du relecteur, ce qui
+  pouvait bloquer la revue.
 
 ## Corrigé après la relecture du 2026-11-27 (accord du propriétaire le 2026-11-28)
 

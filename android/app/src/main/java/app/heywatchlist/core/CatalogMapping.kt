@@ -166,6 +166,7 @@ internal fun AccountFailure.toCatalogFailure(): CatalogFailure = when (this) {
     AccountFailure.ProviderUnavailable -> CatalogFailure.Unavailable
     AccountFailure.InvalidIdentity,
     AccountFailure.Cancelled,
+    AccountFailure.DemoCodeRefused,
     AccountFailure.Unknown,
     -> CatalogFailure.Unknown
 }

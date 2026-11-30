@@ -101,6 +101,12 @@ class AccountViewModel(
         _uiState.value = AccountUiState.SignedIn(profile, coreVersionOrEmpty())
     }
 
+    /** Compte de démonstration des relecteurs des stores, ouvert par un code. */
+    fun signInWithDemoCode(code: String) = runSignedOut {
+        val profile = gateway.signInWithDemoCode(code)
+        _uiState.value = AccountUiState.SignedIn(profile, coreVersionOrEmpty())
+    }
+
     /** Écran d'attente : la personne demande si son accès a été accepté. */
     fun checkAccess() {
         val start = _uiState.value as? AccountUiState.SignedIn ?: return

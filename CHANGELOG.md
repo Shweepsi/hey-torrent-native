@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.16.5] - 2026-11-30
+## [0.17.2] - 2026-11-30
 
 ### Modifié
 
@@ -13,6 +13,24 @@ récentes sont en tête.
   (toujours deux invités au plus par passage horaire). Après un échec de
   Claude, nouvel essai 6 h plus tard. Textes de l'accord, des Réglages, de
   l'espace admin et de la politique de confidentialité mis à jour.
+
+## [0.17.0] - 2026-11-30
+
+Code de démonstration pour les relecteurs d'Apple et de Google.
+
+### Ajouté
+
+- Accueil (iPhone et Android) : lien discret « J'ai un code de démonstration ».
+  Le code donné dans les notes de revue ouvre le compte « Démo », déjà
+  accepté, sans compte Apple ni Google : Google demandait de vérifier
+  l'identité d'un compte de démonstration utilisé sur l'appareil du
+  relecteur.
+- Worker : route `POST /v1/auth/demo` et secret `DEMO_CODE` (12 caractères au
+  moins, sinon fermée, comparé en temps constant). Refuser le compte « Démo »
+  dans Accès coupe ses sessions.
+- Cœur : `Account::sign_in_with_demo_code`.
+- `docs/PUBLICATION.md` : nouvelles notes de revue (texte en anglais) et où
+  les coller dans App Store Connect et la Play Console.
 
 ## [0.16.4] - 2026-11-29
 

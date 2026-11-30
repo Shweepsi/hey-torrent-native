@@ -12,6 +12,8 @@ enum AccountFailure: Error, Equatable, Sendable {
     case providerUnavailable
     case cancelled
     case server
+    /// Code de démonstration refusé, ou démonstration fermée sur ce serveur.
+    case demoCodeRefused
     /// Adresse du serveur absente de cette compilation de l'app.
     case notConfigured
     case unexpected
@@ -42,6 +44,7 @@ enum AccountFailure: Error, Equatable, Sendable {
         case .providerUnavailable: "error.providerUnavailable"
         case .cancelled: "error.cancelled"
         case .server: "error.server"
+        case .demoCodeRefused: "error.demoCode"
         case .notConfigured: "error.notConfigured"
         case .unexpected: "error.unexpected"
         }

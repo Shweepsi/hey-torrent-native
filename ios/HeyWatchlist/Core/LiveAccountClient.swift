@@ -91,6 +91,16 @@ actor LiveAccountClient: AccountClient {
         return try await call { try await $0.signIn(request: request).profile }
     }
 
+    func signIn(demoCode: String) async throws -> Profile {
+        try await call { account in
+            do {
+                return try await account.signInWithDemoCode(code: demoCode).profile
+            } catch AccountError.Forbidden {
+                throw AccountFailure.demoCodeRefused
+            }
+        }
+    }
+
     func signOut() async {
         guard let account = try? await source.account() else { return }
         await account.signOut()

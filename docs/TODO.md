@@ -44,8 +44,9 @@ vrai :
 - [ ] Fini quand : un proche se connecte avec Apple sur iPhone, le
       propriétaire accepte sa demande dans l'onglet Accès de l'APK admin, et
       le proche voit son prénom dans Réglages.
-- [ ] App Review : accepter d'avance l'adresse du compte Google de
-      démonstration (onglet Accès) et la donner dans les notes de vérification.
+- [ ] App Review : envoyer `DEMO_CODE` depuis hey-kit, essayer le code dans
+      l'app, puis le coller avec le texte des notes de revue dans App Store
+      Connect et la Play Console (`docs/PUBLICATION.md`).
 - [ ] Clients Google (Web, Android ×2 avec SHA-1, iOS) et écran de
       consentement en production, puis relancer le script pour les poser.
 - [ ] Clé « Sign in with Apple » pour la révocation à la suppression du compte
