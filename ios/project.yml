@@ -64,6 +64,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UIRequiredDeviceCapabilities: [arm64]
+        # Police du titre de l'accueil (Plus Jakarta Sans, licence OFL).
+        UIAppFonts: [PlusJakartaSans-ExtraBold.ttf]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         # Fond sombre dès le lancement, sans éclair blanc (couleur du catalogue).

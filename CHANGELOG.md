@@ -25,6 +25,18 @@ récentes sont en tête.
   (secret `TMDB_API_KEY`, envoyé par hey-kit ; titres dans
   `tools/store-images/tmdb.txt`), sinon affiches inventées.
 
+## [0.17.7] - 2026-11-30
+
+### Modifié
+
+- Une seule icône partout : le signet de verre avec ▶. L'icône iPhone (signet
+  blanc sans ▶) est redessinée comme celle d'Android, et l'écran d'accueil
+  affiche l'icône de l'app au lieu d'un carré dégradé. Le signet est un peu
+  réduit pour ne plus toucher le bord des icônes rondes sur Android.
+- Titre de l'accueil (iPhone et Android) : l'icône à gauche du nom, « Hey »
+  dans le bleu de l'icône et « Watchlist » dans la couleur du texte, en
+  Plus Jakarta Sans ExtraBold (police du studio, licence OFL, jointe aux
+  deux apps).
 ## [0.17.6] - 2026-11-30
 
 ### Ajouté
