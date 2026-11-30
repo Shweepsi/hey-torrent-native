@@ -150,7 +150,7 @@ private fun AccountFailure.toAdminFailure(): AdminFailure = when (this) {
     AccountFailure.Server, AccountFailure.ProviderUnavailable -> AdminFailure.Server
     AccountFailure.NotConfigured -> AdminFailure.NotConfigured
     AccountFailure.Unavailable -> AdminFailure.Unavailable
-    AccountFailure.Cancelled, AccountFailure.Unknown -> AdminFailure.Unknown
+    AccountFailure.Cancelled, AccountFailure.DemoCodeRefused, AccountFailure.Unknown -> AdminFailure.Unknown
 }
 
 private fun AdminException.toFailure(): AdminFailure = when (this) {
