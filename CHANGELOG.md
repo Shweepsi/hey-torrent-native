@@ -5,6 +5,14 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.17.3] - 2026-11-30
+
+### Ajouté
+
+- Android : l'AAB de publication contient la table des symboles du cœur Rust
+  (`debugSymbolLevel = "SYMBOL_TABLE"`). Google Play n'avertit plus de
+  l'absence de symboles et nomme les fonctions natives dans les plantages.
+
 ## [0.17.2] - 2026-11-30
 
 ### Modifié
