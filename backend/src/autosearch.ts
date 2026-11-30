@@ -11,7 +11,7 @@
  *   l'administrateur, une fois ;
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
  *   puis l'historique des invités reliés à un compte Plex ;
- * - choix de Claude : chaque semaine, pour les invités qui ont donné leur
+ * - choix de Claude : chaque jour, pour les invités qui ont donné leur
  *   accord, deux au plus par passage (`history.ts`).
  *
  * Rien n'est journalisé qui contienne une adresse, une clé ou un nom de release.

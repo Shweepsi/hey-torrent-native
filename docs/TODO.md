@@ -82,7 +82,7 @@ appareil.
 - [ ] Vérifier sur le serveur Plex du propriétaire : la liste des comptes
       s'affiche dans Accès, l'historique d'un invité relié est bien lu (les
       titres vus sortent de « Pour toi »), puis « Choisi pour toi » apparaît
-      dans la semaine après l'accord.
+      dans la journée après l'accord.
 - [ ] Régler le Liquid Glass et le contraste des affiches claires sur appareil
       (allers et retours TestFlight) ; vérifier R8 avec Coil (`assemblePublicRelease`).
 - [ ] Vérifier sur iOS 26 : `.searchable` dans `Tab(role: .search)`, transition

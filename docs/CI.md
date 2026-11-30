@@ -239,10 +239,15 @@ de la page de résumé > télécharger le zip.
 | Artefact | Contenu | Conservé |
 |---|---|---|
 | `heywatchlist-admin-release-apk` | APK admin signé, **seulement sans App Distribution** (`main`, tag ou lancement manuel) | 7 jours |
-| `heywatchlist-public-release-apk` | APK public signé, à installer directement sur un téléphone | 30 jours |
-| `heywatchlist-public-release-aab` | AAB public signé, pour le Play Store | 30 jours |
+| `heywatchlist-public-release-apk` | APK public signé, à installer directement sur un téléphone | 7 jours |
+| `heywatchlist-public-release-aab` | AAB public signé, pour le Play Store | 7 jours |
+| `captures-android` | Captures d'écran Android (PNG) | 3 jours |
 | `android-rapports-de-tests` | Rapports de tests, **en cas d'échec** | 7 jours |
 | `ios-resultat-des-tests` | Résultat de tests (`.xcresult`), **en cas d'échec** | 7 jours |
+
+Ces durées sont courtes exprès : le stockage des artefacts compte dans le
+quota GitHub du compte (2 Go par mois). Une version à garder se télécharge
+tout de suite, ou se reconstruit en relançant le workflow.
 
 Pour installer un APK : copiez-le sur le téléphone, ouvrez-le et autorisez
 l'installation depuis cette source. Un APK de debug et un APK signé n'ont pas la

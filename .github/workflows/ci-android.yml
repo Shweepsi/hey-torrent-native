@@ -224,7 +224,8 @@ jobs:
           name: captures-android
           path: android/app/build/captures/*.png
           if-no-files-found: warn
-          retention-days: 30
+          # Un lot par poussée de PR (~50 Mo) : 3 jours suffisent pour les relire.
+          retention-days: 3
 
       - name: Publier les rapports de tests (en cas d'échec)
         if: failure()
@@ -374,7 +375,7 @@ jobs:
           name: heywatchlist-public-release-apk
           path: android/app/build/outputs/apk/public/release/*.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Publier l'AAB public
         if: matrix.edition == 'public' && steps.secrets.outputs.ready == 'true'
@@ -383,7 +384,7 @@ jobs:
           name: heywatchlist-public-release-aab
           path: android/app/build/outputs/bundle/publicRelease/*.aab
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       # Google Play : seulement sur un tag de version ou avec la case « Envoyer
       # sur Google Play ». Chaque envoi exige un numéro de version nouveau
