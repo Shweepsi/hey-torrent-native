@@ -287,6 +287,13 @@ facile.
   créé par hey-kit, compte `demo` accepté d'emblée). Google demandait de
   vérifier l'identité du compte sur l'appareil inconnu du relecteur, ce qui
   pouvait bloquer la revue.
+- **Décidé par le propriétaire le 2026-11-30** : fiches des stores **tout
+  public** : ni Plex, ni administrateur, ni système de demandes, la
+  personnalisation par l'IA en premier (textes : `docs/PUBLICATION.md`).
+  L'accès sur validation n'est expliqué que dans les notes de revue.
+- Le 2026-11-30 : testeurs du test fermé = membres d'un **groupe Google**
+  ouvert (chacun le rejoint seul) ; écran de consentement OAuth publié en
+  production, pour ne plus ajouter chaque proche en « utilisateur test ».
 
 ## Corrigé après la relecture du 2026-11-27 (accord du propriétaire le 2026-11-28)
 

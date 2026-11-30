@@ -47,8 +47,9 @@ vrai :
 - [ ] App Review : envoyer `DEMO_CODE` depuis hey-kit, essayer le code dans
       l'app, puis le coller avec le texte des notes de revue dans App Store
       Connect et la Play Console (`docs/PUBLICATION.md`).
-- [ ] Clients Google (Web, Android ×2 avec SHA-1, iOS) et écran de
-      consentement en production, puis relancer le script pour les poser.
+- [x] Clients Google (Web, Android ×3 avec SHA-1 : APK public, APK admin,
+      version Play ; iOS) et écran de consentement en production
+      (2026-11-30), puis relancer le script pour les poser.
 - [ ] Clé « Sign in with Apple » pour la révocation à la suppression du compte
       (exigée par Apple avant la publication).
 
@@ -183,11 +184,15 @@ Choix du 2026-11-27 : App Store non répertorié et test fermé Google Play.
 - [ ] Clés Sign in with Apple et APNs, essai complet sur TestFlight interne.
 - [ ] Captures iPhone 6,9 ou 6,5 pouces, fiche App Store, envoi en revue,
       demande de distribution non répertoriée.
-- [ ] Compte Google Play, fiche, déclarations, premier AAB à la main,
-      empreinte de la clé de signature Google déclarée (OAuth et Firebase).
-- [ ] Compte de service Google Play (`PLAY_SERVICE_ACCOUNT_JSON`, hey-kit).
-- [ ] Compte Google de démonstration accepté d'avance (`docs/PUBLICATION.md`,
-      « Notes de revue »).
+- [x] Compte Google Play, fiche tout public, déclarations, premier AAB à la
+      main (1700), test fermé « Alpha » publié le 2026-11-30, testeurs par
+      groupe Google ; empreinte de la clé de signature Google (`F3:30:…:B3`)
+      déclarée (OAuth et Firebase), connexion Google vérifiée sur la version
+      Play.
+- [x] Compte de service Google Play (`PLAY_SERVICE_ACCOUNT_JSON`, hey-kit) ;
+      premier envoi automatique (1703) réussi le 2026-11-30.
+- [x] Démonstration pour la revue : code dans l'app (`DEMO_CODE`, v0.17.0) au
+      lieu d'un compte Google (`docs/PUBLICATION.md`, « Notes de revue »).
 
 ## Points à trancher (par défaut, à confirmer)
 

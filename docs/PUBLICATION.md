@@ -7,7 +7,8 @@ réservée au cercle de l'administrateur.
   passe la revue d'Apple comme une autre, puis n'apparaît ni dans la recherche
   ni dans les classements : seul le lien direct l'ouvre. TestFlight interne ne
   sert qu'à vérifier un build avant de l'envoyer en revue.
-- **Android** : Google Play, **test fermé**, testeurs inscrits par adresse e-mail.
+- **Android** : Google Play, **test fermé** (piste « Alpha »), testeurs = membres
+  d'un groupe Google ouvert (voir étape 6).
   L'app y reste : la règle « 12 testeurs pendant 14 jours » des nouveaux
   comptes personnels ne conditionne que l'accès à la **production**, dont on
   n'a pas besoin.
@@ -122,7 +123,9 @@ App Store Connect > HeyWatchlist > **Distribution** :
 ### 6. Android : premier envoi sur le test fermé
 
 1. Tester et publier > Tests > **Test fermé** > piste par défaut > Testeurs :
-   créer une liste avec les adresses Google du cercle. Pays : France.
+   un **groupe Google** que chacun rejoint seul (le compte Play Console étant
+   une organisation, le groupe est créé depuis un compte Gmail personnel pour
+   pouvoir l'ouvrir à tous). Pays : France.
 2. **Premier AAB à la main** (Google l'exige avant tout envoi par l'API) :
    GitHub > Actions > CI Android > dernière exécution de `main` >
    artefact `heywatchlist-public-release-aab`, le dézipper, le déposer dans
@@ -131,13 +134,36 @@ App Store Connect > HeyWatchlist > **Distribution** :
 3. Envoyer en examen. Une fois l'app publiée sur la piste, copier le **lien
    d'activation** (onglet Testeurs) et l'envoyer au cercle.
 4. **Connexion Google sur la version Play** : Google re-signe l'app avec sa
-   propre clé. Copier son empreinte SHA-1 (Tester et publier > Configuration >
-   **Intégrité de l'application** > Signature de l'application), puis la
-   déclarer : console Google Cloud, client OAuth **Android** pour
-   `io.github.shweepsi.heywatchlist` avec cette empreinte, et Firebase
-   (paramètres de l'app Android, « Ajouter une empreinte »). L'empreinte est
-   publique : Claude peut faire la partie Firebase.
-5. Les personnes qui ont installé l'APK public à la main le **désinstallent**
+   propre clé (la clé de la CI n'est que la clé d'importation). Il faut un
+   client OAuth **Android** pour chaque signature, dans le projet
+   `heywatchlist-60448` (celui du client Web « HeyWatchlist serveur ») :
+   - APK de la CI (clé d'importation) : SHA-1 `7A:98:81:A7:1E:A2:9E:D8:09:A1:99:77:1B:0C:85:64:5B:86:E0:39` ;
+   - version Play (clé de signature d'application, créée par Google le
+     2026-11-29) : SHA-1 `F3:30:F4:B9:5E:6A:E6:60:3F:1D:92:34:81:7B:6D:0E:58:68:E9:B3`,
+     SHA-256 `16:E1:7F:8B:18:EC:77:24:1E:19:84:D1:C7:65:EF:2D:C5:E8:DF:CA:33:75:EB:39:0F:5D:52:C9:BD:20:A0:C3`.
+
+   Les deux empreintes sont aussi dans Firebase (paramètres de l'app Android).
+   Elles sont publiques : Claude peut faire la partie Firebase.
+
+   **Vérifier sur l'APK lui-même**, pas en recopiant une page : le
+   2026-11-30, une empreinte mal relevée (`40:DB:…:8B`, présente dans aucun
+   APK) a cassé la connexion Google de la version Play pendant une journée.
+   Play Console > **Explorateur d'app bundle** > version > Téléchargements >
+   **APK universel signé**, puis `apksigner verify --print-certs` (ou la
+   lecture du bloc de signature v2 ; l'APK n'a pas de signature v1, donc
+   `keytool -printcert -jarfile` ne montre rien).
+
+   Symptôme d'une empreinte absente : la fenêtre Google s'ouvre, puis l'app dit
+   « La connexion avec Google n'est pas disponible » ; Crashlytics enregistre
+   `GetCredentialCancellationException: [16] Account reauth failed` (erreur non
+   fatale, depuis la v0.17.6).
+5. **Écran de consentement OAuth** (Google Auth Platform) : **publié en
+   production** le 2026-11-30, sinon seuls les « utilisateurs tests » ajoutés à
+   la main peuvent se connecter. Branding : nom, e-mail d'assistance, page
+   d'accueil et règles de confidentialité = `…/confidentialite`, domaine
+   autorisé = le sous-domaine `workers.dev`. Ne pas importer de logo ni ajouter
+   de champ d'accès sensible : Google exigerait une validation.
+6. Les personnes qui ont installé l'APK public à la main le **désinstallent**
    avant d'installer la version Play (signatures différentes).
 
 ### 7. Android : envois automatiques
@@ -148,11 +174,14 @@ App Store Connect > HeyWatchlist > **Distribution** :
    (`PLAY_SERVICE_ACCOUNT_JSON`), le kit l'envoie en secret GitHub ; supprimer
    ensuite le fichier téléchargé.
 2. Play Console > **Utilisateurs et autorisations** > Inviter : l'adresse du
-   compte de service, accès à l'app HeyWatchlist, autorisations « Publier sur
-   les canaux de test » et « Gérer les canaux de test et modifier les listes de
-   testeurs ».
-3. Ensuite, chaque tag `v*` (ou **Run workflow** avec la case Google Play)
-   envoie la version sur le test fermé ; Google l'examine avant de la proposer.
+   compte de service, accès à l'app HeyWatchlist, seule autorisation
+   « Déployer les applications sur des canaux de test » (pas de production).
+   Fait le 2026-11-30 ; premier envoi automatique réussi (1703).
+3. Ensuite : GitHub > Actions > **CI Android** > **Run workflow** sur `main`,
+   case « Envoyer aussi l'AAB sur Google Play » (ou un tag `v*`). La version
+   part sur la piste « Alpha » ; Google l'examine avant de la proposer.
+   Une session Claude dans le cloud ne peut ni poser de tag ni lancer un
+   workflow : ce clic revient à l'administrateur.
 
 ## Notes de revue
 
@@ -197,30 +226,32 @@ Texte pour Apple et Google (en anglais, la langue des relecteurs ; remplacer
 
 ## Textes des fiches
 
-À relire avant de les coller. Aucune marque tierce dans le nom ni le
-sous-titre ; « compatible avec Plex » est permis dans la description.
+Décidé le 2026-11-30 : fiches **tout public**. Ni Plex, ni administrateur,
+ni système de demandes ; la personnalisation par l'IA en premier. L'accès sur
+validation n'est expliqué qu'aux relecteurs, dans les notes de revue (non
+publiques) : rien n'est caché aux stores.
 
 | Champ | Limite | Texte |
 |---|---|---|
 | Nom (les deux stores) | 30 | HeyWatchlist |
-| Sous-titre (Apple) | 30 | Demandez vos films et séries |
-| Description courte (Google) | 80 | Découvrez des films et séries et demandez-les au serveur de vos proches. |
-| Mots-clés (Apple) | 100 | watchlist,films,séries,demandes,serveur,cinéma,bandes-annonces,notification |
-| Texte promotionnel (Apple) | 170 | Parcourez les nouveautés, ajoutez un titre à votre watchlist et soyez prévenu dès qu'il est disponible sur le serveur de vos proches. |
+| Sous-titre (Apple) | 30 | Vos films et séries, par l'IA |
+| Description courte (Google) | 80 | Films et séries choisis pour vous par l'IA, et votre watchlist au même endroit. |
+| Mots-clés (Apple) | 100 | watchlist,films,séries,IA,recommandations,cinéma,bandes-annonces,que regarder |
+| Texte promotionnel (Apple) | 170 | Que regarder ce soir ? Une sélection de films et séries choisie pour vous par l'IA, et votre watchlist toujours à portée de main. |
 
 Description (les deux stores) :
 
-> HeyWatchlist relie les proches d'un passionné de cinéma à son serveur
-> multimédia personnel, compatible avec Plex. L'app est réservée aux personnes
-> que l'administrateur du serveur accepte.
+> Que regarder ce soir ? HeyWatchlist vous propose des films et séries choisis
+> pour vous par l'IA, selon vos goûts et ce que vous avez déjà vu.
 >
-> • Découvrir : tendances, nouveautés, à venir, genres, recherche instantanée,
-> fiches complètes avec casting, saisons et bandes-annonces.
-> • Watchlist : ajoutez un film, une série entière ou certaines saisons. Chaque
-> ajout devient une demande adressée à l'administrateur.
-> • Suivi : demandée, en cours, disponible ou refusée, vous voyez où en est
-> chaque demande.
-> • Notifications : un message quand un titre demandé arrive sur le serveur.
+> • Choisi pour toi : une sélection renouvelée régulièrement, rien que pour vous.
+> • Découvrir : tendances, nouveautés, sorties à venir et genres, avec des
+> fiches complètes (casting, saisons, bandes-annonces).
+> • Recherche avec l'IA : décrivez une envie (« un thriller des années 90 qui
+> fait peur ») et laissez-vous guider.
+> • Watchlist : gardez les films, séries ou saisons qui vous tentent.
+> • Notifications : soyez prévenu dès qu'un titre de votre watchlist est
+> disponible.
 >
 > HeyWatchlist ne fournit ni n'héberge aucun contenu. Les informations sur les
 > films et séries viennent de TMDB ; cette app utilise l'API de TMDB sans être
