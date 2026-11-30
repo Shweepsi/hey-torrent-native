@@ -1,8 +1,8 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Accueil : ce qu'est l'app (elle se connecte au serveur personnel d'un
-/// proche) et connexion Apple ou Google. Un nouveau compte attend ensuite
+/// Accueil : ce qu'est l'app (réservée aux invités ; ni Plex ni demandes,
+/// choix du propriétaire) et connexion Apple ou Google. Un nouveau compte attend ensuite
 /// d'être accepté (`WaitingView`).
 struct WelcomeView: View {
     let model: AccountModel

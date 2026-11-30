@@ -27,8 +27,8 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
- * Accueil : ce qu'est l'app (elle se connecte aux serveurs personnels d'un
- * proche) et connexion Google. Un nouveau compte attend ensuite d'être
+ * Accueil : ce qu'est l'app (réservée aux invités ; ni Plex ni demandes,
+ * choix du propriétaire) et connexion Google. Un nouveau compte attend ensuite d'être
  * accepté ([WaitingScreen]).
  */
 @Composable

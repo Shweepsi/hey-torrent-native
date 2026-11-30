@@ -7,8 +7,8 @@ import XCTest
 /// Captures des fiches App Store, sur un iPhone 6,9 pouces, avec de vrais
 /// titres ; vraies affiches quand la CI les a téléchargées dans `StoreImages`,
 /// sinon affiches inventées (`tools/store-images`). Rien de
-/// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni état
-/// « Disponible », ni Réglages. Sans barre d'état : seule la fenêtre de l'app
+/// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni Réglages ;
+/// watchlist vide, donc aucun état de demande. Sans barre d'état : seule la fenêtre de l'app
 /// est dessinée.
 ///
 /// Lancées seulement par la CI iOS à la main (case « captures des stores »),
@@ -39,14 +39,9 @@ final class StoreScreenshotTests: XCTestCase {
         try await capture("store-2-fiche") { DetailScene(catalog: catalog) }
     }
 
-    func test3Watchlist() async throws {
-        let tabs = await tabs(.watchlist)
-        try await capture("store-3-watchlist") { tabs }
-    }
-
-    func test4Search() async throws {
+    func test3Search() async throws {
         let tabs = await tabs(.search, query: "le")
-        try await capture("store-4-recherche") { tabs }
+        try await capture("store-3-recherche") { tabs }
     }
 
     // MARK: Mise en scène
@@ -62,7 +57,7 @@ final class StoreScreenshotTests: XCTestCase {
         return StoreTabs(
             account: AccountModel(client: StoreAccountClient()),
             catalog: catalog,
-            watchlist: await StoreData.watchlist(),
+            watchlist: FakeWatchlistClient(),
             tab: tab,
             search: search
         )
@@ -198,23 +193,6 @@ private enum StoreData {
         )
     }
 
-    /// Sans « Disponible », qui veut dire arrivé sur Plex.
-    static let watchlistEntries: [WatchlistEntry] = [
-        (6, RequestState.inProgress),
-        (2, .requested),
-        (9, .refused),
-        (10, .requested),
-    ].enumerated().map { pair in
-        let (i, (id, state)) = pair
-        let title = title(id)
-        return WatchlistEntry(
-            ref: title.ref, name: title.name, year: title.year, posterURL: title.posterURL,
-            seasons: title.kind == .series ? [1, 2] : nil,
-            addedAt: Date(timeIntervalSince1970: 1_790_000_000 - Double(i) * 86_400),
-            state: state, refusalReason: state == .refused ? "Pas encore sorti en vidéo" : nil, pending: i == 3
-        )
-    }
-
     static func catalog() async -> FakeCatalogClient {
         let client = FakeCatalogClient()
         await client.set(shelf: { shelf, _ in
@@ -230,12 +208,6 @@ private enum StoreData {
         })
         await client.set(search: { _, _ in list(from: 4, count: 12) })
         await client.set(sheet: { ref in sheet(ref) })
-        return client
-    }
-
-    static func watchlist() async -> FakeWatchlistClient {
-        let client = FakeWatchlistClient()
-        await client.set(stored: watchlistEntries)
         return client
     }
 }

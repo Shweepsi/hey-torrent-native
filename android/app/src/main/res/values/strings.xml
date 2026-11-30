@@ -2,11 +2,11 @@
 <!-- Textes de l'interface, en français uniquement. `app_name` est défini par
      édition (src/public et src/admin). -->
 <resources>
-    <string name="welcome_tagline">Vos films et séries, demandés en un geste.</string>
+    <string name="welcome_tagline">Vos films et séries, au même endroit.</string>
     <string name="welcome_feature_discover">Parcourez les tendances, les nouveautés et les classiques.</string>
-    <string name="welcome_feature_request">Ajoutez un titre à votre watchlist : c’est une demande envoyée à votre proche.</string>
-    <string name="welcome_feature_notify">Recevez une notification dès qu’il est disponible.</string>
-    <string name="welcome_access_note">HeyWatchlist se connecte au serveur personnel d’un proche, qui vous a invité. À votre première connexion, il valide votre accès.</string>
+    <string name="welcome_feature_request">Gardez dans votre watchlist les titres qui vous tentent.</string>
+    <string name="welcome_feature_notify">Soyez prévenu quand un titre de votre watchlist est disponible.</string>
+    <string name="welcome_access_note">HeyWatchlist est réservé aux personnes invitées. À votre première connexion, votre accès est validé.</string>
     <string name="welcome_google">Continuer avec Google</string>
     <string name="welcome_signing_in">Connexion…</string>
 

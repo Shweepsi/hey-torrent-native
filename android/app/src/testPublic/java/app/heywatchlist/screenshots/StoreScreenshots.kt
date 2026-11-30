@@ -17,7 +17,6 @@ import app.heywatchlist.ui.discover.SearchUiState
 import app.heywatchlist.ui.discover.ShelfState
 import app.heywatchlist.ui.main.Tab
 import app.heywatchlist.ui.main.TabsScaffold
-import app.heywatchlist.ui.watchlist.WatchlistContent
 import app.heywatchlist.ui.watchlist.WatchlistUiState
 import app.heywatchlist.ui.welcome.WelcomeContent
 import org.junit.Before
@@ -32,8 +31,8 @@ import org.robolectric.annotation.GraphicsMode
  * Captures des fiches Google Play (`store-*.png`), thème clair, vrais titres
  * ([StoreData]) ; vraies affiches quand la CI les a téléchargées, sinon
  * affiches inventées. Rien de Plex : ni badge ni bouton « Sur Plex », ni
- * rangée Plex, ni état « Disponible », ni Réglages (qui parlent des
- * notifications Plex) ; aucun écran admin.
+ * rangée Plex, ni Réglages (qui parlent des notifications Plex) ; aucun
+ * état de demande (pas d'écran Watchlist) ; aucun écran admin.
  * Lancées avec les autres captures (`-Pscreenshots`).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -85,18 +84,7 @@ class StoreScreenshots {
     )
 
     @Test
-    fun watchlist() = Screenshots.capture(rule, "store-3-watchlist") {
-        Tabs(Tab.Watchlist) {
-            WatchlistContent(
-                state = WatchlistUiState(entries = StoreData.watchlist, loaded = true),
-                onRefresh = {},
-                onOpenTitle = {},
-            )
-        }
-    }
-
-    @Test
-    fun recherche() = Screenshots.capture(rule, "store-4-recherche") {
+    fun recherche() = Screenshots.capture(rule, "store-3-recherche") {
         SearchContent(
             text = "le",
             onTextChange = {},
@@ -109,7 +97,7 @@ class StoreScreenshots {
     }
 
     @Test
-    fun accueil() = Screenshots.capture(rule, "store-5-accueil") {
+    fun accueil() = Screenshots.capture(rule, "store-4-accueil") {
         WelcomeContent(AccountUiState.SignedOut(), onGoogle = {}, posters = StoreData.titles(1, count = 16).mapNotNull { it.posterUrl })
     }
 

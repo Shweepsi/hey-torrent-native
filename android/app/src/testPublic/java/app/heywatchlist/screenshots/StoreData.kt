@@ -2,13 +2,11 @@ package app.heywatchlist.screenshots
 
 import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
-import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.Video
 import app.heywatchlist.core.VideoKind
-import app.heywatchlist.core.WatchlistEntry
 
 /**
  * Vrais titres des captures pour les stores, dans l'ordre de
@@ -73,26 +71,4 @@ object StoreData {
             similar = titles(4, count = 6),
             stale = false,
         )
-
-    /** Watchlist sans « Disponible » (arrivé sur Plex). */
-    val watchlist: List<WatchlistEntry> = listOf(
-        6 to RequestState.InProgress,
-        2 to RequestState.Requested,
-        9 to RequestState.Refused,
-        10 to RequestState.Requested,
-    ).mapIndexed { i, (id, state) ->
-        val title = title(id)
-        WatchlistEntry(
-            kind = title.kind,
-            id = title.id,
-            title = title.title,
-            year = title.year,
-            posterUrl = title.posterUrl,
-            seasons = if (title.kind == MediaKind.Tv) listOf(1, 2) else null,
-            addedAt = 1_790_000_000L - i * 86_400L,
-            state = state,
-            refusalReason = if (state == RequestState.Refused) "Pas encore sorti en vidéo" else null,
-            pending = i == 3,
-        )
-    }
 }

@@ -1700,7 +1700,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HeyWatchlist se connecte au serveur personnel d’un proche, qui vous a invité. Découvrez des films et séries, demandez-les-lui et soyez prévenu quand ils sont disponibles. À votre première connexion, votre proche valide votre accès."
+            "value" : "Découvrez des films et séries, gardez dans votre watchlist ceux qui vous tentent et soyez prévenu quand ils sont disponibles. HeyWatchlist est réservé aux personnes invitées : à votre première connexion, votre accès est validé."
           }
         }
       }
