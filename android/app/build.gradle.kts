@@ -107,6 +107,11 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Table des symboles du cœur Rust (.so) jointe à l'AAB : Google Play
+            // nomme les fonctions natives dans les plantages et les ANR.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             // Table R8 envoyée à Crashlytics : piles lisibles dans la console.
             // Seulement avec les réglages Firebase (CI), sinon rien à qui l'envoyer.
             configure<CrashlyticsExtension> {

@@ -15,6 +15,13 @@ récentes sont en tête.
   réduit pour ne plus toucher le bord des icônes rondes sur Android.
 - Titre de l'accueil (iPhone et Android) : l'icône à gauche du nom, « Hey »
   dans le bleu de l'icône et « Watchlist » dans la couleur du texte.
+## [0.17.3] - 2026-11-30
+
+### Ajouté
+
+- Android : l'AAB de publication contient la table des symboles du cœur Rust
+  (`debugSymbolLevel = "SYMBOL_TABLE"`). Google Play n'avertit plus de
+  l'absence de symboles et nomme les fonctions natives dans les plantages.
 
 ## [0.17.2] - 2026-11-30
 
