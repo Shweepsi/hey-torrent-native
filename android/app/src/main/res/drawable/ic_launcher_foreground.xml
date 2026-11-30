@@ -5,13 +5,22 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M38,28h32a4,4 0,0 1,4 4v50l-20,-13l-20,13v-50a4,4 0,0 1,4 -4z"
-        android:fillColor="#38FFFFFF"
-        android:strokeColor="#4F9CF7"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M49,41l14,9l-14,9z"
-        android:fillColor="#4F9CF7" />
+    <!-- Réduit à 90 % : les coins du bas restent dans la zone sûre de 66 dp
+         (icônes rondes). -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9"
+        android:translateY="-0.9">
+        <path
+            android:pathData="M38,28h32a4,4 0,0 1,4 4v50l-20,-13l-20,13v-50a4,4 0,0 1,4 -4z"
+            android:fillColor="#38FFFFFF"
+            android:strokeColor="#4F9CF7"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M49,41l14,9l-14,9z"
+            android:fillColor="#4F9CF7" />
+    </group>
 </vector>

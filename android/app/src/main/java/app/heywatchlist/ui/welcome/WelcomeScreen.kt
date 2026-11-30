@@ -66,12 +66,10 @@ internal fun WelcomeContent(
 ) {
     var demoOpen by rememberSaveable { mutableStateOf(false) }
     WelcomeLayout(posters = posters) {
-        LogoMark()
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            HeyText(
-                text = stringResource(R.string.app_name),
-                style = HeyTheme.typography.display,
-                modifier = Modifier.semantics { heading() },
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Wordmark(
+                name = stringResource(R.string.app_name),
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
             )
             HeyText(
                 text = stringResource(R.string.welcome_tagline),
