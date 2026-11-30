@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.17.2] - 2026-11-30
+
+### Modifié
+
+- « Choisi pour toi » est renouvelé chaque jour au lieu de chaque semaine
+  (toujours deux invités au plus par passage horaire). Après un échec de
+  Claude, nouvel essai 6 h plus tard. Textes de l'accord, des Réglages, de
+  l'espace admin et de la politique de confidentialité mis à jour.
+
 ## [0.17.0] - 2026-11-30
 
 Code de démonstration pour les relecteurs d'Apple et de Google.

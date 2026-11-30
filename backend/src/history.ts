@@ -10,8 +10,8 @@
  *   garde ramené à des identifiants TMDB (`plex_history`). Il sert sans IA à
  *   « Pour toi » (`discover.ts`) : titres déjà vus écartés, derniers titres vus
  *   comme graines.
- * - Avec l'accord de l'invité (`PUT /v1/me/ai-consent`), Claude choisit une
- *   fois par semaine une quinzaine de titres parmi des candidats TMDB
+ * - Avec l'accord de l'invité (`PUT /v1/me/ai-consent`), Claude choisit chaque
+ *   jour une quinzaine de titres parmi des candidats TMDB
  *   (`picks`). Ce qui part chez Anthropic : des titres vus, la watchlist et les
  *   candidats, sans nom, adresse ni identifiant de la personne. Sans accord,
  *   rien ne part ; l'accord retiré efface les choix gardés.
@@ -32,9 +32,9 @@ import type { MediaType } from "./watchlist";
 export const AI_CONSENT_PATH = "/v1/me/ai-consent";
 
 /** Intervalle entre deux choix de Claude pour un même invité. */
-export const PICKS_INTERVAL = 7 * 86_400;
-/** Après un échec de Claude, nouvel essai le lendemain. */
-export const PICKS_RETRY = 86_400;
+export const PICKS_INTERVAL = 86_400;
+/** Après un échec de Claude, nouvel essai 6 h plus tard. */
+export const PICKS_RETRY = 6 * 3600;
 /** Invités traités au plus par passage horaire : la dépense s'étale. */
 export const MAX_PICKS_PER_RUN = 2;
 /** Derniers titres vus envoyés à Claude. */
@@ -236,7 +236,7 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
     const title = root ? tasteTitle(root, ref.media_type, ref.tmdb_id) : null;
     return root && title ? [{ ref, root, title, seen: index < Math.min(seen.length, MAX_SEEN_SENT) }] : [];
   });
-  // TMDB en échec pour tout : les anciens choix restent, nouvel essai demain.
+  // TMDB en échec pour tout : les anciens choix restent, nouvel essai 6 h plus tard.
   if (described.length === 0) throw new Error("tmdb unavailable");
   const seeds = [...described.filter((d) => d.seen).slice(0, MAX_SEEN_SEEDS), ...described.filter((d) => !d.seen)];
   const candidates = rankRecommendations(
@@ -275,9 +275,8 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
 /**
  * Passage horaire : au plus `MAX_PICKS_PER_RUN` invités reliés à Plex, ayant
  * donné leur accord, dont l'historique a déjà été lu (sinon ils attendraient
- * une semaine après un premier passage à vide) et dont les choix ont plus
- * d'une semaine. Sans clé
- * Anthropic, rien ne tourne. Une clé refusée arrête le passage.
+ * un jour après un premier passage à vide) et dont les choix ont plus d'un
+ * jour. Sans clé Anthropic, rien ne tourne. Une clé refusée arrête le passage.
  */
 export async function picksDue(env: Env, fetcher: FetchLike, settings: WorkerSettings, now: number): Promise<void> {
   if (!settings.anthropicKey) return;
@@ -296,7 +295,7 @@ export async function picksDue(env: Env, fetcher: FetchLike, settings: WorkerSet
     try {
       await pickFor(env, fetcher, settings.anthropicKey, user.id, now);
     } catch (error) {
-      // Les anciens choix restent ; nouvel essai demain.
+      // Les anciens choix restent ; nouvel essai 6 h plus tard.
       checkedAt = now - PICKS_INTERVAL + PICKS_RETRY;
       stop = error instanceof ApiError && error.code === "assistant_auth_failed";
       console.warn("picks skipped", error instanceof Error ? error.name : typeof error);

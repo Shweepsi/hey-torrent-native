@@ -445,7 +445,7 @@ describe("accord et choix de Claude", () => {
     expect((await checked())?.at).toBe(later - PICKS_INTERVAL + PICKS_RETRY);
   });
 
-  it("une fois par semaine ; l'accord retiré efface les choix et revient à TMDB", async () => {
+  it("une fois par jour ; l'accord retiré efface les choix et revient à TMDB", async () => {
     await consent(member, true);
     claude = () => claudePicks(["movie:2"]);
     await run();
@@ -466,7 +466,7 @@ describe("accord et choix de Claude", () => {
     expect((await consent(member, "oui" as unknown as boolean)).status).toBe(400);
   });
 
-  it("Claude en panne : les anciens choix restent, nouvel essai le lendemain", async () => {
+  it("Claude en panne : les anciens choix restent, nouvel essai 6 h plus tard", async () => {
     await consent(member, true);
     claude = () => claudePicks(["movie:1"]);
     await run();
