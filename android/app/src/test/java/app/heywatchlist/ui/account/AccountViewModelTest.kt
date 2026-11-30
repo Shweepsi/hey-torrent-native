@@ -40,6 +40,7 @@ class AccountViewModelTest {
         var refreshed: () -> Profile = { throw AccountFailureException(AccountFailure.Network) },
         var signInAnswer: () -> Profile = { Profile(firstName = "Camille", isAdmin = false, access = Access.Pending) },
         var deleteAnswer: () -> Unit = {},
+        var demoAnswer: (String) -> Profile = { Profile(firstName = "Démo", isAdmin = false) },
         var clientId: String? = "web.apps.googleusercontent.com",
         var posters: () -> List<String> = { emptyList() },
         var consentAnswer: (Boolean) -> Profile = { granted ->
@@ -60,6 +61,7 @@ class AccountViewModelTest {
         }
         override suspend fun newNonce() = "nonce"
         override suspend fun signIn(credential: IdentityCredential): Profile = signInAnswer()
+        override suspend fun signInWithDemoCode(code: String): Profile = demoAnswer(code)
         override suspend fun signOut() {
             signedOut = true
         }
@@ -188,6 +190,33 @@ class AccountViewModelTest {
         viewModel.signInWithGoogle { _, _ -> throw AccountFailureException(AccountFailure.Cancelled) }
         advanceUntilIdle()
         assertEquals(AccountUiState.SignedOut(errorRes = R.string.error_cancelled), viewModel.uiState.value)
+    }
+
+    @Test
+    fun theDemoCodeOpensTheDemoAccount() = runTest(dispatcher) {
+        val codes = mutableListOf<String>()
+        val viewModel = AccountViewModel(
+            FakeGateway(demoAnswer = { code -> codes += code; Profile(firstName = "Démo", isAdmin = false) }),
+        )
+        advanceUntilIdle()
+        viewModel.signInWithDemoCode("CODE-1234")
+        advanceUntilIdle()
+        assertEquals(listOf("CODE-1234"), codes)
+        assertEquals(
+            AccountUiState.SignedIn(Profile(firstName = "Démo", isAdmin = false), "0.2.0"),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun aRefusedDemoCodeIsExplained() = runTest(dispatcher) {
+        val viewModel = AccountViewModel(
+            FakeGateway(demoAnswer = { throw AccountFailureException(AccountFailure.DemoCodeRefused) }),
+        )
+        advanceUntilIdle()
+        viewModel.signInWithDemoCode("FAUX")
+        advanceUntilIdle()
+        assertEquals(AccountUiState.SignedOut(errorRes = R.string.error_demo_code), viewModel.uiState.value)
     }
 
     @Test

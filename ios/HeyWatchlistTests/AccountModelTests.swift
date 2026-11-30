@@ -81,6 +81,24 @@ struct AccountModelTests {
         #expect(model.state == .signedOut(.init(failure: .providerUnavailable)))
     }
 
+    @Test func theDemoCodeOpensTheDemoAccount() async {
+        let client = FakeAccountClient()
+        let model = AccountModel(client: client)
+        await model.start()
+        await model.signIn(demoCode: "CODE-1234")
+        #expect(await client.demoCodes == ["CODE-1234"])
+        #expect(model.state == .signedIn(.init(profile: .demo, coreVersion: "0.2.0")))
+    }
+
+    @Test func aRefusedDemoCodeIsExplained() async {
+        let client = FakeAccountClient()
+        await client.set(demo: .failure(.demoCodeRefused))
+        let model = AccountModel(client: client)
+        await model.start()
+        await model.signIn(demoCode: "FAUX")
+        #expect(model.state == .signedOut(.init(failure: .demoCodeRefused)))
+    }
+
     @Test func signOutReturnsToWelcome() async {
         let client = FakeAccountClient(stored: .camille)
         let model = AccountModel(client: client)

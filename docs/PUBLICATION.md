@@ -106,8 +106,8 @@ App Store Connect > HeyWatchlist > **Distribution** :
 3. **Contenu de l'application** (menu « Règles et programmes ») :
    - Règles de confidentialité : `…/confidentialite`.
    - Accès à l'application : « Certaines fonctionnalités sont soumises à
-     restrictions », avec le compte Google de démonstration et les
-     instructions (voir « Notes de revue »).
+     restrictions », avec le code de démonstration et les instructions (voir
+     « Notes de revue »).
    - Annonces : aucune. Public cible : 18 ans et plus.
    - Classification du contenu : questionnaire, catégorie « Divertissement »
      ou « Référence » ; pas d'échange entre utilisateurs, pas d'achat.
@@ -156,54 +156,44 @@ App Store Connect > HeyWatchlist > **Distribution** :
 
 ## Notes de revue
 
-Depuis la v0.8.0 (PR #16), il n'y a plus de code d'invitation : tout nouveau
-compte attend la validation de l'administrateur (onglet **Accès** de l'APK
-admin), sauf une adresse **acceptée d'avance**. La revue passe par un compte de
-démonstration accepté d'avance :
+Depuis la v0.8.0 (PR #16), tout nouveau compte attend la validation de
+l'administrateur (onglet **Accès** de l'APK admin). Un compte Google de
+démonstration ne suffit pas : Google demande une vérification (SMS au
+téléphone de récupération) à chaque connexion depuis un appareil inconnu,
+celui du relecteur. Depuis la v0.17.0, la revue passe donc par un **code de
+démonstration** :
 
-1. Créer un compte Google dédié (par exemple « HeyWatchlist Démo »), avec un
-   mot de passe fort rangé dans hey-kit (Coffre, dossier HeyWatchlist), sans
-   double authentification ni téléphone de secours : sinon le relecteur reste
-   bloqué sur une vérification qu'il ne peut pas faire.
-2. APK admin > Accès > adresses acceptées d'avance : ajouter cette adresse.
-3. Se connecter une fois avec ce compte sur l'iPhone (TestFlight) pour vérifier
-   l'accès direct, puis ajouter un ou deux titres à sa watchlist pour que le
-   relecteur voie des demandes.
-4. Renseigner l'identifiant et le mot de passe dans le formulaire du store :
-   Apple, Informations pour la revue > **Connexion requise** ; Google, Accès à
-   l'application. Ces deux champs sont privés, réservés aux relecteurs ; le
-   mot de passe ne va nulle part ailleurs (ni chat ni dépôt).
+1. hey-kit > Mes apps > HeyWatchlist > Envoyer : le kit crée `DEMO_CODE` et
+   l'envoie au Worker. « Afficher » le montre ; « Renvoyer » le remplace (l'ancien
+   cesse de marcher).
+2. Sur l'accueil de l'app, « J'ai un code de démonstration » ouvre une feuille ;
+   le code y ouvre le compte **Démo**, accepté d'emblée, sans Apple ni Google.
+   L'essayer une fois (iPhone ou Android) et ajouter un ou deux titres à sa
+   watchlist, pour que le relecteur voie des demandes.
+3. Coller le code **directement** dans les formulaires des stores, jamais dans
+   un chat ni le dépôt : Apple, Informations pour la vérification de l'app >
+   décocher « Connexion requise », texte et code dans **Notes** ; Google,
+   Contenu de l'app > Accès à l'app > « Tout ou partie des fonctionnalités
+   sont restreintes » > instructions nommées « Code de démonstration »,
+   identifiant et mot de passe vides, texte et code dans « Autres
+   informations ».
 
-Google peut demander une vérification (code par SMS au téléphone de
-récupération) à chaque connexion depuis un appareil inconnu : c'est le cas du
-relecteur. D'où la phrase de secours dans les notes ci-dessous.
+Couper la démonstration : renvoyer `DEMO_CODE` (nouveau code), ou refuser le
+compte « Démo » dans Accès (ses sessions s'arrêtent aussitôt).
 
-Pendant une revue, garder l'œil sur l'onglet Accès : un relecteur qui se
-connecte avec son propre compte apparaît en attente, à accepter.
+Texte pour Apple et Google (en anglais, la langue des relecteurs ; remplacer
+`CODE_ICI` par le code affiché par hey-kit) :
 
-Texte pour Apple (Informations pour la revue > Notes) et Google (Accès à
-l'application > Instructions) :
-
-> HeyWatchlist est une app privée pour les proches d'un particulier qui partage
-> son serveur Plex personnel. Elle est destinée à la distribution non
-> répertoriée : seules les personnes que l'administrateur accepte l'utilisent.
->
-> Pour tester : touchez « Se connecter avec Google » et utilisez le compte de
-> démonstration fourni, déjà accepté par l'administrateur. Un autre compte
-> Apple ou Google est créé en attente de validation, ce qui est le
-> fonctionnement normal de l'app. Si Google demande une vérification
-> d'identité pour le compte de démonstration (nouvel appareil), connectez-vous
-> avec votre propre compte : l'administrateur est prévenu et valide l'accès
-> rapidement. Vous pouvez parcourir les films et séries
-> (données TMDB), ajouter un titre à votre watchlist, ce qui envoie une demande
-> à l'administrateur, suivre l'état de vos demandes et supprimer le compte
-> (Réglages > Supprimer mon compte ; pour le compte de démonstration, merci
-> de ne pas le supprimer).
->
-> L'app ne fournit, n'héberge et ne recommande aucun contenu à télécharger. Les
-> demandes sont traitées par l'administrateur, hors de l'app. Les
-> notifications ne signalent qu'un titre demandé devenu disponible sur son
-> serveur, ou la validation de votre accès.
+> HeyWatchlist is a private app for a small circle of family and friends: each
+> new account must be approved by the administrator.
+> To review it without an Apple or Google account, tap "J'ai un code de
+> démonstration" at the bottom of the welcome screen and enter this code:
+> CODE_ICI
+> This opens a demo account that is already approved, with full access
+> (Discover, Watchlist, Settings).
+> The app does not host, provide or link to any content to download. Film and
+> series information comes from TMDB.
+> Account deletion: Settings > "Supprimer mon compte".
 
 ## Textes des fiches
 
@@ -268,5 +258,13 @@ prestataires techniques ne comptent pas comme un partage). Données
 | Informations personnelles > Adresse e-mail | e-mail vérifié | gestion du compte |
 | Informations personnelles > ID utilisateur | identifiant Google ou Apple | gestion du compte |
 | Activité dans l'application > Autre contenu généré par l'utilisateur | watchlist et demandes | fonctionnement de l'app |
+| Activité dans l'application > Autres actions | historique Plex (titres vus), si l'administrateur a relié le compte | fonctionnement de l'app, personnalisation |
+| Activité dans l'application > Historique des recherches dans l'application | recherche, et phrase de la recherche avec l'IA ; traitée sans être gardée (éphémère), facultative | fonctionnement de l'app |
 | Appareil ou autres ID | jeton de notification | fonctionnement de l'app |
 | Infos et performances de l'application > Journaux de plantage, Diagnostics | Firebase Crashlytics | analyse (corriger les plantages) |
+
+Anthropic (suggestions et recherche avec l'IA), TMDB, Firebase et Cloudflare
+traitent les données pour le compte de l'administrateur : ce sont des
+prestataires, pas un partage. Ces réponses existent aussi en fichier à
+importer dans la Play Console (Sécurité des données > Importer), préparé le
+2026-11-30 à partir de l'export de la console.

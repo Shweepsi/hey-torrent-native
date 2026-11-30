@@ -24,6 +24,11 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
   `BOOTSTRAP_CODE` à `POST /v1/auth/bootstrap` tant qu'aucun administrateur
   n'existe (écran d'attente de l'APK admin). Ensuite, ce code ne sert plus à
   rien.
+- **Compte de démonstration** : `POST /v1/auth/demo` `{code}` avec le code du
+  secret `DEMO_CODE` (12 caractères au moins, sinon fermé) ouvre une session
+  sur le compte `demo`, créé actif à la première connexion, sans identité Apple
+  ni Google. Il sert aux relecteurs des stores (`docs/PUBLICATION.md`). Le
+  refuser dans Accès coupe ses sessions ; changer le secret coupe l'ancien code.
 - **Sessions** : jeton d'accès de 15 minutes (JWT HS256) et jeton de
   rafraîchissement renouvelé à chaque usage. Réutiliser un ancien jeton de
   rafraîchissement (vol probable) ferme la session. Une session dure 90 jours
@@ -236,6 +241,7 @@ le dépôt.
 |---|---|---|
 | `SESSION_SIGNING_KEY` | oui | 32 octets aléatoires en base64 : signe les jetons d'accès. Le changer déconnecte tout le monde. |
 | `BOOTSTRAP_CODE` | jusqu'au premier compte | Code qui crée le compte administrateur |
+| `DEMO_CODE` | pour la revue des stores | Code du compte de démonstration, donné aux relecteurs ; créé par hey-kit |
 | `GOOGLE_WEB_CLIENT_ID` | pour Google sur Android | Client OAuth « Application Web » |
 | `GOOGLE_IOS_CLIENT_ID` | pour Google sur iPhone | Client OAuth « iOS » |
 | `CREDENTIALS_KEY` | pour l'espace admin | 32 octets aléatoires en base64 : chiffre (AES-256-GCM) les réglages des serveurs de l'administrateur. Ne jamais la changer : les réglages enregistrés deviendraient illisibles (il faudrait les ressaisir). |

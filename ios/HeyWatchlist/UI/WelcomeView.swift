@@ -3,12 +3,15 @@ import SwiftUI
 
 /// Accueil : ce qu'est l'app (elle se connecte au serveur personnel d'un
 /// proche) et connexion Apple ou Google. Un nouveau compte attend ensuite
-/// d'être accepté (`WaitingView`).
+/// d'être accepté (`WaitingView`). Un lien discret ouvre le compte de
+/// démonstration des relecteurs d'Apple et de Google, avec le code des notes
+/// de revue.
 struct WelcomeView: View {
     let model: AccountModel
     let state: AccountModel.SignedOut
 
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @State private var enteringDemoCode = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -24,6 +27,10 @@ struct WelcomeView: View {
                                 Text(failure.message)
                                     .foregroundStyle(.red)
                             }
+                            Button("welcome.demo.link") { enteringDemoCode = true }
+                                .font(.footnote)
+                                .frame(maxWidth: .infinity)
+                                .disabled(state.busy)
                         }
                         .padding(24)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,6 +41,10 @@ struct WelcomeView: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+        }
+        .sheet(isPresented: $enteringDemoCode) {
+            DemoCodeSheet(model: model, state: state)
+                .presentationDetents([.medium])
         }
     }
 
@@ -91,5 +102,47 @@ struct WelcomeView: View {
                 throw AccountFailure.providerUnavailable
             }
         }
+    }
+}
+
+/// Saisie du code de démonstration ; l'erreur éventuelle s'affiche dans la
+/// feuille, qui se ferme d'elle-même une fois connecté (l'accueil disparaît).
+private struct DemoCodeSheet: View {
+    let model: AccountModel
+    let state: AccountModel.SignedOut
+
+    @State private var code = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("welcome.demo.title")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text("welcome.demo.body")
+                .foregroundStyle(.secondary)
+            TextField("welcome.demo.field", text: $code)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit(submit)
+                .padding(14)
+                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+            if let failure = state.failure {
+                Text(failure.message)
+                    .foregroundStyle(.red)
+            }
+            Button(action: submit) {
+                Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.demo.submit")
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(state.busy || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(24)
+    }
+
+    private func submit() {
+        guard !state.busy, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        Task { await model.signIn(demoCode: code) }
     }
 }

@@ -73,6 +73,17 @@ class UniffiAccountGateway(
         return call { current.signIn(request).toProfile() }
     }
 
+    override suspend fun signInWithDemoCode(code: String): Profile {
+        val current = account()
+        return call {
+            try {
+                current.signInWithDemoCode(code).toProfile()
+            } catch (error: AccountException.Forbidden) {
+                throw AccountFailureException(AccountFailure.DemoCodeRefused, error)
+            }
+        }
+    }
+
     override suspend fun signOut() {
         val current = account()
         call { current.signOut() }
