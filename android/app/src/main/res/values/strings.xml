@@ -193,8 +193,8 @@
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
 
     <string name="settings_ai_title">Choisi pour toi</string>
-    <string name="settings_ai_body">Chaque semaine, l’IA vous propose des titres selon ce que vous regardez.</string>
-    <string name="consent_ai_body">Chaque semaine, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez.</string>
+    <string name="settings_ai_body">Chaque jour, l’IA vous propose des titres selon ce que vous regardez.</string>
+    <string name="consent_ai_body">Chaque jour, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez.</string>
     <string name="settings_ai_enable">Activer</string>
     <string name="settings_ai_disable">Désactiver</string>
     <string name="consent_decline">Non merci</string>

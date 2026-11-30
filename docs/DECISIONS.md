@@ -384,11 +384,11 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   choix gardés.
 - **« Choisi pour toi »** : avec l'accord, Claude Opus 5.5 choisit et classe
   15 titres au plus parmi 80 candidats (recommandations TMDB des 10 derniers
-  titres vus et des 5 derniers ajouts de la watchlist), une fois par semaine,
+  titres vus et des 5 derniers ajouts de la watchlist), une fois par jour,
   deux invités au plus par passage horaire. Il reçoit les titres vus, la
   watchlist et les candidats, sans nom, e-mail ni identifiant. Affiches seules,
   aucune phrase. Sans accord, sans lien, sans clé Anthropic ou si Claude
-  échoue (nouvel essai le lendemain) : recommandations TMDB. Claude ne passe
+  échoue (nouvel essai 6 h plus tard) : recommandations TMDB. Claude ne passe
   pas tant que l'historique de l'invité n'a pas été lu une première fois.
 - « Pour toi » est propre au compte : le cœur ne la garde pas sur l'appareil
   (pas de lecture hors ligne, la rangée est alors masquée).

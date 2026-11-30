@@ -94,7 +94,7 @@ donnée de compte n’y est jointe.</li>
 
 <h2>Suggestions par intelligence artificielle</h2>
 <p>La rangée « Choisi pour toi » est facultative et demande votre accord, dans les Réglages de l’app.
-Si vous le donnez, une fois par semaine, la liste des titres que vous avez regardés sur Plex, celle de
+Si vous le donnez, une fois par jour, la liste des titres que vous avez regardés sur Plex, celle de
 votre watchlist et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
 d’Anthropic, qui choisit parmi ces candidats. Ni votre nom, ni votre adresse e-mail, ni aucun identifiant
 ne lui sont transmis. Sans accord, rien ne lui est envoyé : les suggestions viennent de TMDB. Vous

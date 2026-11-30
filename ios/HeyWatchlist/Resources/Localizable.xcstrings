@@ -224,7 +224,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque semaine, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez."
+            "value" : "Chaque jour, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez."
           }
         }
       }
@@ -1064,7 +1064,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque semaine, l’IA vous propose des titres selon ce que vous regardez."
+            "value" : "Chaque jour, l’IA vous propose des titres selon ce que vous regardez."
           }
         }
       }
