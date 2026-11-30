@@ -174,6 +174,10 @@ démonstration accepté d'avance :
    l'application. Ces deux champs sont privés, réservés aux relecteurs ; le
    mot de passe ne va nulle part ailleurs (ni chat ni dépôt).
 
+Google peut demander une vérification (code par SMS au téléphone de
+récupération) à chaque connexion depuis un appareil inconnu : c'est le cas du
+relecteur. D'où la phrase de secours dans les notes ci-dessous.
+
 Pendant une revue, garder l'œil sur l'onglet Accès : un relecteur qui se
 connecte avec son propre compte apparaît en attente, à accepter.
 
@@ -187,7 +191,10 @@ l'application > Instructions) :
 > Pour tester : touchez « Se connecter avec Google » et utilisez le compte de
 > démonstration fourni, déjà accepté par l'administrateur. Un autre compte
 > Apple ou Google est créé en attente de validation, ce qui est le
-> fonctionnement normal de l'app. Vous pouvez parcourir les films et séries
+> fonctionnement normal de l'app. Si Google demande une vérification
+> d'identité pour le compte de démonstration (nouvel appareil), connectez-vous
+> avec votre propre compte : l'administrateur est prévenu et valide l'accès
+> rapidement. Vous pouvez parcourir les films et séries
 > (données TMDB), ajouter un titre à votre watchlist, ce qui envoie une demande
 > à l'administrateur, suivre l'état de vos demandes et supprimer le compte
 > (Réglages > Supprimer mon compte ; pour le compte de démonstration, merci
