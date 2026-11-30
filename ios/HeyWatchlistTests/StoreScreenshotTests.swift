@@ -225,6 +225,7 @@ private actor StoreAccountClient: AccountClient {
         throw AccountFailure.network
     }
     func signIn(_ credential: IdentityCredential) async throws -> Profile { profile }
+    func signIn(demoCode: String) async throws -> Profile { profile }
     func signOut() async {}
     func deleteAccount(appleAuthorizationCode: String?) async throws {}
     func setAiConsent(_ granted: Bool) async throws -> Profile { profile }
