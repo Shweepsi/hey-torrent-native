@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.welcome
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +17,24 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.heywatchlist.R
 import app.heywatchlist.ui.components.CinemaBackdrop
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
@@ -55,22 +63,61 @@ internal fun WelcomeLayout(posters: List<String>, content: @Composable ColumnSco
     }
 }
 
-/** Marque de l'app : un carré arrondi en dégradé, avec le symbole lecture. */
+/**
+ * Marque de l'app : l'icône du lanceur elle-même (fond et signet,
+ * `ic_launcher_*`), en carré arrondi, pour qu'elle soit la même partout.
+ * L'icône adaptative fait 108 dp dont seuls les 72 du centre se voient : on
+ * l'agrandit d'autant avant de la découper.
+ */
 @Composable
-internal fun LogoMark(size: Dp = 64.dp) {
-    val colors = HeyTheme.colors
-    val shape = RoundedCornerShape(size * 0.3f)
+internal fun LogoMark(size: Dp = 44.dp) {
+    val shape = RoundedCornerShape(size * 0.27f)
     Box(
         modifier = Modifier
             .size(size)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.primary, colors.accent)))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), shape),
-        contentAlignment = Alignment.Center,
+            .border(1.dp, Color.White.copy(alpha = 0.18f), shape),
     ) {
-        HeyIcon(icon = HeyIcons.Play, contentDescription = null, tint = Color.White, iconSize = size * 0.45f)
+        listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground).forEach { layer ->
+            Image(
+                painter = painterResource(layer),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = ADAPTIVE_ICON_ZOOM
+                    scaleY = ADAPTIVE_ICON_ZOOM
+                },
+            )
+        }
     }
 }
+
+private const val ADAPTIVE_ICON_ZOOM = 108f / 72f
+
+/**
+ * Titre de l'accueil : l'icône puis le nom, « Hey » dans le bleu de l'icône
+ * et la suite dans la couleur du texte (choix du propriétaire, 30/11/2026).
+ */
+@Composable
+internal fun Wordmark(name: String, modifier: Modifier = Modifier) {
+    val colors = HeyTheme.colors
+    val prefix = WORDMARK_PREFIX.takeIf { name.startsWith(it) }.orEmpty()
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LogoMark()
+        BasicText(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = colors.primary)) { append(prefix) }
+                append(name.removePrefix(prefix))
+            },
+            style = HeyTheme.typography.display.copy(color = colors.onBackground, letterSpacing = (-0.8).sp),
+        )
+    }
+}
+
+private const val WORDMARK_PREFIX = "Hey"
 
 /** Une promesse de l'app : icône dans une pastille teintée, et une phrase. */
 @Composable

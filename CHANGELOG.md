@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.17.5] - 2026-11-30
+
+### Modifié
+
+- Une seule icône partout : le signet de verre avec ▶. L'icône iPhone (signet
+  blanc sans ▶) est redessinée comme celle d'Android, et l'écran d'accueil
+  affiche l'icône de l'app au lieu d'un carré dégradé. Le signet est un peu
+  réduit pour ne plus toucher le bord des icônes rondes sur Android.
+- Titre de l'accueil (iPhone et Android) : l'icône à gauche du nom, « Hey »
+  dans le bleu de l'icône et « Watchlist » dans la couleur du texte.
+
 ## [0.17.2] - 2026-11-30
 
 ### Modifié
