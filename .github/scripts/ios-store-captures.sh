@@ -25,11 +25,23 @@ bash ../.github/scripts/store-posters.sh HeyWatchlistTests/StoreImages
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b
 
-xcodebuild test \
-  -project HeyWatchlist.xcodeproj \
-  -scheme HeyWatchlist \
-  -destination "platform=iOS Simulator,id=$udid" \
-  -only-testing:HeyWatchlistTests/StoreScreenshotTests
+captures() {
+  xcodebuild test \
+    -project HeyWatchlist.xcodeproj \
+    -scheme HeyWatchlist \
+    -destination "platform=iOS Simulator,id=$udid" \
+    -only-testing:HeyWatchlistTests/StoreScreenshotTests
+}
+
+# Le service du simulateur tombe parfois au lancement du test (« Mach error
+# -308 ») : une seconde tentative, simulateur redémarré.
+if ! captures; then
+  echo "::warning::Captures App Store : échec du lancement, seconde tentative."
+  xcrun simctl shutdown "$udid" 2>/dev/null || true
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b
+  captures
+fi
 
 shopt -s nullglob
 for f in "$dir"/*.png; do
