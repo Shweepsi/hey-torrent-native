@@ -29,11 +29,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import app.heywatchlist.R
 import app.heywatchlist.ui.components.CinemaBackdrop
 import app.heywatchlist.ui.components.HeyIcon
@@ -96,6 +99,8 @@ private const val ADAPTIVE_ICON_ZOOM = 108f / 72f
 /**
  * Titre de l'accueil : l'icône puis le nom, « Hey » dans le bleu de l'icône
  * et la suite dans la couleur du texte (choix du propriétaire, 30/11/2026).
+ * Police Plus Jakarta Sans ExtraBold (licence OFL, `assets/licences`), celle
+ * du studio du propriétaire ; seulement pour ce titre.
  */
 @Composable
 internal fun Wordmark(name: String, modifier: Modifier = Modifier) {
@@ -112,12 +117,19 @@ internal fun Wordmark(name: String, modifier: Modifier = Modifier) {
                 withStyle(SpanStyle(color = colors.primary)) { append(prefix) }
                 append(name.removePrefix(prefix))
             },
-            style = HeyTheme.typography.display.copy(color = colors.onBackground, letterSpacing = (-0.8).sp),
+            style = HeyTheme.typography.display.copy(
+                color = colors.onBackground,
+                fontFamily = WordmarkFont,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.02).em,
+            ),
         )
     }
 }
 
 private const val WORDMARK_PREFIX = "Hey"
+
+private val WordmarkFont = FontFamily(Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold))
 
 /** Une promesse de l'app : icône dans une pastille teintée, et une phrase. */
 @Composable

@@ -14,7 +14,9 @@ récentes sont en tête.
   affiche l'icône de l'app au lieu d'un carré dégradé. Le signet est un peu
   réduit pour ne plus toucher le bord des icônes rondes sur Android.
 - Titre de l'accueil (iPhone et Android) : l'icône à gauche du nom, « Hey »
-  dans le bleu de l'icône et « Watchlist » dans la couleur du texte.
+  dans le bleu de l'icône et « Watchlist » dans la couleur du texte, en
+  Plus Jakarta Sans ExtraBold (police du studio, licence OFL, jointe aux
+  deux apps).
 ## [0.17.6] - 2026-11-30
 
 ### Ajouté

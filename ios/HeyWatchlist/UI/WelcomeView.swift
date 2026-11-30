@@ -146,7 +146,8 @@ private struct DemoCodeSheet: View {
 }
 
 /// Titre de l'accueil : l'icône de l'app puis son nom, « Hey » dans le bleu de
-/// l'icône et la suite dans la couleur du texte (comme sur Android).
+/// l'icône et la suite dans la couleur du texte (comme sur Android). Police
+/// Plus Jakarta Sans ExtraBold (licence OFL, `Resources/Fonts`).
 private struct Wordmark: View {
     private static let prefix = "Hey"
 
@@ -158,8 +159,8 @@ private struct Wordmark: View {
                 .clipShape(.rect(cornerRadius: 12))
                 .accessibilityHidden(true)
             Text(name)
-                .font(.largeTitle.bold())
-                .tracking(-0.8)
+                .font(.custom("PlusJakartaSans-ExtraBold", size: 34, relativeTo: .largeTitle))
+                .tracking(-0.7)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
