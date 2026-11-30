@@ -23,6 +23,7 @@ import { ACCOUNT_DELETION_PATH, PRIVACY_PATH, accountDeletion, privacyPolicy } f
 import { remoteKeySets, verifyIdToken, type KeySets, type Provider } from "./providers";
 import { devicesOfUsers, pushTo } from "./availability";
 import { runAutomation } from "./autosearch";
+import { DEMO_PATH, demoSignIn } from "./demo";
 import { DEVICES_PATH, registerDevice, unregisterDevice } from "./devices";
 import { ASK_PATH, askSearch } from "./ask";
 import { AI_CONSENT_PATH, setAiConsent } from "./history";
@@ -156,6 +157,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   "/v1/config": { GET: (_request, env) => config(env) },
   [POSTERS_PATH]: { GET: (_request, env, deps) => welcomePosters(env, deps.fetch, deps.now()) },
   "/v1/auth/sign-in": { POST: signIn },
+  [DEMO_PATH]: { POST: (request, env, deps) => demoSignIn(request, env, deps.now()) },
   "/v1/auth/refresh": { POST: refresh },
   "/v1/auth/sign-out": { POST: signOut },
   "/v1/auth/bootstrap": { GET: bootstrapStatus, POST: bootstrap },

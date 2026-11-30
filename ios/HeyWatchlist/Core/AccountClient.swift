@@ -77,6 +77,8 @@ protocol AccountClient: Sendable {
     func completeGoogle(_ attempt: GoogleAttempt, callback: URL) async throws -> IdentityCredential
     /// Une personne inconnue du serveur obtient un compte en attente (`.pending`).
     func signIn(_ credential: IdentityCredential) async throws -> Profile
+    /// Compte de démonstration, avec le code donné aux relecteurs des stores.
+    func signIn(demoCode: String) async throws -> Profile
     /// Toujours réussie : la session locale est effacée même sans réseau.
     func signOut() async
     func deleteAccount(appleAuthorizationCode: String?) async throws

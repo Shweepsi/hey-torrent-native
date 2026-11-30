@@ -613,3 +613,54 @@ async fn the_admin_apk_asks_whether_the_bootstrap_code_still_works() {
         .await;
     assert!(account.admin_claimable().await.unwrap());
 }
+
+#[tokio::test]
+async fn the_demo_code_opens_the_demo_account() {
+    let server = MockServer::start().await;
+    let mut demo = session_body("acces-demo", "refresh-demo", 900);
+    demo["user"] = json!({
+        "id": "demo", "role": "member", "display_name": "Démo", "status": "active", "providers": []
+    });
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/demo"))
+        .and(body_json(json!({ "code": "CODE-DEMO-1234" })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(demo))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let store = Arc::new(MemoryStore::default());
+    let account = Account::new(server.uri(), store.clone()).unwrap();
+
+    // Les espaces autour du code collé sont retirés.
+    let profile = account
+        .sign_in_with_demo_code("  CODE-DEMO-1234 \n".into())
+        .await
+        .unwrap();
+    assert_eq!(profile.access, AccessStatus::Active);
+    assert!(!profile.has_apple);
+    assert!(store.value().unwrap().contains("refresh-demo"));
+}
+
+#[tokio::test]
+async fn a_wrong_or_empty_demo_code_is_refused() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/demo"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(json!({ "error": "forbidden" })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let store = Arc::new(MemoryStore::default());
+    let account = Account::new(server.uri(), store.clone()).unwrap();
+    assert!(matches!(
+        account.sign_in_with_demo_code("FAUX".into()).await,
+        Err(AccountError::Forbidden)
+    ));
+    // Un code vide ne part pas au serveur.
+    assert!(matches!(
+        account.sign_in_with_demo_code("   ".into()).await,
+        Err(AccountError::Forbidden)
+    ));
+    assert_eq!(account.current_user().await, None);
+    assert_eq!(store.value(), None);
+}

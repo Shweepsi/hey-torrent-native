@@ -51,6 +51,9 @@ enum class AccountFailure(@param:StringRes val messageRes: Int) {
     Cancelled(R.string.error_cancelled),
     Server(R.string.error_server),
 
+    /** Code de démonstration refusé, ou démonstration fermée sur ce serveur. */
+    DemoCodeRefused(R.string.error_demo_code),
+
     /** Adresse du serveur absente de cette compilation de l'app. */
     NotConfigured(R.string.error_not_configured),
 
@@ -87,6 +90,9 @@ interface AccountGateway {
 
     /** Une personne inconnue du serveur obtient un compte en attente ([Access.Pending]). */
     suspend fun signIn(credential: IdentityCredential): Profile
+
+    /** Compte de démonstration, avec le code donné aux relecteurs des stores. */
+    suspend fun signInWithDemoCode(code: String): Profile
 
     /** Toujours réussie : la session locale est effacée même sans réseau. */
     suspend fun signOut()

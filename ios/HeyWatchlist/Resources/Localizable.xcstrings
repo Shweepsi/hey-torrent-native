@@ -721,6 +721,18 @@
         }
       }
     },
+    "error.demoCode" : {
+      "comment" : "Code de démonstration refusé.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code de démonstration n’est pas valable."
+          }
+        }
+      }
+    },
     "error.invalidIdentity" : {
       "comment" : "Erreur AccountError.InvalidIdentity.",
       "extractionState" : "manual",
@@ -1701,6 +1713,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HeyWatchlist se connecte au serveur personnel d’un proche, qui vous a invité. Découvrez des films et séries, demandez-les-lui et soyez prévenu quand ils sont disponibles. À votre première connexion, votre proche valide votre accès."
+          }
+        }
+      }
+    },
+    "welcome.demo.body" : {
+      "comment" : "Explication de la feuille du code de démonstration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les personnes qui examinent l’app pour l’App Store ou Google Play : saisissez le code indiqué dans les notes de revue."
+          }
+        }
+      }
+    },
+    "welcome.demo.field" : {
+      "comment" : "Champ du code de démonstration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
+    "welcome.demo.link" : {
+      "comment" : "Lien discret de l’accueil, pour les relecteurs de l’App Store.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’ai un code de démonstration"
+          }
+        }
+      }
+    },
+    "welcome.demo.submit" : {
+      "comment" : "Bouton de la feuille du code de démonstration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter"
+          }
+        }
+      }
+    },
+    "welcome.demo.title" : {
+      "comment" : "Titre de la feuille du code de démonstration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code de démonstration"
           }
         }
       }

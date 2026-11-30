@@ -126,6 +126,17 @@ final class AccountModel {
         }
     }
 
+    /// Compte de démonstration des relecteurs des stores, ouvert par un code.
+    func signIn(demoCode: String) async {
+        guard begin() else { return }
+        do {
+            let profile = try await client.signIn(demoCode: demoCode)
+            state = .signedIn(SignedIn(profile: profile, coreVersion: await client.coreVersion()))
+        } catch {
+            await fail(AccountFailure(error))
+        }
+    }
+
     private func signIn(with credential: IdentityCredential) async {
         guard begin() else { return }
         do {
