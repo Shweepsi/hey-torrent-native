@@ -20,7 +20,7 @@ thiserror = "2"
 # Le runtime est fourni par UniFFI (feature `tokio`, via async-compat) : on
 # n'a besoin ici que de l'API `tokio::runtime::Handle`.
 tokio = { version = "1", default-features = false, features = ["rt"] }
-uniffi = { version = "0.32.2", features = ["tokio"] }
+uniffi = { version = "0.33.0", features = ["tokio"] }
 
 [dev-dependencies]
 tokio = { version = "1", default-features = false, features = ["macros", "rt"] }
