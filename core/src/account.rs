@@ -295,12 +295,26 @@ impl Account {
             .send()
             .await
             .map_err(api::transport_error)?;
-        let signed_in: SignInResponse = api::read(response).await?;
-        let profile = signed_in.user.profile();
-        let mut guard = self.session.lock().await;
-        *guard = Some(self.session_from(signed_in.tokens, signed_in.user));
-        self.persist(guard.as_ref());
-        Ok(profile)
+        self.open_session(response).await
+    }
+
+    /// Connexion au compte de démonstration avec le code que l'administrateur
+    /// donne aux relecteurs d'Apple et de Google (notes de revue), sans compte
+    /// Apple ni Google. [`AccountError::Forbidden`] si le code est refusé ou
+    /// si la démonstration n'est pas ouverte sur ce serveur.
+    pub async fn sign_in_with_demo_code(&self, code: String) -> Result<UserProfile, AccountError> {
+        let code = code.trim();
+        if code.is_empty() {
+            return Err(AccountError::Forbidden);
+        }
+        let response = self
+            .http
+            .post(self.base.join("/v1/auth/demo"))
+            .json(&serde_json::json!({ "code": code }))
+            .send()
+            .await
+            .map_err(api::transport_error)?;
+        self.open_session(response).await
     }
 
     /// Profil à jour depuis le serveur (le prénom, le rôle, l'accès). Renouvelle la
@@ -383,6 +397,16 @@ impl Account {
 }
 
 impl Account {
+    /// Garde la session renvoyée par une connexion et rend le profil.
+    async fn open_session(&self, response: reqwest::Response) -> Result<UserProfile, AccountError> {
+        let signed_in: SignInResponse = api::read(response).await?;
+        let profile = signed_in.user.profile();
+        let mut guard = self.session.lock().await;
+        *guard = Some(self.session_from(signed_in.tokens, signed_in.user));
+        self.persist(guard.as_ref());
+        Ok(profile)
+    }
+
     fn session_from(&self, tokens: TokenPair, user: WireUser) -> Session {
         let lifetime = Duration::from_secs(tokens.access_expires_in).saturating_sub(RENEW_MARGIN);
         Session {

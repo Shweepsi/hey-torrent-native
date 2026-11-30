@@ -7,6 +7,12 @@ export interface Env {
   SESSION_SIGNING_KEY: string;
   /** Code qui crée le compte administrateur tant qu'il n'existe pas. Secret. */
   BOOTSTRAP_CODE?: string;
+  /**
+   * Code donné aux relecteurs d'Apple et de Google (notes de revue) : ouvre le
+   * compte de démonstration (`demo.ts`). 12 caractères au moins, sinon la
+   * démonstration est fermée. Secret.
+   */
+  DEMO_CODE?: string;
   /** Client OAuth « Application Web » de Google : audience des jetons Android. */
   GOOGLE_WEB_CLIENT_ID?: string;
   /** Client OAuth « iOS » de Google : audience des jetons obtenus sur iPhone. */

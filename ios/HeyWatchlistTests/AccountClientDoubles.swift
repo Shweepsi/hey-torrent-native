@@ -4,6 +4,7 @@ import Foundation
 
 extension Profile {
     static let camille = Profile(firstName: "Camille", isAdmin: false, hasApple: true)
+    static let demo = Profile(firstName: "Démo", isAdmin: false, hasApple: false)
     static let camillePending = Profile(firstName: "Camille", isAdmin: false, hasApple: true, access: .pending)
 }
 
@@ -17,6 +18,8 @@ actor FakeAccountClient: AccountClient {
     private let stored: Profile?
     private var refreshResult: Result<Profile, AccountFailure> = .failure(.network)
     private var signInResult: Result<Profile, AccountFailure> = .success(.camillePending)
+    private var demoResult: Result<Profile, AccountFailure> = .success(.demo)
+    private(set) var demoCodes: [String] = []
     private var deleteResult: Result<Void, AccountFailure> = .success(())
     private var googleIosClient = true
     private var consentResult: Result<Profile, AccountFailure> = .failure(.network)
@@ -30,6 +33,7 @@ actor FakeAccountClient: AccountClient {
 
     func set(refresh: Result<Profile, AccountFailure>) { refreshResult = refresh }
     func set(signIn: Result<Profile, AccountFailure>) { signInResult = signIn }
+    func set(demo: Result<Profile, AccountFailure>) { demoResult = demo }
     func set(delete: Result<Void, AccountFailure>) { deleteResult = delete }
     func set(googleIosClient: Bool) { self.googleIosClient = googleIosClient }
     func set(consent: Result<Profile, AccountFailure>) { consentResult = consent }
@@ -56,6 +60,11 @@ actor FakeAccountClient: AccountClient {
 
     func signIn(_ credential: IdentityCredential) async throws -> Profile {
         try signInResult.get()
+    }
+
+    func signIn(demoCode: String) async throws -> Profile {
+        demoCodes.append(demoCode)
+        return try demoResult.get()
     }
 
     func signOut() async { signedOut = true }
