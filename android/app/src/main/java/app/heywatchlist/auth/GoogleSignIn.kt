@@ -9,6 +9,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import app.heywatchlist.core.AccountFailure
 import app.heywatchlist.core.AccountFailureException
 import app.heywatchlist.core.IdentityCredential
+import app.heywatchlist.diagnostics.SignInDiagnostics
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -29,10 +30,12 @@ suspend fun requestGoogleCredential(context: Context, serverClientId: String, no
         // Les services Google signalent aussi par une « annulation » une app mal
         // déclarée chez Google (empreinte SHA-1 ou client OAuth Android absents),
         // juste après le choix du compte : code 16, « Account reauth failed ».
-        val failure = if (error.isGoogleRefusal()) AccountFailure.ProviderUnavailable else AccountFailure.Cancelled
-        throw AccountFailureException(failure, error)
+        if (!error.isGoogleRefusal()) throw AccountFailureException(AccountFailure.Cancelled, error)
+        SignInDiagnostics.record(error)
+        throw AccountFailureException(AccountFailure.ProviderUnavailable, error)
     } catch (error: GetCredentialException) {
         // Pas de compte Google, services Google absents, application mal déclarée…
+        SignInDiagnostics.record(error)
         throw AccountFailureException(AccountFailure.ProviderUnavailable, error)
     }
     val credential = response.credential

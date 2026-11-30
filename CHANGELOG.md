@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.17.4] - 2026-11-30
+## [0.17.8] - 2026-11-30
 
 ### Modifié
 
@@ -24,6 +24,23 @@ récentes sont en tête.
   le journal. Vrais titres ; la CI télécharge leurs affiches par l'API TMDB
   (secret `TMDB_API_KEY`, envoyé par hey-kit ; titres dans
   `tools/store-images/tmdb.txt`), sinon affiches inventées.
+
+## [0.17.6] - 2026-11-30
+
+### Ajouté
+
+- Android : un refus de Google à la connexion est envoyé à Crashlytics comme
+  erreur non fatale (type et message des services Google, sans jeton ni
+  adresse). L'écran ne change pas ; on peut enfin lire la vraie cause d'un
+  échec, par exemple sur la version Google Play.
+
+## [0.17.3] - 2026-11-30
+
+### Ajouté
+
+- Android : l'AAB de publication contient la table des symboles du cœur Rust
+  (`debugSymbolLevel = "SYMBOL_TABLE"`). Google Play n'avertit plus de
+  l'absence de symboles et nomme les fonctions natives dans les plantages.
 
 ## [0.17.2] - 2026-11-30
 
