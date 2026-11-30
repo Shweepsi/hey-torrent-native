@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.17.5] - 2026-11-30
+## [0.17.7] - 2026-11-30
 
 ### Modifié
 
@@ -15,6 +15,15 @@ récentes sont en tête.
   réduit pour ne plus toucher le bord des icônes rondes sur Android.
 - Titre de l'accueil (iPhone et Android) : l'icône à gauche du nom, « Hey »
   dans le bleu de l'icône et « Watchlist » dans la couleur du texte.
+## [0.17.6] - 2026-11-30
+
+### Ajouté
+
+- Android : un refus de Google à la connexion est envoyé à Crashlytics comme
+  erreur non fatale (type et message des services Google, sans jeton ni
+  adresse). L'écran ne change pas ; on peut enfin lire la vraie cause d'un
+  échec, par exemple sur la version Google Play.
+
 ## [0.17.3] - 2026-11-30
 
 ### Ajouté
