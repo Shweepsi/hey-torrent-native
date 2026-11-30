@@ -50,6 +50,10 @@ object StoreData {
     /** [count] titres à partir de [first]. */
     fun titles(first: Int, count: Int = 8): List<Title> = (first until first + count).map(::title)
 
+    /** Recherche avec l'IA : la phrase et les titres proposés. */
+    const val ASK_PHRASE = "Un film ou une série qui fait réfléchir"
+    val askResults: List<Title> = listOf(6, 4, 5, 3, 10, 1).map(::title)
+
     val genres = listOf("Action", "Animation", "Comédie", "Drame", "Science-fiction", "Thriller")
         .mapIndexed { i, name -> Genre(id = i + 1, name = name) }
 

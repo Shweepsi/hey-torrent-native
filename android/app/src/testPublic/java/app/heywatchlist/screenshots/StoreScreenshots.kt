@@ -32,7 +32,8 @@ import org.robolectric.annotation.GraphicsMode
  * ([StoreData]) ; vraies affiches quand la CI les a téléchargées, sinon
  * affiches inventées. Rien de Plex : ni badge ni bouton « Sur Plex », ni
  * rangée Plex, ni Réglages (qui parlent des notifications Plex) ; aucun
- * état de demande (pas d'écran Watchlist) ; aucun écran admin.
+ * état de demande (pas d'écran Watchlist) ; aucun écran admin. L'IA en
+ * avant : « Choisi pour toi » et la recherche avec l'IA.
  * Lancées avec les autres captures (`-Pscreenshots`).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -54,8 +55,9 @@ class StoreScreenshots {
                         shelf to ShelfState.Loaded(StoreData.titles(i * 3 + 1), stale = false)
                     }.toMap(),
                     genres = GenresState.Loaded(StoreData.genres),
-                    // « Pour toi » : tiré de la watchlist, sans Plex ni assistant.
+                    // « Choisi pour toi » par l'IA, sans Plex.
                     personal = mapOf(PersonalRow.ForYou to StoreData.titles(6)),
+                    chosenByAssistant = true,
                 ),
                 onRefresh = {},
                 onRetryShelf = {},
@@ -85,10 +87,15 @@ class StoreScreenshots {
 
     @Test
     fun recherche() = Screenshots.capture(rule, "store-3-recherche") {
+        // Recherche avec l'IA.
         SearchContent(
-            text = "le",
+            text = StoreData.ASK_PHRASE,
             onTextChange = {},
-            state = SearchUiState(query = "le", state = SearchState.Results(StoreData.titles(4, count = 12), nextPage = null)),
+            state = SearchUiState(
+                query = StoreData.ASK_PHRASE,
+                state = SearchState.Results(StoreData.askResults, nextPage = null, byAssistant = true),
+                asked = true,
+            ),
             onBack = {},
             onRetry = {},
             onLoadMore = {},

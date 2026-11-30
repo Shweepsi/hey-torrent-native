@@ -8,6 +8,7 @@ import XCTest
 /// titres ; vraies affiches quand la CI les a téléchargées dans `StoreImages`,
 /// sinon affiches inventées (`tools/store-images`). Rien de
 /// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni Réglages ;
+/// l'IA en avant (« Choisi pour toi », recherche avec l'IA) ;
 /// watchlist vide, donc aucun état de demande. Sans barre d'état : seule la fenêtre de l'app
 /// est dessinée.
 ///
@@ -40,18 +41,20 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     func test3Search() async throws {
-        let tabs = await tabs(.search, query: "le")
+        let tabs = await tabs(.search, ask: StoreData.askPhrase)
         try await capture("store-3-recherche") { tabs }
     }
 
     // MARK: Mise en scène
 
-    private func tabs(_ tab: AppTab, query: String? = nil) async -> StoreTabs {
+    /// `ask` : phrase envoyée à la recherche avec l'IA.
+    private func tabs(_ tab: AppTab, ask: String? = nil) async -> StoreTabs {
         let catalog = await StoreData.catalog()
         var search: SearchModel?
-        if let query {
+        if let ask {
             let model = SearchModel(client: catalog, debounce: .zero)
-            model.query = query
+            model.query = ask
+            model.askAssistant()
             search = model
         }
         return StoreTabs(
@@ -165,6 +168,10 @@ private enum StoreData {
         )
     }
 
+    /// Recherche avec l'IA : la phrase et les titres proposés.
+    static let askPhrase = "Un film ou une série qui fait réfléchir"
+    static let askResults = [6, 4, 5, 3, 10, 1]
+
     static func list(from first: Int, count: Int = 8) -> TitleList {
         TitleList(items: (first..<first + count).map(title), totalPages: 1, stale: false)
     }
@@ -202,9 +209,15 @@ private enum StoreData {
             ["Action", "Animation", "Comédie", "Drame", "Science-fiction", "Thriller"]
                 .enumerated().map { TitleGenre(id: $0.offset + 1, name: $0.element) }
         ))
-        // « Pour toi » vient de la watchlist ; rien de Plex.
+        // « Choisi pour toi » par l'IA ; rien de Plex.
         await client.set(personal: { row in
-            row == .forYou ? list(from: 6) : TitleList(items: [], totalPages: 1, stale: false)
+            guard row == .forYou else { return TitleList(items: [], totalPages: 1, stale: false) }
+            var picks = list(from: 6)
+            picks.byAssistant = true
+            return picks
+        })
+        await client.set(ask: { _ in
+            TitleList(items: askResults.map(title), totalPages: 1, stale: false)
         })
         await client.set(search: { _, _ in list(from: 4, count: 12) })
         await client.set(sheet: { ref in sheet(ref) })

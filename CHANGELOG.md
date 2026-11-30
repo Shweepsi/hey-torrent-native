@@ -15,8 +15,9 @@ récentes sont en tête.
 
 ### Ajouté
 
-- Captures des fiches Google Play et App Store : Découvrir, fiche d'une
-  série, recherche, et accueil sur Android. Rien de Plex, aucun état de
+- Captures des fiches Google Play et App Store : Découvrir avec « Choisi
+  pour toi » par l'IA, fiche d'une série, recherche avec l'IA, et accueil
+  sur Android. Rien de Plex, aucun état de
   demande, aucun écran admin : `StoreScreenshots` (Android, 1242 × 2484,
   thème clair) et `StoreScreenshotTests` (iPhone 6,9 pouces, sans barre
   d'état), lancées à la main par la CI, qui les écrit en pleine taille dans
