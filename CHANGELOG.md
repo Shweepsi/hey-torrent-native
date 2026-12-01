@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.3] - 2026-12-01
+
+### Corrigé
+
+- iPhone, d'après la première capture de la 0.18.2 en thème clair : le titre
+  du carrousel repose de nouveau sur un dégradé sombre avec un texte clair,
+  comme sur Android (il passait sur un voile clair, l'image semblait délavée).
+  Point actif du carrousel en bleu ; pastilles de genre, cartes et filets avec
+  le verre blanc et le filet d'Android ; titres des rangées à la taille et à la
+  graisse d'Android.
+
 ## [0.18.2] - 2026-12-01
 
 L'iPhone s'aligne sur Android, qui sert désormais de référence, avec les

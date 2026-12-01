@@ -84,7 +84,7 @@ struct DiscoverView: View {
     private var genreSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("discover.genres")
-                .font(.title2.bold())
+                .font(.title3.weight(.semibold))
                 .padding(.horizontal, 20)
                 .accessibilityAddTraits(.isHeader)
             switch model.genres {
@@ -115,7 +115,7 @@ private struct ShelfRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.title2.bold())
+                .font(.title3.weight(.semibold))
                 .padding(.horizontal, 20)
                 .accessibilityAddTraits(.isHeader)
             switch state {
@@ -143,7 +143,7 @@ private struct GenrePills: View {
                         Text(verbatim: genre.name)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 20)
                             .frame(minHeight: 44)
                             .background(HeyTheme.fill, in: Capsule())
                             .overlay { Capsule().strokeBorder(HeyTheme.stroke, lineWidth: 1) }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Carrousel de tête de Découvrir : les premiers titres tendance, avec leur
-/// fond d'écran. Le texte repose sur une bande sombre presque opaque, jamais
-/// sur l'image.
+/// fond d'écran. Le texte repose sur un dégradé sombre dans les deux thèmes,
+/// comme Android, jamais directement sur l'image.
 struct HeroCarousel: View {
     let titles: [Title]
     let zoom: Namespace.ID
@@ -43,10 +43,10 @@ struct HeroCarousel: View {
             HStack(spacing: 6) {
                 ForEach(titles) { title in
                     let active = title.ref == (current ?? titles.first?.ref)
-                    // Le point de la page affichée s'allonge, comme sur Android.
+                    // Le point de la page affichée s'allonge, en bleu, comme sur Android.
                     Capsule()
-                        .fill(Color.primary.opacity(active ? 0.95 : 0.3))
-                        .frame(width: active ? 18 : 7, height: 7)
+                        .fill(active ? HeyTheme.primary : Color.secondary.opacity(0.5))
+                        .frame(width: active ? 20 : 6, height: 6)
                 }
             }
             .accessibilityHidden(true)
@@ -60,11 +60,6 @@ private struct HeroCard: View {
 
     private let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
-    /// Voile sombre sous le texte. À 85 % ou plus, le blanc du titre garde
-    /// plus de 13:1 et le sous-titre (gris à 60 %) plus de 5:1 même sur un fond
-    /// d'écran entièrement blanc : DESIGN.md, règle 3 (3:1 pour le gros texte,
-    /// 4,5:1 sinon). Calcul WCAG, sans rendu : à contrôler sur une image claire.
-    private static let scrim = HeyTheme.background.opacity(0.88)
 
     var body: some View {
         let route = TitleRoute(title, in: "hero")
@@ -72,6 +67,7 @@ private struct HeroCard: View {
             Color.clear
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .overlay { RemoteImage(url: title.backdropURL) }
+                .overlay { scrim }
                 .overlay(alignment: .bottom) { caption }
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
@@ -81,34 +77,42 @@ private struct HeroCard: View {
         .buttonStyle(.plain)
     }
 
-    /// Un fondu vers une bande presque opaque, puis le texte posé sur la bande :
-    /// la bande suit la taille du texte (Dynamic Type), pas une fraction de la
-    /// carte, donc le texte n'est jamais sur une image à peine assombrie.
+    /// Le dégradé sombre d'Android (transparent, 55 %, 92 %), sur les 70 % du
+    /// bas, en clair comme en sombre ; le texte est clair. Sous le texte, le
+    /// voile atteint au moins 55 % : le blanc reste lisible sur une image claire
+    /// (DESIGN.md, règle 3), à contrôler sur appareil.
     private var caption: some View {
-        VStack(spacing: 0) {
-            LinearGradient(
-                colors: [HeyTheme.background.opacity(0), Self.scrim],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 40)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title.name)
-                    .font(.title2.bold())
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: 12) {
-                    Text(verbatim: title.caption)
-                        .foregroundStyle(.secondary)
-                    RatingLabel(title: title, font: .subheadline)
-                }
-                .font(.subheadline)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: title.name)
+                .font(.title2.bold())
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            HStack(spacing: 12) {
+                Text(verbatim: title.caption)
+                RatingLabel(title: title, font: .subheadline)
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Self.scrim)
+            .font(.subheadline)
+        }
+        .foregroundStyle(HeyTheme.onScrim)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var scrim: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: HeyTheme.scrim.opacity(0), location: 0),
+                        .init(color: HeyTheme.scrim.opacity(0.55), location: 0.45),
+                        .init(color: HeyTheme.scrim.opacity(0.92), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: proxy.size.height * 0.7)
+            }
         }
     }
 }
