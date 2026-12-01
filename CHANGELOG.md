@@ -5,6 +5,18 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.4] - 2026-12-01
+
+### Modifié
+
+- Android, conventions du système : retour prédictif (pendant le geste
+  retour, l'écran précédent apparaît en suivant le doigt) ; appui long sur une
+  affiche pour l'ajouter à la watchlist (film pas encore sur Plex) ou l'en
+  retirer, comme sur iPhone ; politique de confidentialité ouverte dans un
+  onglet Custom Tabs, sans quitter l'app ; le retour depuis Watchlist ou
+  Réglages revient à Découvrir avant de quitter l'app ; retour haptique quand
+  un titre entre dans la watchlist ou en sort.
+
 ## [0.18.3] - 2026-12-01
 
 ### Corrigé

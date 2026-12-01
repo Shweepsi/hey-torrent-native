@@ -12,6 +12,8 @@ compose = "1.9.4"
 activity = "1.11.0"
 lifecycle = "2.9.4"
 coroutines = "1.10.2"
+# Pages web (politique de confidentialité) ouvertes dans l'app : Custom Tabs.
+browser = "1.8.0"
 haze = "1.7.1"
 jna = "5.18.1"
 # Connexion Google par le Credential Manager du système.
@@ -37,6 +39,7 @@ robolectric = "4.16.1"
 roborazzi = "1.79.0"
 
 [libraries]
+androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }

@@ -29,14 +29,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -85,6 +89,7 @@ fun WatchlistPanel(
     plexLink: PlexLinks? = null,
     loading: Boolean = false,
 ) {
+    WatchlistHaptics(inList = entry != null)
     if (loading) {
         LoadingPanel(title, entry, busy, onRemove, modifier)
         return
@@ -444,5 +449,21 @@ private fun ChoiceRow(label: String, checked: Boolean, onToggle: () -> Unit) {
             if (checked) HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.onPrimary, iconSize = 18.dp)
         }
         HeyText(text = label, modifier = Modifier.weight(1f))
+    }
+}
+
+/**
+ * Retour haptique d'Android quand le titre entre dans la watchlist (confirmation)
+ * ou en sort (léger) ; rien à l'ouverture de la fiche.
+ */
+@Composable
+private fun WatchlistHaptics(inList: Boolean) {
+    val haptics = LocalHapticFeedback.current
+    var known by remember { mutableStateOf(inList) }
+    LaunchedEffect(inList) {
+        if (inList != known) {
+            haptics.performHapticFeedback(if (inList) HapticFeedbackType.Confirm else HapticFeedbackType.ContextClick)
+            known = inList
+        }
     }
 }
