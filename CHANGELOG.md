@@ -16,6 +16,12 @@ récentes sont en tête.
   le verre blanc et le filet d'Android. Le grand titre et la typographie
   restent ceux d'iOS.
 
+### Ajouté
+
+- iPhone, finitions natives : appui long sur une affiche pour l'aperçu et les
+  raccourcis « Ajouter à ma watchlist » (films) ou « Retirer de ma watchlist » ;
+  retour haptique à l'ajout, au retrait et quand la watchlist échoue.
+
 ## [0.18.2] - 2026-12-01
 
 L'iPhone s'aligne sur Android, qui sert désormais de référence, avec les

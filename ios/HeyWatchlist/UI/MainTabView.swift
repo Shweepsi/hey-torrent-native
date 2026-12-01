@@ -77,6 +77,9 @@ struct MainTabView: View {
             }
         }
         .animation(.snappy, value: watchlist.message)
+        .sensoryFeedback(.error, trigger: watchlist.message) { _, failure in
+            failure != nil && failure != .signedOut
+        }
     }
 }
 

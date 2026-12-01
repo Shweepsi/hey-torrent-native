@@ -25,6 +25,10 @@ struct WatchlistSection: View {
 
     var body: some View {
         requestArea
+        // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
+        .sensoryFeedback(trigger: entry != nil) { was, now in
+            was == now ? nil : (now ? .success : .impact(weight: .light))
+        }
         .sheet(isPresented: $picking) {
             SeasonPickerSheet(seasons: choices, initial: entry?.seasons) { chosen in
                 picking = false
