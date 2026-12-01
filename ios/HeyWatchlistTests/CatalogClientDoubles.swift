@@ -117,6 +117,10 @@ actor FakeCatalogClient: CatalogClient {
     private var seasonHandler: SeasonHandler = { _, number in .sample(number) }
     private var askHandler: AskHandler = { _ in .sample([7, 8]) }
     private var plexLinks: [TitleRef: URL] = [:]
+    /// Copies gardées sur l'appareil ; rien par défaut.
+    private var keptShelves: [DiscoverShelf: TitleList] = [:]
+    private var keptGenreList: [TitleGenre]?
+    private var keptRecent: TitleList?
 
     private(set) var shelfCalls: [DiscoverShelf] = []
     private(set) var genreCalls: [TitleKind] = []
@@ -136,6 +140,13 @@ actor FakeCatalogClient: CatalogClient {
     func set(season: @escaping SeasonHandler) { seasonHandler = season }
     func set(ask: @escaping AskHandler) { askHandler = ask }
     func set(plexLink: URL?, for ref: TitleRef) { plexLinks[ref] = plexLink }
+    func set(kept: TitleList?, for shelf: DiscoverShelf) { keptShelves[shelf] = kept }
+    func set(keptGenres: [TitleGenre]?) { keptGenreList = keptGenres }
+    func set(keptRecentlyOnPlex: TitleList?) { keptRecent = keptRecentlyOnPlex }
+
+    func keptShelf(_ shelf: DiscoverShelf) async -> TitleList? { keptShelves[shelf] }
+    func keptGenres(of kind: TitleKind) async -> [TitleGenre]? { keptGenreList }
+    func keptRecentlyOnPlex() async -> TitleList? { keptRecent }
 
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList {
         shelfCalls.append(shelf)

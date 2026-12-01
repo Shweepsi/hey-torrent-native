@@ -149,6 +149,19 @@ interface CatalogGateway {
     /** Genres de films ou de séries, en français. */
     suspend fun genres(kind: MediaKind): List<Genre>
 
+    /**
+     * Première page d'une liste telle qu'elle est gardée sur l'appareil, sans
+     * appel réseau : affichée tout de suite, puis remplacée par [shelf].
+     * `null` : rien de gardé. Jamais d'échec.
+     */
+    suspend fun cachedShelf(shelf: Shelf): TitlePage?
+
+    /** Comme [cachedShelf], pour les genres. */
+    suspend fun cachedGenres(kind: MediaKind): List<Genre>?
+
+    /** Comme [cachedShelf], pour [recentlyAdded]. */
+    suspend fun cachedRecentlyAdded(): TitlePage?
+
     /** Titres d'un genre, du plus populaire au moins populaire. */
     suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage
 

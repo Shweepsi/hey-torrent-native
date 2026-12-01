@@ -155,6 +155,13 @@ facile.
   si l'échec est réseau, service indisponible ou erreur du serveur, l'entrée
   périmée est servie avec `stale = true` (bandeau discret). Élagage à 30 jours
   et 400 entrées.
+- **Découvrir s'affiche d'abord depuis l'appareil** (v0.18.0, demandé par le
+  propriétaire après l'audit de performance du 1er décembre 2026) : à
+  l'ouverture, les rangées, les genres et « Arrivé récemment » sont rendus
+  tels que gardés, quel que soit leur âge (`Catalog::cached_shelf` et
+  voisines, sans réseau), puis la lecture normale les remplace. « Pour toi »
+  reste hors de l'appareil. Le cœur demande des réponses compressées et parle
+  HTTP/2 (options `gzip`, `brotli`, `http2` de `reqwest`).
 - **Genres de séries** : l'interface passe toujours un identifiant de genre
   de film ; le cœur le traduit en genre de série par une table fixe (Action et
   Aventure vers « Action & Adventure », etc.) et renvoie une page vide quand

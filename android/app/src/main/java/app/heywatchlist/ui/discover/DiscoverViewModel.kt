@@ -10,6 +10,7 @@ import app.heywatchlist.core.CatalogResult
 import app.heywatchlist.core.ForYou
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
+import app.heywatchlist.core.Title
 import app.heywatchlist.core.attempt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,9 @@ import kotlinx.coroutines.launch
  * autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
  * Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Il vit autant que l'activité, donc les données survivent au
  * changement d'onglet et à la rotation.
+ *
+ * À l'ouverture, ce que l'appareil a gardé de la dernière fois s'affiche tout
+ * de suite ; la lecture du serveur le remplace ensuite, sans squelette.
  */
 class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     private val _uiState = MutableStateFlow(DiscoverUiState())
@@ -72,6 +76,9 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     private fun loadPersonal(row: PersonalRow): Job {
         personalJobs[row]?.cancel()
         val job = viewModelScope.launch {
+            if (row == PersonalRow.RecentlyOnPlex && row !in _uiState.value.personal) {
+                catalog.cachedRecentlyAdded()?.let { kept -> setPersonal(row, kept.items) }
+            }
             val read = attempt {
                 when (row) {
                     PersonalRow.ForYou -> catalog.forYou()
@@ -80,31 +87,34 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
             }
             // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
             if (read is CatalogResult.Success) {
-                val titles = read.value.titles.items.distinctBy { it.key }
-                _uiState.update {
-                    it.copy(
-                        personal = it.personal + (row to titles),
-                        chosenByAssistant = if (row == PersonalRow.ForYou) read.value.byAssistant else it.chosenByAssistant,
-                    )
-                }
+                setPersonal(row, read.value.titles.items)
+                if (row == PersonalRow.ForYou) _uiState.update { it.copy(chosenByAssistant = read.value.byAssistant) }
             }
         }
         personalJobs[row] = job
         return job
     }
 
+    private fun setPersonal(row: PersonalRow, titles: List<Title>) {
+        _uiState.update { it.copy(personal = it.personal + (row to titles.distinctBy { title -> title.key })) }
+    }
+
     private fun loadShelf(shelf: Shelf): Job {
         shelfJobs[shelf]?.cancel()
-        val previous = _uiState.value.shelf(shelf)
-        if (previous !is ShelfState.Loaded) setShelf(shelf, ShelfState.Loading)
+        if (_uiState.value.shelf(shelf) !is ShelfState.Loaded) setShelf(shelf, ShelfState.Loading)
         val job = viewModelScope.launch {
+            if (_uiState.value.shelf(shelf) !is ShelfState.Loaded) {
+                catalog.cachedShelf(shelf)?.let { kept ->
+                    setShelf(shelf, ShelfState.Loaded(kept.items.distinctBy { it.key }, stale = false))
+                }
+            }
             val next = when (val result = attempt { catalog.shelf(shelf, FIRST_PAGE) }) {
                 is CatalogResult.Success ->
                     ShelfState.Loaded(result.value.items.distinctBy { it.key }, result.value.stale)
 
                 // Un échec ne remplace pas ce qui est déjà affiché.
                 is CatalogResult.Failure ->
-                    if (previous is ShelfState.Loaded) previous else ShelfState.Failed(result.failure)
+                    _uiState.value.shelf(shelf).takeIf { it is ShelfState.Loaded } ?: ShelfState.Failed(result.failure)
             }
             setShelf(shelf, next)
         }
@@ -118,13 +128,17 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
 
     private fun loadGenres(): Job {
         genresJob?.cancel()
-        val previous = _uiState.value.genres
-        if (previous !is GenresState.Loaded) _uiState.update { it.copy(genres = GenresState.Loading) }
+        if (_uiState.value.genres !is GenresState.Loaded) _uiState.update { it.copy(genres = GenresState.Loading) }
         val job = viewModelScope.launch {
+            if (_uiState.value.genres !is GenresState.Loaded) {
+                catalog.cachedGenres(MediaKind.Movie)?.let { kept ->
+                    _uiState.update { it.copy(genres = GenresState.Loaded(kept.distinctBy { genre -> genre.id })) }
+                }
+            }
             val next = when (val result = attempt { catalog.genres(MediaKind.Movie) }) {
                 is CatalogResult.Success -> GenresState.Loaded(result.value.distinctBy { it.id })
                 is CatalogResult.Failure ->
-                    if (previous is GenresState.Loaded) previous else GenresState.Failed(result.failure)
+                    _uiState.value.genres.takeIf { it is GenresState.Loaded } ?: GenresState.Failed(result.failure)
             }
             _uiState.update { it.copy(genres = next) }
         }
