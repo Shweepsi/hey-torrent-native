@@ -63,14 +63,16 @@ pub enum UserRole {
     Member,
 }
 
-/// Accès du compte à l'app, décidé par l'administrateur.
+/// Accès du compte à l'app. Tout nouveau compte est actif ; l'administrateur
+/// peut le bloquer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum AccessStatus {
     /// Accès accordé : l'app entière.
     Active,
-    /// Nouveau compte, en attente de l'administrateur : écran d'attente.
+    /// Compte en attente : n'existe plus depuis l'ouverture à tous, sauf pour
+    /// un état inconnu (version future du serveur), traité comme une attente.
     Pending,
-    /// Accès refusé ou retiré.
+    /// Compte bloqué par l'administrateur.
     Refused,
 }
 
@@ -82,6 +84,10 @@ pub struct UserProfile {
     pub display_name: Option<String>,
     pub role: UserRole,
     pub access: AccessStatus,
+    /// Compte associé par l'administrateur (mode Plex) : sa watchlist fait des
+    /// demandes, il voit « Sur Plex » et reçoit les notifications. Faux :
+    /// compte libre, watchlist personnelle, rien de Plex.
+    pub plex_mode: bool,
     /// Compte rattaché à Apple : sa suppression demande de révoquer Apple.
     pub has_apple: bool,
     /// L'administrateur a relié ce compte à un compte Plex : son historique

@@ -173,7 +173,7 @@ async fn adding_a_movie_creates_its_request_on_the_server() {
     assert_eq!(snapshot.items.len(), 1);
     let item = &snapshot.items[0];
     assert_eq!((item.tmdb_id, item.pending), (603, false));
-    assert_eq!(item.status, RequestStatus::Requested);
+    assert_eq!(item.status, Some(RequestStatus::Requested));
     // L'affiche vient du serveur, à la taille des listes.
     assert_eq!(
         item.poster_url.as_deref(),
@@ -211,7 +211,7 @@ async fn a_series_sends_the_chosen_seasons() {
         .await
         .unwrap();
     assert_eq!(snapshot.items[0].seasons, Some(vec![1, 2]));
-    assert_eq!(snapshot.items[0].status, RequestStatus::InProgress);
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::InProgress));
 }
 
 #[tokio::test]
@@ -251,7 +251,7 @@ async fn offline_changes_wait_in_the_queue_and_leave_when_the_network_returns() 
     assert_eq!(snapshot.items.len(), 1);
     assert!(snapshot.items[0].pending);
     assert_eq!(snapshot.items[0].title, "Matrix");
-    assert_eq!(snapshot.items[0].status, RequestStatus::Requested);
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::Requested));
     drop(watchlist);
 
     // Au lancement suivant, le réseau est revenu : la file part.
@@ -401,7 +401,7 @@ async fn removing_a_title_deletes_it_on_the_server() {
         .await;
     let watchlist = Watchlist::new(account, None);
     let snapshot = watchlist.refresh().await.unwrap();
-    assert_eq!(snapshot.items[0].status, RequestStatus::Available);
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::Available));
     drop(list_mock);
 
     Mock::given(method("DELETE"))

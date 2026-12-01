@@ -84,9 +84,14 @@ pub struct Member {
     pub display_name: Option<String>,
     /// Adresse vérifiée par Apple ou Google, pour reconnaître la personne.
     pub email: Option<String>,
+    /// `Refused` : compte bloqué.
     pub access: AccessStatus,
     pub is_admin: bool,
-    /// Création du compte (la demande d'accès), en secondes Unix.
+    /// Compte associé (mode Plex) : sa watchlist fait des demandes. Faux :
+    /// compte libre, watchlist personnelle.
+    #[uniffi(default = true)]
+    pub plex_mode: bool,
+    /// Création du compte, en secondes Unix.
     pub created_at: i64,
     /// Dernière décision de l'administrateur.
     pub status_changed_at: Option<i64>,
@@ -126,7 +131,7 @@ pub struct PlexAccount {
     pub name: String,
 }
 
-/// Adresse acceptée d'avance : son compte sera actif dès sa création.
+/// Adresse associée d'avance : son compte sera en mode Plex dès sa création.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AllowedEmail {
     pub email: String,
@@ -227,6 +232,9 @@ struct WireMember {
     role: String,
     display_name: Option<String>,
     status: String,
+    /// Absent d'un serveur d'avant l'ouverture à tous : tout compte était du cercle.
+    #[serde(default = "in_circle")]
+    plex_mode: bool,
     email: Option<String>,
     #[serde(default)]
     created_at: i64,
@@ -253,6 +261,10 @@ struct WireMember {
     picks_at: Option<i64>,
 }
 
+fn in_circle() -> bool {
+    true
+}
+
 impl WireMember {
     fn into_member(self) -> Option<Member> {
         let access = match self.status.as_str() {
@@ -267,6 +279,7 @@ impl WireMember {
             email: self.email.filter(|e| !e.trim().is_empty()),
             access,
             is_admin: self.role == "admin",
+            plex_mode: self.plex_mode,
             created_at: self.created_at,
             status_changed_at: self.status_changed_at,
             plex_account: self.plex_account_id.map(|id| PlexAccount {
@@ -317,6 +330,12 @@ struct WireAllowedEmail {
 #[derive(Deserialize)]
 struct AllowedEmailsBody {
     emails: Vec<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+struct AssociatedBody {
+    #[serde(default)]
+    requests: u32,
 }
 
 #[derive(Deserialize)]
@@ -503,7 +522,7 @@ pub(crate) async fn save_settings(account: &Account, stored: &str) -> Result<(),
     .map(|_| ())
 }
 
-/// Comptes : ceux en attente d'abord.
+/// Comptes, les plus récents d'abord.
 pub(crate) async fn members(account: &Account) -> Result<Vec<Member>, AdminError> {
     let bytes = call(account, reqwest::Method::GET, "/v1/admin/members", None).await?;
     let body: MembersBody = serde_json::from_slice(&bytes).map_err(|_| AdminError::Unexpected)?;
@@ -515,7 +534,7 @@ pub(crate) async fn members(account: &Account) -> Result<Vec<Member>, AdminError
         .collect())
 }
 
-/// Accepte (`granted`) ou refuse l'accès d'un compte.
+/// Débloque (`granted`) ou bloque un compte.
 pub(crate) async fn decide(account: &Account, id: &str, granted: bool) -> Result<(), AdminError> {
     let verb = if granted { "approve" } else { "refuse" };
     let target = format!("/v1/admin/members/{}/{verb}", path_id(id)?);
@@ -527,6 +546,29 @@ pub(crate) async fn decide(account: &Account, id: &str, granted: bool) -> Result
     )
     .await
     .map(|_| ())
+}
+
+/// Associe (`on`, mode Plex) ou dissocie un compte. Rend le nombre d'entrées
+/// de sa watchlist devenues des demandes (0 pour une dissociation).
+pub(crate) async fn set_plex_mode(
+    account: &Account,
+    id: &str,
+    on: bool,
+) -> Result<u32, AdminError> {
+    let verb = if on { "associate" } else { "dissociate" };
+    let target = format!("/v1/admin/members/{}/{verb}", path_id(id)?);
+    let bytes = call(
+        account,
+        reqwest::Method::POST,
+        &target,
+        Some(&serde_json::json!({})),
+    )
+    .await?;
+    if !on {
+        return Ok(0);
+    }
+    // Une réponse illisible n'annule pas l'association déjà faite.
+    Ok(serde_json::from_slice::<AssociatedBody>(&bytes).map_or(0, |b| b.requests))
 }
 
 pub(crate) async fn allowed_emails(account: &Account) -> Result<Vec<AllowedEmail>, AdminError> {

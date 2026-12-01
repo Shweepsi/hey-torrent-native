@@ -244,6 +244,10 @@ pub(crate) struct WireUser {
     /// validation des comptes, où tout compte était actif.
     #[serde(default)]
     pub status: Option<String>,
+    /// Absent d'un serveur d'avant l'ouverture à tous, où tout compte actif
+    /// était du cercle : mode Plex.
+    #[serde(default = "plex_mode_by_default")]
+    pub plex_mode: bool,
     /// Absents d'un serveur d'avant l'historique Plex : ni lien ni accord.
     #[serde(default)]
     pub plex_linked: bool,
@@ -257,6 +261,10 @@ pub(crate) struct WireUser {
     pub email: Option<String>,
     #[serde(default)]
     pub plex_account_name: Option<String>,
+}
+
+fn plex_mode_by_default() -> bool {
+    true
 }
 
 /// Texte non vide, sans espaces autour.
@@ -276,6 +284,7 @@ impl WireUser {
                 .clone()
                 .filter(|name| !name.trim().is_empty()),
             has_apple: self.providers.iter().any(|p| p == "apple"),
+            plex_mode: self.plex_mode,
             plex_linked: self.plex_linked,
             ai_consent: self.ai_consent,
             ai_consent_answered: self.ai_consent_answered,
@@ -475,6 +484,7 @@ mod tests {
             display_name: Some("  ".into()),
             providers: vec!["google".into()],
             status: None,
+            plex_mode: true,
             plex_linked: false,
             ai_consent: false,
             ai_consent_answered: false,
@@ -500,6 +510,7 @@ mod tests {
             display_name: None,
             providers: vec![],
             status: Some(status.into()),
+            plex_mode: false,
             plex_linked: true,
             ai_consent: false,
             ai_consent_answered: true,
@@ -513,5 +524,23 @@ mod tests {
         assert_eq!(with("pending").profile().access, AccessStatus::Pending);
         assert_eq!(with("refused").profile().access, AccessStatus::Refused);
         assert_eq!(with("suspended").profile().access, AccessStatus::Pending);
+    }
+
+    #[test]
+    fn plex_mode_is_read_and_absent_means_the_circle() {
+        let read = |body: &str| {
+            serde_json::from_str::<WireUser>(body)
+                .unwrap()
+                .profile()
+                .plex_mode
+        };
+        assert!(!read(
+            r#"{"id":"u","role":"member","display_name":null,"plex_mode":false}"#
+        ));
+        assert!(read(
+            r#"{"id":"u","role":"member","display_name":null,"plex_mode":true}"#
+        ));
+        // Serveur d'avant l'ouverture à tous : tout compte actif était du cercle.
+        assert!(read(r#"{"id":"u","role":"member","display_name":null}"#));
     }
 }
