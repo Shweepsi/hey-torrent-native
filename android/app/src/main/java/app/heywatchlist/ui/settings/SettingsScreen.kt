@@ -1,9 +1,9 @@
 package app.heywatchlist.ui.settings
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -239,7 +239,10 @@ private fun ProfileBadge(name: String?) {
     }
 }
 
-/** Ouvre la politique de confidentialité dans le navigateur du système. */
+/**
+ * Ouvre la politique de confidentialité dans un onglet du navigateur posé sur
+ * l'app (Custom Tabs, convention Android) : « retour » ramène aux Réglages.
+ */
 @Composable
 private fun PrivacyButton(url: String) {
     val context = LocalContext.current
@@ -248,7 +251,7 @@ private fun PrivacyButton(url: String) {
         text = stringResource(R.string.settings_privacy),
         onClick = {
             try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             }

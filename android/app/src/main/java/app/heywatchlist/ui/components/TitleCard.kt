@@ -1,8 +1,9 @@
 package app.heywatchlist.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
+import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Title
 import app.heywatchlist.ui.theme.HeyTheme
 
@@ -36,12 +42,22 @@ const val POSTER_ASPECT_RATIO = 2f / 3f
 @Composable
 fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, caption: String? = null) {
     val press = rememberPress()
+    val shortcut = LocalPosterShortcuts.current?.shortcutFor(title)
+    var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .pressScale(press)
             // Pas de découpe arrondie sur toute la carte : ses coins rognaient la légende
             // sous l'affiche. L'enfoncement suffit comme retour au toucher.
-            .clickable(interactionSource = press.interaction, indication = null, role = Role.Button, onClick = onClick),
+            // Appui long (avec vibration) : raccourci de la watchlist, s'il y en a un.
+            .combinedClickable(
+                interactionSource = press.interaction,
+                indication = null,
+                role = Role.Button,
+                onLongClickLabel = shortcut?.let { stringResource(it.label) },
+                onLongClick = shortcut?.let { { menuOpen = true } },
+                onClick = onClick,
+            ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
@@ -83,9 +99,68 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
             }
         }
     }
+    if (menuOpen && shortcut != null) {
+        PosterShortcutSheet(title = title, shortcut = shortcut, onDismiss = { menuOpen = false })
+    }
 }
 
 private val LegendGap = 2.dp
+
+/** Raccourci de l'appui long sur une affiche. */
+enum class PosterShortcut(@StringRes val label: Int) {
+    Add(R.string.watchlist_add),
+    Remove(R.string.watchlist_remove_long),
+}
+
+/**
+ * Raccourcis de la watchlist depuis une affiche, fournis par l'écran
+ * principal : retirer un titre déjà demandé, ou ajouter un film pas encore sur
+ * Plex. Une série se demande depuis sa fiche (choix des saisons).
+ */
+class PosterShortcuts(
+    private val inWatchlist: Set<String>,
+    val onAdd: (Title) -> Unit,
+    val onRemove: (Title) -> Unit,
+) {
+    fun shortcutFor(title: Title): PosterShortcut? = when {
+        title.key in inWatchlist -> PosterShortcut.Remove
+        title.kind == MediaKind.Movie && !title.onPlex -> PosterShortcut.Add
+        else -> null
+    }
+}
+
+/** Absents (aperçus, captures), l'appui long ne fait rien. */
+val LocalPosterShortcuts = compositionLocalOf<PosterShortcuts?> { null }
+
+/**
+ * Menu de l'appui long : feuille du bas, à portée du pouce, avec le nom du
+ * titre et son raccourci.
+ */
+@Composable
+private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismiss: () -> Unit) {
+    val shortcuts = LocalPosterShortcuts.current ?: return
+    HeySheet(title = title.title, onDismiss = onDismiss) {
+        HeyButton(
+            text = stringResource(shortcut.label),
+            onClick = {
+                when (shortcut) {
+                    PosterShortcut.Add -> shortcuts.onAdd(title)
+                    PosterShortcut.Remove -> shortcuts.onRemove(title)
+                }
+                onDismiss()
+            },
+            kind = if (shortcut == PosterShortcut.Add) HeyButtonKind.Primary else HeyButtonKind.Danger,
+            icon = if (shortcut == PosterShortcut.Add) HeyIcons.Plus else null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        HeyButton(
+            text = stringResource(R.string.poster_menu_cancel),
+            onClick = onDismiss,
+            kind = HeyButtonKind.Link,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
 /**
  * Clés ([Title.key]) des titres demandés par la personne et pas encore

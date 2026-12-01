@@ -2,15 +2,20 @@ package app.heywatchlist.ui.main
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.ExperimentalTransitionApi
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -63,8 +68,10 @@ import app.heywatchlist.ui.components.BottomFade
 import app.heywatchlist.ui.components.GlassTab
 import app.heywatchlist.ui.components.GlassTabBar
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.LocalPosterShortcuts
 import app.heywatchlist.ui.components.LocalTabBarSpace
 import app.heywatchlist.ui.components.LocalWaitingTitles
+import app.heywatchlist.ui.components.PosterShortcuts
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.discover.DetailScreen
 import app.heywatchlist.ui.discover.DetailViewModel
@@ -82,6 +89,9 @@ import app.heywatchlist.ui.settings.SettingsScreen
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistScreen
 import app.heywatchlist.ui.watchlist.WatchlistViewModel
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Les trois onglets de l'app. */
 enum class Tab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
@@ -103,6 +113,8 @@ enum class Tab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
  * glisse et s'efface en découvrant celui du dessous, déjà en place. Jamais de
  * passage par le décor seul entre les deux.
  */
+// Retour prédictif : transition pilotée par le geste (SeekableTransitionState).
+@OptIn(ExperimentalTransitionApi::class, ExperimentalAnimationApi::class)
 @Composable
 fun MainScreen(
     state: AccountUiState.SignedIn,
@@ -140,6 +152,14 @@ fun MainScreen(
             .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }
             .mapTo(mutableSetOf()) { it.key }
     }
+    // Appui long sur une affiche : ajouter ou retirer de la watchlist, comme sur iPhone.
+    val shortcuts = remember(watchlistState.entries, watchlist) {
+        PosterShortcuts(
+            inWatchlist = watchlistState.entries.mapTo(mutableSetOf()) { it.key },
+            onAdd = { watchlist.add(it, seasons = null) },
+            onRemove = { watchlist.remove(it.kind, it.id) },
+        )
+    }
     // Un écran quitté ne garde pas son état sauvegardé (défilement, saisie) : sans cela il s'accumulerait.
     val openIds = remember { mutableSetOf<String>() }
     LaunchedEffect(stack) {
@@ -149,18 +169,30 @@ fun MainScreen(
         openIds.addAll(ids)
     }
 
-    if (stack.isNotEmpty()) BackHandler { navigator.back() }
+    // Retour prédictif : pendant le geste, l'écran précédent apparaît en suivant le doigt ;
+    // le lâcher termine le retour, l'annuler ramène l'écran du dessus.
+    val shown = Shown(stack.lastOrNull(), stack.size)
+    val stackState = remember { SeekableTransitionState(shown) }
+    LaunchedEffect(shown) { stackState.animateTo(shown) }
+    PredictiveBackHandler(enabled = stack.isNotEmpty()) { progress ->
+        val previous = Shown(stack.getOrNull(stack.size - 2), stack.size - 1)
+        try {
+            progress.collect { stackState.seekTo(it.progress, previous) }
+            navigator.back()
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) { stackState.animateTo(shown) }
+            throw cancelled
+        }
+    }
     // Convention Android : depuis un autre onglet, retour revient à Découvrir avant de quitter l'app.
     if (stack.isEmpty() && tab != Tab.Discover) BackHandler { tab = Tab.Discover }
     val animations = rememberAnimationsEnabled()
-    CompositionLocalProvider(LocalWaitingTitles provides waiting) {
-        AnimatedContent(
-            targetState = Shown(stack.lastOrNull(), stack.size),
+    CompositionLocalProvider(LocalWaitingTitles provides waiting, LocalPosterShortcuts provides shortcuts) {
+        rememberTransition(stackState, label = "stack").AnimatedContent(
             contentKey = { it.entry?.id },
             transitionSpec = { stackTransition(forward = targetState.depth > initialState.depth, animations = animations) },
-            label = "stack",
-        ) { shown ->
-            val entry = shown.entry
+        ) { top ->
+            val entry = top.entry
             if (entry != null) {
                 savedStates.SaveableStateProvider(entryStateKey(entry.id)) {
                     OpaqueScreen {

@@ -73,6 +73,12 @@ lancés avec les captures d'écran de la CI Android.
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de
   glissement sur toute la largeur (il clignotait).
+- **Conventions Android de la v0.18.4** (demandées par le propriétaire) :
+  retour prédictif (pendant le geste, la même transition suit le doigt et
+  laisse voir l'écran précédent ; annulé, l'écran revient) ; appui long sur
+  une affiche (avec vibration) : feuille du bas « Ajouter à ma watchlist »
+  (film pas sur Plex) ou « Retirer de ma watchlist » ; la politique de
+  confidentialité s'ouvre dans un onglet Custom Tabs posé sur l'app.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.
