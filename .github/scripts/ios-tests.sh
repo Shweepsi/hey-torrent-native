@@ -6,8 +6,7 @@
 #   - la compilation des tests vise un simulateur générique : elle ne dépend
 #     d'aucun appareil et démarre tout de suite ;
 #   - le simulateur démarre pendant ce temps, en arrière-plan ;
-#   - pas de `xcodebuild -showBuildSettings` avec destination (fastlane), qui
-#     attendait 3 à 5 minutes à chaque passage ;
+#   - pas de `xcodebuild -showBuildSettings` (fastlane) en plus ;
 #   - pas de couverture de code (personne ne la lit).
 #
 # Variable facultative : IOS_TEST_DEVICE, nom du simulateur (défaut : l'iPhone
@@ -35,6 +34,10 @@ if [[ -z "${udid:-}" || "$udid" == "null" ]]; then
   exit 1
 fi
 echo "Simulateur des tests : $name"
+
+# Simulateur éteint en sortie : laissé allumé, la fin du job attendait jusqu'à
+# 4 minutes de plus.
+trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT
 
 # Démarrage en arrière-plan ; son journal est affiché à la fin de l'attente.
 boot_log="$(mktemp)"

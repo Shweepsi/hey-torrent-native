@@ -10,9 +10,9 @@
 # l'envoi vérifie qu'il compile toujours. Gain : 13 minutes macOS par fusion.
 #
 # Tests d'une PR (mesuré le 2026-12-01 : 15 à 20 minutes) : xcodebuild direct
-# (.github/scripts/ios-tests.sh) au lieu de fastlane, simulateur démarré pendant
-# la compilation, cœur compilé pour le simulateur seulement, fastlane installé
-# seulement pour un envoi.
+# (.github/scripts/ios-tests.sh) au lieu de fastlane, simulateurs découverts et
+# démarrés pendant les compilations, cœur compilé pour le simulateur seulement,
+# fastlane installé seulement pour un envoi.
 name: CI iOS
 
 on:
@@ -129,6 +129,14 @@ jobs:
             exit 1
           fi
 
+      # Le premier xcodebuild qui vise un simulateur attend 3 à 5 minutes que
+      # le système découvre les simulateurs de l'image (mesuré le 2026-12-01 ;
+      # rien de tel pour l'envoi, qui vise un iPhone). Cette découverte se fait
+      # ici en arrière-plan, pendant l'installation et la compilation du cœur.
+      - name: Découvrir les simulateurs en arrière-plan
+        if: env.ENVOI_TESTFLIGHT != 'true'
+        run: nohup xcrun xcdevice list --timeout 600 >"$RUNNER_TEMP/xcdevice.log" 2>&1 &
+
       - uses: ./.github/actions/setup-rust
         with:
           targets: aarch64-apple-ios aarch64-apple-ios-sim
@@ -155,14 +163,6 @@ jobs:
       - name: Générer le projet Xcode
         working-directory: ios
         run: xcodegen generate
-
-      # xcodebuild interroge les services développeur d'Apple dès qu'on lui
-      # donne un simulateur comme destination, et attend parfois plusieurs
-      # minutes leur réponse ; les tests et les captures n'en ont pas besoin
-      # (pas de signature). Jamais pour un envoi TestFlight.
-      - name: Couper l'appel inutile de xcodebuild aux services Apple
-        if: env.ENVOI_TESTFLIGHT != 'true'
-        run: echo "127.0.0.1 developerservices2.apple.com" | sudo tee -a /etc/hosts >/dev/null
 
       - name: Tests sur simulateur iPhone
         if: env.ENVOI_TESTFLIGHT != 'true' && env.CAPTURES_STORE != 'true'
