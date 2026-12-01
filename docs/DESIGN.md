@@ -132,7 +132,7 @@ qu'une fois le champ de recherche passé dessous.
 **Thème clair** : décliné côté Android (fond `#f3f5fa`, `primary` `#1a66cc`,
 verre blanc à 55 %, filet foncé à 12 %). Depuis la v0.11.0, l'app Android suit le
 réglage du téléphone sur tous les écrans, fiche d'un titre comprise ; barres
-système transparentes (bord à bord). Depuis la v0.18.2, l’iPhone suit aussi le
+système transparentes (bord à bord). Depuis la v0.18.2, l'iPhone suit aussi le
 réglage du téléphone, avec les mêmes jetons (`HeyTheme.swift`, couleurs
 dynamiques) et le même décor à deux halos.
 
