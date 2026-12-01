@@ -225,9 +225,13 @@ private enum StoreData {
     }
 }
 
-/// Compte invité actif, sans Plex.
+/// Compte libre (sans Plex), qui a déjà répondu à l'accord IA : aucune feuille
+/// ne s'ouvre par-dessus les captures.
 private actor StoreAccountClient: AccountClient {
-    private let profile = Profile(firstName: "Léa", isAdmin: false, hasApple: true)
+    private let profile = Profile(
+        firstName: "Léa", isAdmin: false, hasApple: true,
+        plexMode: false, aiConsent: true, aiConsentAnswered: true
+    )
 
     func coreVersion() async -> String { "" }
     func currentUser() async throws -> Profile? { profile }
