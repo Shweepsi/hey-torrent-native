@@ -25,6 +25,9 @@ struct WatchlistView: View {
                 .scrollIndicators(.hidden)
             }
             .navigationTitle("tab.watchlist")
+            // Grand titre posé dans la barre du haut (iOS 26) : pas de bande vide au-dessus,
+            // le contenu commence plus haut, comme le grand titre d'Android.
+            .toolbarTitleDisplayMode(.inlineLarge)
             .refreshable { await watchlist.refresh() }
             .titleDestination(client: catalog, zoom: zoom)
         }

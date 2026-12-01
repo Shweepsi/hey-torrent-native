@@ -15,6 +15,9 @@ récentes sont en tête.
   Point actif du carrousel en bleu ; pastilles de genre, cartes et filets avec
   le verre blanc et le filet d'Android ; titres des rangées à la taille et à la
   graisse d'Android.
+- iPhone : le grand titre des onglets (Découvrir, Watchlist, Réglages,
+  Rechercher) est posé dans la barre du haut au lieu d'une ligne à lui sous une
+  barre vide : le contenu commence environ 50 points plus haut.
 
 ## [0.18.2] - 2026-12-01
 

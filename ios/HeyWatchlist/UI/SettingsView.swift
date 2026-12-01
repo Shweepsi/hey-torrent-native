@@ -58,6 +58,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("tab.settings")
+            // Grand titre posé dans la barre du haut (iOS 26) : pas de bande vide au-dessus,
+            // le contenu commence plus haut, comme le grand titre d'Android.
+            .toolbarTitleDisplayMode(.inlineLarge)
             .refreshable { await model.refresh() }
             .sheet(isPresented: $confirmingDeletion) {
                 DeleteAccountSheet(model: model, state: state, isPresented: $confirmingDeletion)

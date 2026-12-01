@@ -50,6 +50,9 @@ struct DiscoverView: View {
                 .scrollIndicators(.hidden)
             }
             .navigationTitle("tab.discover")
+            // Grand titre posé dans la barre du haut (iOS 26) : pas de bande vide au-dessus,
+            // le contenu commence plus haut, comme le grand titre d'Android.
+            .toolbarTitleDisplayMode(.inlineLarge)
             .refreshable { await model.refresh() }
             .task { await model.start() }
             .titleDestination(client: catalog, zoom: zoom)
