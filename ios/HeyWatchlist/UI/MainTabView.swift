@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Onglets de la barre : le dernier (recherche) s'affiche à part, dans sa bulle.
-private enum AppTab: Hashable {
+enum AppTab: Hashable {
     case discover
     case watchlist
     case settings
@@ -26,12 +26,21 @@ struct MainTabView: View {
     @State private var tabBarExpanded = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(model: AccountModel, state: AccountModel.SignedIn, catalog: any CatalogClient, watchlist: any WatchlistClient) {
+    /// `initialTab` et `search` : réglés par les captures des stores (StoreScreenshotTests).
+    init(
+        model: AccountModel,
+        state: AccountModel.SignedIn,
+        catalog: any CatalogClient,
+        watchlist: any WatchlistClient,
+        initialTab: AppTab = .discover,
+        search: SearchModel? = nil
+    ) {
         self.model = model
         self.state = state
         self.catalog = catalog
+        _selection = State(initialValue: initialTab)
         _discover = State(initialValue: DiscoverModel(client: catalog))
-        _search = State(initialValue: SearchModel(client: catalog))
+        _search = State(initialValue: search ?? SearchModel(client: catalog))
         _watchlist = State(initialValue: WatchlistModel(client: watchlist))
     }
 

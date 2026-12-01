@@ -1,12 +1,10 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Accueil, sur le modèle d'Android (`WelcomeScreen.kt`) : le nom et
-/// l'accroche, les trois atouts de l'app, ce qu'elle est (elle se connecte au
-/// serveur personnel d'un proche) et connexion Apple ou Google. Un nouveau compte attend ensuite
-/// d'être accepté (`WaitingView`). Un lien discret ouvre le compte de
-/// démonstration des relecteurs d'Apple et de Google, avec le code des notes
-/// de revue.
+/// Accueil : ce qu'est l'app (ni Plex ni demandes, choix du propriétaire) et
+/// connexion Apple ou Google. Un nouveau compte est actif tout de suite. Un
+/// lien discret ouvre le compte de démonstration des relecteurs d'Apple et de
+/// Google, avec le code des notes de revue.
 struct WelcomeView: View {
     let model: AccountModel
     let state: AccountModel.SignedOut

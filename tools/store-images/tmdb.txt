@@ -1,0 +1,14 @@
+# Vrais titres des captures pour les stores (StoreData.kt, StoreScreenshotTests.swift).
+# Une ligne : numéro de l'image, type TMDB, identifiant TMDB, mot attendu dans le
+# titre de la page (contrôle). Lu seulement par .github/scripts/store-posters.sh,
+# lancé à la main par la CI des captures.
+1 movie 693134 Dune
+2 movie 1084736 Monte-Cristo
+3 tv 100088 Last of Us
+4 movie 872585 Oppenheimer
+5 movie 915935 Anatomie
+6 tv 95396 Severance
+7 movie 1022789 Vice
+8 tv 136315 Bear
+9 movie 558449 Gladiator
+10 tv 94605 Arcane

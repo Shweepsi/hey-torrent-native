@@ -31,6 +31,10 @@ doute, ses §9 « Décisions » priment), `README.fr.md`, `CONTRIBUTING.md`,
   ou un script automatique : les tests utilisent des réponses simulées
   (`wiremock`), y compris les échecs (délai dépassé, 401, JSON invalide,
   réponse partielle). Aucune vraie URL de serveur, clé ou jeton dans le dépôt.
+  Seule exception, décidée par le propriétaire (2026-11-29) : les captures pour
+  les stores lancées à la main téléchargent les affiches des titres de
+  `tools/store-images/tmdb.txt` (`.github/scripts/store-posters.sh`), jamais
+  versionnées.
 - **Aucun tracker nommé, intégré ou préconfiguré**, nulle part : code, tests,
   jeux de données, textes, documentation, messages de commit.
 - **Code d'administration** : uniquement sous `android/app/src/admin/` et
