@@ -28,8 +28,9 @@ struct TitleDetailView: View {
 
     var body: some View {
         ZStack {
-            // Fond uni : le fond d'écran du titre s'y fond sans raccord visible.
-            HeyTheme.background.ignoresSafeArea()
+            // Comme Android : l'affiche très floutée et voilée teinte toute la
+            // fiche ; elle ne défile pas, le flou n'est calculé qu'une fois.
+            AmbientArtwork(url: artwork.posterURL ?? model.shownTitle.posterURL)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     backdrop
@@ -70,22 +71,28 @@ struct TitleDetailView: View {
 
     // MARK: En-tête
 
-    /// Fond d'écran du titre, fondu vers le fond de l'app : aucun texte dessus.
-    /// Le fondu suit une courbe douce (plusieurs paliers) : un dégradé à deux
-    /// points laisse voir une marche là où l'image finit.
+    /// Fond d'écran du titre, qui s'efface dans le fond teinté : aucun texte
+    /// dessus. Le fondu suit une courbe douce (plusieurs paliers) : un dégradé
+    /// à deux points laisse voir une marche là où l'image finit.
     private var backdrop: some View {
         Color.clear
             .frame(height: 280)
             .overlay { RemoteImage(url: artwork.backdropURL ?? model.shownTitle.backdropURL) }
             .overlay {
+                // Assombrit sous la barre d'état.
+                LinearGradient(
+                    colors: [Color.black.opacity(0.45), .clear],
+                    startPoint: .top,
+                    endPoint: UnitPoint(x: 0.5, y: 0.3)
+                )
+            }
+            .mask {
                 LinearGradient(
                     stops: [
-                        .init(color: Color.black.opacity(0.45), location: 0),
-                        .init(color: .clear, location: 0.3),
-                        .init(color: HeyTheme.background.opacity(0.18), location: 0.5),
-                        .init(color: HeyTheme.background.opacity(0.5), location: 0.68),
-                        .init(color: HeyTheme.background.opacity(0.82), location: 0.84),
-                        .init(color: HeyTheme.background, location: 1),
+                        .init(color: .black, location: 0.4),
+                        .init(color: .black.opacity(0.5), location: 0.68),
+                        .init(color: .black.opacity(0.15), location: 0.86),
+                        .init(color: .clear, location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -109,16 +116,7 @@ struct TitleDetailView: View {
                 Text(verbatim: model.sheet?.metaLine ?? model.title.caption)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if let rating = model.shownTitle.ratingText {
-                    Label {
-                        Text(verbatim: rating)
-                    } icon: {
-                        Image(systemName: "star.fill").foregroundStyle(.yellow)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("detail.rating \(rating)"))
-                }
+                RatingLabel(title: model.shownTitle, font: .subheadline.weight(.semibold))
                 if case .loading = model.state {
                     // Place des genres : l'en-tête ne grandit pas à leur arrivée.
                     Text(verbatim: " ")
@@ -360,7 +358,7 @@ private struct SeasonRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
@@ -379,5 +377,35 @@ private struct TitlesSection: View {
             PosterRow(titles: titles, context: "\(context).\(parent.kind).\(parent.id)", zoom: zoom)
                 .padding(.horizontal, -20)
         }
+    }
+}
+
+/// Fond de toute la fiche, comme Android (`AmbientArtwork`) : l'affiche très
+/// floutée sous un voile du fond de l'app, qui teinte la page à ses couleurs.
+/// Ce n'est pas du verre : une image floutée une fois, qui ne défile pas.
+private struct AmbientArtwork: View {
+    let url: URL?
+
+    var body: some View {
+        ZStack {
+            HeyTheme.background
+            if let url {
+                Color.clear
+                    .overlay { RemoteImage(url: url) }
+                    .clipped()
+                    .blur(radius: 72, opaque: true)
+            }
+            LinearGradient(
+                stops: [
+                    .init(color: HeyTheme.background.opacity(0.5), location: 0),
+                    .init(color: HeyTheme.background.opacity(0.7), location: 0.5),
+                    .init(color: HeyTheme.background.opacity(0.86), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }

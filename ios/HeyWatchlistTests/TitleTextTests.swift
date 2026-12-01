@@ -19,6 +19,15 @@ struct TitleTextTests {
         #expect(Title.sample(1).ratingText == "7,5")
     }
 
+    @Test func shelfCaptionsFollowAndroid() {
+        var upcoming = Title.sample(1)
+        upcoming.releaseDate = "2026-03-12"
+        #expect(upcoming.caption(in: .upcoming) == "12 mars 2026")
+        #expect(Title.sample(1).caption(in: .upcoming) == "2020")
+        #expect(Title.sample(1).caption(in: .trending) == "Film · 2020")
+        #expect(Title.sample(1).caption(in: .popularMovies) == "2020")
+    }
+
     @Test func aMovieSheetShowsItsRuntime() {
         #expect(TitleSheet.sample(TitleRef(kind: .movie, id: 5)).metaLine == "Film · 2020 · 1 h 52")
     }

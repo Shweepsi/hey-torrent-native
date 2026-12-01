@@ -24,7 +24,8 @@ struct DiscoverView: View {
                         }
                         hero
                         genreSection
-                        ForEach(model.personalRows, id: \.self) { row in
+                        // Une rangée lue mais vide disparaît (comme Android) au lieu d'un titre sans rien dessous.
+                        ForEach(model.personalRows.filter { !(model.personal[$0] ?? []).isEmpty }, id: \.self) { row in
                             ShelfRow(
                                 title: row.title(chosenByAssistant: model.chosenByAssistant),
                                 context: "personal.\(row)",
@@ -33,13 +34,14 @@ struct DiscoverView: View {
                                 retry: {}
                             )
                         }
-                        ForEach(DiscoverShelf.allCases, id: \.self) { shelf in
+                        ForEach(DiscoverShelf.allCases.filter { !isEmpty(model.state(of: $0)) }, id: \.self) { shelf in
                             ShelfRow(
                                 title: shelf.title,
                                 context: "shelf.\(shelf)",
                                 state: model.state(of: shelf),
                                 zoom: zoom,
-                                retry: { Task { await model.retry(shelf) } }
+                                retry: { Task { await model.retry(shelf) } },
+                                caption: { $0.caption(in: shelf) }
                             )
                         }
                     }
@@ -55,6 +57,11 @@ struct DiscoverView: View {
                 GenreView(route: route, client: catalog, zoom: zoom)
             }
         }
+    }
+
+    private func isEmpty(_ state: Loadable<TitleList>) -> Bool {
+        if case .loaded(let list) = state { return list.items.isEmpty }
+        return false
     }
 
     @ViewBuilder
@@ -103,6 +110,7 @@ private struct ShelfRow: View {
     let state: Loadable<TitleList>
     let zoom: Namespace.ID
     let retry: () -> Void
+    var caption: (Title) -> String = \.caption
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -114,13 +122,7 @@ private struct ShelfRow: View {
             case .loading:
                 PosterRowSkeleton()
             case .loaded(let list):
-                if list.items.isEmpty {
-                    Text("discover.shelf.empty")
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 20)
-                } else {
-                    PosterRow(titles: list.items, context: context, zoom: zoom)
-                }
+                PosterRow(titles: list.items, context: context, zoom: zoom, caption: caption)
             case .failed(let failure):
                 FailureCard(failure: failure, retry: retry)
                     .padding(.horizontal, 20)
@@ -143,8 +145,8 @@ private struct GenrePills: View {
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 18)
                             .frame(minHeight: 44)
-                            .background(Color.white.opacity(0.1), in: Capsule())
-                            .overlay { Capsule().strokeBorder(Color.white.opacity(0.2), lineWidth: 1) }
+                            .background(HeyTheme.fill, in: Capsule())
+                            .overlay { Capsule().strokeBorder(HeyTheme.stroke, lineWidth: 1) }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

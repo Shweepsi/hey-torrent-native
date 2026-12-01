@@ -132,8 +132,9 @@ qu'une fois le champ de recherche passé dessous.
 **Thème clair** : décliné côté Android (fond `#f3f5fa`, `primary` `#1a66cc`,
 verre blanc à 55 %, filet foncé à 12 %). Depuis la v0.11.0, l'app Android suit le
 réglage du téléphone sur tous les écrans, fiche d'un titre comprise ; barres
-système transparentes (bord à bord). Côté iPhone, l'app est pour l'instant forcée en sombre (voir
-`docs/TODO.md`).
+système transparentes (bord à bord). Depuis la v0.18.2, l'iPhone suit aussi le
+réglage du téléphone, avec les mêmes jetons (`HeyTheme.swift`, couleurs
+dynamiques) et le même décor à deux halos.
 
 **Hiérarchie des boutons** : une seule action pleine (`primary`) par écran ou
 par feuille ; les autres en verre (`Secondary`) ou en lien (`Link`,
@@ -236,14 +237,14 @@ sous-titre ; aucun tracker nommé, nulle part.
 
 | | iPhone | Android |
 |---|---|---|
-| Jetons de couleur | `HeyTheme.swift` : `primary`, `background` | `HeyTheme.kt` : tous les jetons ci-dessus, clair et sombre |
+| Jetons de couleur | `HeyTheme.swift` : `primary`, `background`, `accent`, `success`, `warning`, `error`, `fill`, `stroke`, clair et sombre | `HeyTheme.kt` : tous les jetons ci-dessus, clair et sombre |
 | Verre | Liquid Glass du système | `GlassSurface` (Haze) avec repli opaque |
-| Fond | `HeyBackground` : dégradé sombre | `AppBackdrop` (`AuroraBackground` : halos) ; accueil et attente : `CinemaBackdrop` (mur d'affiches stylisées qui défile) ; fiche : affiche très floutée |
+| Fond | `HeyBackground` : fond et deux halos, comme `AppBackdrop` ; accueil et attente : `PosterWall` (mêmes affiches en tendance, mur incliné qui défile) ; fiche : `AmbientArtwork`, affiche très floutée (une image floutée une fois, pas du verre) | `AppBackdrop` (`AuroraBackground` : halos) ; accueil et attente : `CinemaBackdrop` (mur d'affiches stylisées qui défile) ; fiche : affiche très floutée |
 | Onglets | Barre système | `GlassTabBar` : icône et libellé, pastille qui glisse |
 | États | | `StatusPill` : icône, texte et teinte (`success`, `warning`, `primary`, `error`) |
 | Mouvement | | `EnterMotion` (écran ouvert ou retrouvé), `rememberPress` (enfoncement), fondus entre écrans et onglets |
 | Découvrir | `DiscoverView` (carrousel, rangées, genres), `GenreView` | `DiscoverScreen`, `GenreScreen` |
-| Recherche | `SearchView`, onglet `Tab(role: .search)` | `SearchScreen`, champ en tête de Découvrir |
+| Recherche | `SearchView`, onglet `Tab(role: .search)`, résultats en liste comme Android (`TitleRows`) | `SearchScreen`, champ en tête de Découvrir |
 | Fiche détail | `TitleDetailView` (transition zoom) | `DetailScreen` |
 | Affiches | `PosterView` (`AsyncImage`) | `HeyPoster` (Coil) |
 
@@ -251,7 +252,7 @@ Au jalon 3, la barre d'onglets iPhone compte une bulle de recherche à côté de
 trois onglets. Pas encore géré : les réglages « Réduire la transparence » et
 « Supprimer les animations » dans tout l'app (règle 4, seulement là où les
 nouveaux composants le faisaient simplement ; voir `docs/TODO.md`), le thème
-clair d'iOS, la fiche et le carrousel jamais vus sur appareil (contraste des
+clair d'iOS jamais vu sur appareil, la fiche et le carrousel (contraste des
 affiches claires à contrôler). Côté Android, le repli opaque existe déjà quand
 Haze ne peut pas flouter.
 

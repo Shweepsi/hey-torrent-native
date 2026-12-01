@@ -35,11 +35,18 @@ struct WatchlistView: View {
         if !watchlist.loaded {
             ProgressView().frame(maxWidth: .infinity).padding(32)
         } else if watchlist.entries.isEmpty {
-            Text("watchlist.empty")
-                .foregroundStyle(.secondary)
-                .padding(24)
-                .frame(maxWidth: .infinity)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            VStack(spacing: 12) {
+                Image(systemName: "bookmark")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(HeyTheme.primary)
+                    .accessibilityHidden(true)
+                Text("watchlist.empty")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .glassEffect(.regular, in: .rect(cornerRadius: 28))
         } else {
             ForEach(watchlist.entries) { entry in
                 let route = TitleRoute(entry.title, in: "watchlist")
@@ -71,9 +78,8 @@ private struct WatchlistRow: View {
                 if let seasons = entry.seasonsText {
                     seasons.font(.footnote).foregroundStyle(.secondary)
                 }
-                entry.stateText
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(entry.stateColor)
+                StatePill(entry: entry)
+                    .padding(.top, 2)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
@@ -82,7 +88,7 @@ private struct WatchlistRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }

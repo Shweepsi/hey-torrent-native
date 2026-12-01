@@ -26,8 +26,6 @@ struct RootView: View {
                     .task { await PushCenter.shared.start() }
             }
         }
-        // Seule la palette sombre existe pour l'instant (docs/DESIGN.md).
-        .preferredColorScheme(.dark)
         .task { await model.start() }
     }
 }

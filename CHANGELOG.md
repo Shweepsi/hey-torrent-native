@@ -5,6 +5,42 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.2] - 2026-12-01
+
+L'iPhone s'aligne sur Android, qui sert désormais de référence, avec les
+composants natifs d'iOS (Liquid Glass, barre d'onglets du système, zoom vers la
+fiche, feuilles). Android ne change pas.
+
+### Ajouté
+
+- iPhone : l'accueil et l'écran d'attente ont enfin le mur d'affiches en
+  tendance qui défile lentement derrière le verre, comme sur Android (il
+  n'avait jamais été fait sur iPhone). Sans réseau, le mur est dessiné ; avec
+  « Réduire les animations », il reste fixe. Le contenu est posé en bas de
+  l'écran, comme sur Android. Android ne change pas.
+- iPhone : l'accueil reprend le contenu d'Android (accroche, trois atouts, note
+  sur l'accès) et l'attente sa pastille horloge qui respire et ses trois
+  étapes. Android devient la référence de l'iPhone, avec les composants natifs
+  d'iOS (bouton Apple, Liquid Glass).
+
+### Modifié
+
+- iPhone : l'app suit le thème clair ou sombre du téléphone, comme Android,
+  avec les mêmes couleurs (jetons de `HeyTheme.kt` repris en couleurs
+  dynamiques) et le même fond à deux halos. Le bouton Apple passe en noir en
+  thème clair. Avant, l'iPhone restait toujours en sombre.
+- iPhone, Découvrir, Recherche et fiche alignés sur Android : une rangée
+  vide disparaît, le carrousel montre la note et allonge le point de la page
+  affichée, les légendes suivent Android (date de sortie pour « À venir »,
+  type et année pour les tendances, année ailleurs). La recherche affiche une
+  liste (affiche, nom, note, début du synopsis) au lieu d'une grille. La fiche
+  prend l'affiche très floutée en fond, et le fond d'écran du titre s'y efface.
+- iPhone, Watchlist et Réglages alignés sur Android : l'état d'une demande est
+  une pastille avec icône et teinte (demandée, en cours, disponible, refusée),
+  la watchlist vide montre une icône, un échec s'affiche en message bref au
+  lieu d'une alerte, Réglages montre la pastille à l'initiale et place « Choisi
+  pour toi » avant les notifications.
+
 ## [0.18.0] - 2026-12-01
 
 ### Modifié

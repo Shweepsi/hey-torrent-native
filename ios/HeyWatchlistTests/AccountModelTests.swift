@@ -13,6 +13,20 @@ struct AccountModelTests {
         #expect(model.appleNonce == AppleNonce(raw: "brut", sha256: "condense"))
     }
 
+    @Test func welcomePostersAreReadOnceAndAFailureIsRetried() async throws {
+        let client = FakeAccountClient()
+        let model = AccountModel(client: client)
+        await model.loadWelcomePosters()
+        #expect(model.welcomePosters.isEmpty)
+
+        let poster = try #require(URL(string: "https://image.invalid/a.jpg"))
+        await client.set(posters: .success([poster]))
+        await model.loadWelcomePosters()
+        await model.loadWelcomePosters()
+        #expect(model.welcomePosters == [poster])
+        #expect(await client.postersReads == 2)
+    }
+
     @Test func resumesAStoredSessionEvenOffline() async {
         let model = AccountModel(client: FakeAccountClient(stored: .camille))
         await model.start()
