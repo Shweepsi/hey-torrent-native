@@ -7,6 +7,22 @@ récentes sont en tête.
 
 ## [0.18.2] - 2026-12-01
 
+L'iPhone s'aligne sur Android, qui sert désormais de référence, avec les
+composants natifs d'iOS (Liquid Glass, barre d'onglets du système, zoom vers la
+fiche, feuilles). Android ne change pas.
+
+### Ajouté
+
+- iPhone : l'accueil et l'écran d'attente ont enfin le mur d'affiches en
+  tendance qui défile lentement derrière le verre, comme sur Android (il
+  n'avait jamais été fait sur iPhone). Sans réseau, le mur est dessiné ; avec
+  « Réduire les animations », il reste fixe. Le contenu est posé en bas de
+  l'écran, comme sur Android. Android ne change pas.
+- iPhone : l'accueil reprend le contenu d'Android (accroche, trois atouts, note
+  sur l'accès) et l'attente sa pastille horloge qui respire et ses trois
+  étapes. Android devient la référence de l'iPhone, avec les composants natifs
+  d'iOS (bouton Apple, Liquid Glass).
+
 ### Modifié
 
 - iPhone : l'app suit le thème clair ou sombre du téléphone, comme Android,
@@ -24,20 +40,6 @@ récentes sont en tête.
   la watchlist vide montre une icône, un échec s'affiche en message bref au
   lieu d'une alerte, Réglages montre la pastille à l'initiale et place « Choisi
   pour toi » avant les notifications.
-
-## [0.18.1] - 2026-12-01
-
-### Ajouté
-
-- iPhone : l'accueil et l'écran d'attente ont enfin le mur d'affiches en
-  tendance qui défile lentement derrière le verre, comme sur Android (il
-  n'avait jamais été fait sur iPhone). Sans réseau, le mur est dessiné ; avec
-  « Réduire les animations », il reste fixe. Le contenu est posé en bas de
-  l'écran, comme sur Android. Android ne change pas.
-- iPhone : l'accueil reprend le contenu d'Android (accroche, trois atouts, note
-  sur l'accès) et l'attente sa pastille horloge qui respire et ses trois
-  étapes. Android devient la référence de l'iPhone, avec les composants natifs
-  d'iOS (bouton Apple, Liquid Glass).
 
 ## [0.18.0] - 2026-12-01
 
