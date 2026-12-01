@@ -59,8 +59,7 @@ struct PosterWall: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear(perform: startDrift)
-        .onChange(of: reduceMotion) { startDrift() }
+        .task(id: reduceMotion) { await startDrift() }
     }
 
     @ViewBuilder
@@ -78,16 +77,15 @@ struct PosterWall: View {
     }
 
     /// Une boucle fait défiler une répétition entière de la colonne : la reprise ne se voit pas.
-    private func startDrift() {
+    private func startDrift() async {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { drift = reduceMotion ? Self.stillDrift : 0 }
         guard !reduceMotion else { return }
         // Au tour suivant : l'animation part bien de 0, sinon la reprise saute.
-        DispatchQueue.main.async {
-            withAnimation(.linear(duration: Self.loopSeconds).repeatForever(autoreverses: false)) {
-                drift = 1
-            }
+        await Task.yield()
+        withAnimation(.linear(duration: Self.loopSeconds).repeatForever(autoreverses: false)) {
+            drift = 1
         }
     }
 }
