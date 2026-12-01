@@ -219,13 +219,31 @@ export const MAX_SIGN_UPS_PER_IP = 5;
 const DAY = 86_400;
 
 /**
+ * Ce qui désigne une connexion internet : l'adresse IPv4 entière, ou le
+ * préfixe /64 d'une adresse IPv6 (un abonné dispose de tout le /64 et y
+ * change d'adresse à volonté).
+ */
+export function networkOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head === "" ? [] : head.split(":");
+  const right = tail === undefined || tail === "" ? [] : tail.split(":");
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
+/**
  * Réserve une création de compte pour cette adresse IP (`CF-Connecting-IP`) ;
  * faux au-delà de `MAX_SIGN_UPS_PER_IP` par jour. Seul le condensé de
- * l'adresse est gardé. Sans adresse (hors de Cloudflare), pas de limite.
+ * l'adresse (du préfixe /64 en IPv6) est gardé. Sans adresse (hors de
+ * Cloudflare), pas de limite.
  */
 export async function reserveSignUp(env: Env, ip: string | null, now: number): Promise<boolean> {
   if (!ip) return true;
-  const hash = await sha256Hex(`sign-up:${ip}`);
+  const hash = await sha256Hex(`sign-up:${networkOf(ip)}`);
   await env.DB.prepare("DELETE FROM sign_ups WHERE created_at <= ?").bind(now - DAY).run();
   // Compter et réserver en une seule requête : deux créations simultanées ne
   // dépassent pas la limite.

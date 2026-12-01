@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_SIGN_UPS_PER_IP } from "../src/accounts";
+import { MAX_SIGN_UPS_PER_IP, networkOf } from "../src/accounts";
 import { verifyIdToken } from "../src/providers";
 import { REFRESH_GRACE_SECONDS } from "../src/sessions";
 import {
@@ -153,6 +153,14 @@ describe("comptes ouverts à tous", () => {
     setNow(NOW);
     const kept = await env.DB.prepare("SELECT ip_hash FROM sign_ups").all<{ ip_hash: string }>();
     expect(kept.results.every((row) => /^[0-9a-f]{64}$/.test(row.ip_hash))).toBe(true);
+  });
+
+  it("compte une connexion IPv6 par son préfixe /64", () => {
+    expect(networkOf("203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2");
+    expect(networkOf("2001:0DB8:0001:0002::1")).toBe("2001:db8:1:2");
+    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(networkOf("::1")).toBe("0:0:0:0");
   });
 
   it("ignore un ancien code d'invitation envoyé par une ancienne app", async () => {

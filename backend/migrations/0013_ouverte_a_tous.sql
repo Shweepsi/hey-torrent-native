@@ -6,8 +6,11 @@
 
 -- 1 : compte associé par l'administrateur (mode Plex).
 ALTER TABLE users ADD COLUMN plex_mode INTEGER NOT NULL DEFAULT 0;
--- Le cercle actuel ne voit aucun changement.
-UPDATE users SET plex_mode = 1 WHERE status = 'active';
+-- Le cercle actuel ne voit aucun changement. Un compte bloqué qui a encore des
+-- demandes reste du cercle : débloqué, il les retrouve.
+UPDATE users SET plex_mode = 1
+WHERE status = 'active'
+   OR id IN (SELECT user_id FROM watchlist_items WHERE request_id IS NOT NULL);
 -- Plus d'attente : un compte en attente devient un compte libre.
 UPDATE users SET status = 'active', status_changed_at = unixepoch(), updated_at = unixepoch()
   WHERE status = 'pending';

@@ -126,7 +126,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `POST /v1/admin/requests/<id>/refuse` | administrateur | `{reason?}` (200 caractères au plus) : refuse la demande |
 | `POST /v1/admin/requests/<id>/reopen` | administrateur | Remet une demande en cours ou refusée « demandée » |
 | `GET`, `PUT`, `DELETE /v1/admin/settings` | administrateur | Réglages des serveurs de l'administrateur, `{settings}` (texte opaque produit par le cœur), chiffrés avec `CREDENTIALS_KEY` |
-| `GET /v1/admin/members` | administrateur | `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `plex_mode`, `role`, dates, `plex_account_id` et `plex_account_name` ; les plus récents d'abord |
+| `GET /v1/admin/members` | administrateur | `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `plex_mode`, `role`, dates, `plex_account_id` et `plex_account_name` ; l'administrateur, puis le mode Plex, puis les comptes libres, les plus récents d'abord |
 | `GET /v1/admin/plex/accounts` | administrateur | `{accounts: [{id, name}]}` : comptes du serveur Plex, lus avec la connexion Plex des réglages ; sans elle ou Plex injoignable : `plex_unreachable` |
 | `PUT /v1/admin/members/<id>/plex` | administrateur | `{account_id, account_name}` : relie le compte (en mode Plex) à ce compte Plex (204) ; compte Plex déjà pris, ou compte libre : `409 conflict` ; changer de compte efface l'historique gardé |
 | `DELETE /v1/admin/members/<id>/plex` | administrateur | Retire le lien, l'historique et les choix gardés (204) |

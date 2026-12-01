@@ -319,13 +319,21 @@ describe("accès des comptes", () => {
     return response.json();
   }
 
-  it("liste les comptes, les plus récents d'abord, avec leur adresse et leur mode", async () => {
+  it("liste l'administrateur, puis le cercle, puis les comptes libres, les plus récents d'abord", async () => {
     setNow(NOW + 60);
     const free = await stranger("libre-liste", "lina@example.com");
     const list = await members();
-    expect(list[0]).toMatchObject({ id: free.user.id, status: "active", plex_mode: false, email: "lina@example.com", display_name: "Lina" });
+    expect(list[0]).toMatchObject({ role: "admin", status: "active", plex_mode: true });
+    // Le cercle ne sort jamais de la liste, quel que soit le nombre de comptes libres.
+    const modes = list.map((m) => m.plex_mode);
+    expect(modes).toEqual([...modes].sort((a, b) => Number(b) - Number(a)));
     expect(list.find((m) => m.id === member.user.id)).toMatchObject({ plex_mode: true });
-    expect(list.some((m) => m.role === "admin" && m.status === "active" && m.plex_mode)).toBe(true);
+    expect(list.find((m) => !m.plex_mode)).toMatchObject({
+      id: free.user.id,
+      status: "active",
+      email: "lina@example.com",
+      display_name: "Lina",
+    });
   });
 
   it("donne l'activité de chaque compte pour sa fiche", async () => {
@@ -374,6 +382,47 @@ describe("accès des comptes", () => {
     expect((await members()).find((m) => m.id === free.user.id)?.plex_mode).toBe(true);
     // Associer de nouveau ne change rien.
     expect(await (await decide(free.user.id, "associate")).json()).toEqual({ requests: 0 });
+  });
+
+  it("termine une association interrompue quand on la relance", async () => {
+    const free = await stranger("libre-interrompu");
+    // Comme après une coupure : le compte est en mode Plex, son entrée sans demande.
+    await env.DB.prepare("UPDATE users SET plex_mode = 1 WHERE id = ?").bind(free.user.id).run();
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at)
+       VALUES (?, 'movie', 27205, NULL, NULL, 'Inception', NULL, 2010, ?, ?)`,
+    )
+      .bind(free.user.id, NOW, NOW)
+      .run();
+    const items = async () =>
+      ((await (await call("GET", "/v1/watchlist", undefined, free.access_token)).json()) as { items: unknown[] }).items;
+    expect(await items()).toHaveLength(0);
+    expect(await (await decide(free.user.id, "associate")).json()).toEqual({ requests: 1 });
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("ne relance pas la recherche d'une série dont les saisons cherchées ne changent pas", async () => {
+    const free = await stranger("libre-serie");
+    await env.DB.prepare("UPDATE requests SET candidate_title = 'Release trouvée' WHERE id = ?").bind(SERIES_ID).run();
+    const series = await env.DB.prepare("SELECT tmdb_id FROM requests WHERE id = ?").bind(SERIES_ID).first<{ tmdb_id: number }>();
+    const wanted = await env.DB.prepare(
+      "SELECT seasons FROM watchlist_items WHERE request_id = ? AND deleted_at IS NULL LIMIT 1",
+    )
+      .bind(SERIES_ID)
+      .first<{ seasons: string | null }>();
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at)
+       VALUES (?, 'tv', ?, NULL, ?, 'Série', NULL, 2020, ?, ?)`,
+    )
+      .bind(free.user.id, series?.tmdb_id ?? 0, wanted?.seasons ?? null, NOW, NOW)
+      .run();
+    const candidate = async () =>
+      (await env.DB.prepare("SELECT candidate_title FROM requests WHERE id = ?").bind(SERIES_ID).first<{ candidate_title: string | null }>())
+        ?.candidate_title;
+    await decide(free.user.id, "associate");
+    expect(await candidate()).toBe("Release trouvée");
+    await decide(free.user.id, "dissociate");
+    expect(await candidate()).toBe("Release trouvée");
   });
 
   it("dissocie un compte : sa watchlist redevient personnelle, ses demandes seules disparaissent", async () => {

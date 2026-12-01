@@ -263,6 +263,9 @@ async function available(request: Request, env: Env, now: number, id: string): P
   return json({ request: await oneRequest(env, id) });
 }
 
+/** Entrées de watchlist qui font des demandes. */
+const PLEX_ITEMS = "(request_id IS NOT NULL OR user_id IN (SELECT id FROM users WHERE plex_mode = 1))";
+
 /**
  * `POST /v1/admin/requests/clear` `{confirm: true}` : vide la file (essais de
  * l'administrateur). Toutes les demandes partent, avec les watchlists des
@@ -271,9 +274,6 @@ async function available(request: Request, env: Env, now: number, id: string): P
  * bibliothèque Plex restent.
  * Rend `{requests, people}` : demandes supprimées, personnes concernées.
  */
-/** Entrées de watchlist qui font des demandes. */
-const PLEX_ITEMS = "(request_id IS NOT NULL OR user_id IN (SELECT id FROM users WHERE plex_mode = 1))";
-
 async function clearRequests(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
   if ((await readJson(request)).confirm !== true) throw new ApiError("invalid_request");
@@ -501,7 +501,8 @@ function splitList(value: string | null): string[] {
 }
 
 /**
- * `GET /v1/admin/members` : les comptes, les plus récents d'abord. Avec, pour la
+ * `GET /v1/admin/members` : les comptes (administrateur, mode Plex, puis
+ * comptes libres ; les plus récents d'abord dans chaque groupe). Avec, pour la
  * fiche de chacun, son activité : connexions, dernière visite, appareils,
  * watchlist et « Choisi pour toi » (jamais les titres eux-mêmes).
  */
@@ -524,7 +525,7 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
         WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status IN ('requested', 'in_progress')) AS waiting_count,
        (SELECT p.generated_at FROM picks p WHERE p.user_id = u.id) AS picks_at
      FROM users u
-     ORDER BY u.created_at DESC
+     ORDER BY (u.role = 'admin') DESC, u.plex_mode DESC, u.created_at DESC
      LIMIT ${MAX_MEMBERS}`,
   ).all<MemberQueryRow>();
   const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, plex_mode, ...row }) => ({
@@ -568,15 +569,15 @@ async function decide(request: Request, env: Env, now: number, id: string, statu
  * Passe ces comptes (membres, pas encore associés) en mode Plex : leur
  * watchlist entière devient des demandes. Rend le nombre d'entrées transformées.
  */
-async function associate(env: Env, userIds: string[], now: number): Promise<number> {
+async function associate(env: Env, fetcher: FetchLike, userIds: string[], now: number): Promise<number> {
   let attached = 0;
   for (const id of userIds) {
-    const changed = await env.DB.prepare(
-      "UPDATE users SET plex_mode = 1, updated_at = ? WHERE id = ? AND role = 'member' AND plex_mode = 0",
-    )
+    await env.DB.prepare("UPDATE users SET plex_mode = 1, updated_at = ? WHERE id = ? AND role = 'member' AND plex_mode = 0")
       .bind(now, id)
       .run();
-    if (changed.meta.changes === 1) attached += await attachWatchlist(env, id, now);
+    // Toujours, même si le compte était déjà associé : une association
+    // interrompue se termine en la relançant.
+    attached += await attachWatchlist(env, fetcher, id, now);
   }
   return attached;
 }
@@ -588,12 +589,19 @@ async function associate(env: Env, userIds: string[], now: number): Promise<numb
  * Plex, l'historique et les choix gardés partent, la watchlist redevient
  * personnelle. Un administrateur reste en mode Plex (`409 conflict`).
  */
-async function setPlexMode(request: Request, env: Env, now: number, id: string, on: boolean): Promise<Response> {
+async function setPlexMode(
+  request: Request,
+  env: Env,
+  now: number,
+  fetcher: FetchLike,
+  id: string,
+  on: boolean,
+): Promise<Response> {
   await requireAdmin(request, env, now);
   const user = await findUser(env, id);
   if (!user) throw new ApiError("not_found");
   if (user.role === "admin") throw new ApiError("conflict");
-  if (on) return json({ requests: await associate(env, [id], now) });
+  if (on) return json({ requests: await associate(env, fetcher, [id], now) });
   if (user.plex_mode) {
     await env.DB.prepare(
       `UPDATE users SET plex_mode = 0, plex_account_id = NULL, plex_account_name = NULL, picks_checked_at = NULL, updated_at = ?
@@ -601,9 +609,10 @@ async function setPlexMode(request: Request, env: Env, now: number, id: string, 
     )
       .bind(now, id)
       .run();
-    await forgetHistory(env, id);
-    await detachWatchlist(env, id, now);
   }
+  // Toujours, même déjà dissocié : une dissociation interrompue se termine en la relançant.
+  await forgetHistory(env, id);
+  await detachWatchlist(env, id, now);
   return noContent();
 }
 
@@ -631,7 +640,7 @@ async function listAllowedEmails(request: Request, env: Env, now: number): Promi
  * qui a déjà cette adresse est associé tout de suite. Rend `{email, approved}`,
  * `approved` : comptes associés à l'instant.
  */
-async function allowEmail(request: Request, env: Env, now: number): Promise<Response> {
+async function allowEmail(request: Request, env: Env, now: number, _push: PushSender, fetcher: FetchLike): Promise<Response> {
   await requireAdmin(request, env, now);
   const email = emailOf(await readJson(request));
   const free = await env.DB.prepare(
@@ -642,7 +651,7 @@ async function allowEmail(request: Request, env: Env, now: number): Promise<Resp
     .all<{ id: string }>();
   const ids = free.results.map((row) => row.id);
   await env.DB.prepare("INSERT OR IGNORE INTO allowed_emails (email, created_at) VALUES (?, ?)").bind(email, now).run();
-  await associate(env, ids, now);
+  await associate(env, fetcher, ids, now);
   return json({ email, approved: ids.length }, 201);
 }
 
@@ -716,7 +725,7 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
     const id = member[1];
     const action = member[2];
     if (action === "associate" || action === "dissociate") {
-      return (request, env, now) => setPlexMode(request, env, now, id, action === "associate");
+      return (request, env, now, _push, fetcher) => setPlexMode(request, env, now, fetcher, id, action === "associate");
     }
     const status = action === "approve" ? "active" : "refused";
     return (request, env, now) => decide(request, env, now, id, status);
