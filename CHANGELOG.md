@@ -5,6 +5,16 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.20.1] - 2026-12-01
+
+### Modifié
+
+- iPhone : la barre d'onglets, réduite en faisant défiler vers le bas, se
+  redéploie dès qu'on remonte un peu (Découvrir, Watchlist, Réglages,
+  Recherche, genres), au lieu d'attendre le haut de la liste. On reste sur la
+  barre du système (`tabBarMinimizeBehavior`). Android n'a pas changé : sa
+  barre d'onglets ne se masque pas.
+
 ## [0.20.0] - 2026-12-01
 
 ### Ajouté

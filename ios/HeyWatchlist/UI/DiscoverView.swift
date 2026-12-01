@@ -58,6 +58,7 @@ struct DiscoverView: View {
                     .padding(.vertical, 12)
                 }
                 .scrollIndicators(.hidden)
+                .revealsTabBarOnScrollUp()
             }
             .navigationTitle("tab.discover")
             .refreshable { await model.refresh() }
