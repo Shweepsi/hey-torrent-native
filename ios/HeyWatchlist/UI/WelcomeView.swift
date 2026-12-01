@@ -12,6 +12,7 @@ struct WelcomeView: View {
     let state: AccountModel.SignedOut
 
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(\.colorScheme) private var colorScheme
     @State private var enteringDemoCode = false
 
     var body: some View {
@@ -69,7 +70,7 @@ struct WelcomeView: View {
         } onCompletion: { result in
             Task { await handleApple(result) }
         }
-        .signInWithAppleButtonStyle(.white)
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
         .frame(height: 50)
         .disabled(state.busy || model.appleNonce == nil)
 
@@ -138,7 +139,7 @@ private struct DemoCodeSheet: View {
                 .glassEffect(.regular, in: .rect(cornerRadius: 16))
             if let failure = state.failure {
                 Text(failure.message)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(HeyTheme.error)
             }
             Button(action: submit) {
                 Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.demo.submit")

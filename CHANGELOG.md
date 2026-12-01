@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.2] - 2026-12-01
+
+### Modifié
+
+- iPhone : l'app suit le thème clair ou sombre du téléphone, comme Android,
+  avec les mêmes couleurs (jetons de `HeyTheme.kt` repris en couleurs
+  dynamiques) et le même fond à deux halos. Le bouton Apple passe en noir en
+  thème clair. Avant, l'iPhone restait toujours en sombre.
+
 ## [0.18.1] - 2026-12-01
 
 ### Ajouté

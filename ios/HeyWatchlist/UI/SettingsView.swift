@@ -21,7 +21,7 @@ struct SettingsView: View {
                             }
                             if let failure = state.failure {
                                 Text(failure.message)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(HeyTheme.error)
                             }
                             Button {
                                 Task { await model.signOut() }
@@ -127,6 +127,7 @@ struct DeleteAccountSheet: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
     @Binding var isPresented: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -152,7 +153,7 @@ struct DeleteAccountSheet: View {
                         model.deletionAuthorizationFailed(cancelled: (error as? ASAuthorizationError)?.code == .canceled)
                     }
                 }
-                .signInWithAppleButtonStyle(.white)
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 50)
             } else {
                 Button(role: .destructive) {

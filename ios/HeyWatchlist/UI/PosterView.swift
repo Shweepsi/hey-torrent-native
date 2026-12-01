@@ -39,9 +39,9 @@ struct RemoteImage: View {
                     .font(.title2)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.08))
+                    .background(HeyTheme.fill)
             } else {
-                Color.white.opacity(0.08)
+                HeyTheme.fill
             }
         }
         .task(id: url) { await load() }
@@ -92,7 +92,7 @@ struct PosterView: View {
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay { RemoteImage(url: url) }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+            .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
             .overlay(alignment: .topLeading) {
                 if onPlex {
                     OnPlexBadge().padding(6)

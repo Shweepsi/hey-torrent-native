@@ -143,8 +143,8 @@ private struct GenrePills: View {
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 18)
                             .frame(minHeight: 44)
-                            .background(Color.white.opacity(0.1), in: Capsule())
-                            .overlay { Capsule().strokeBorder(Color.white.opacity(0.2), lineWidth: 1) }
+                            .background(HeyTheme.fill, in: Capsule())
+                            .overlay { Capsule().strokeBorder(HeyTheme.stroke, lineWidth: 1) }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

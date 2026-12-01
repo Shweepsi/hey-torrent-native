@@ -63,11 +63,11 @@ struct WatchlistSection: View {
         Label {
             Text("detail.onPlex").font(.headline)
         } icon: {
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(HeyTheme.success)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func inWatchlist(_ entry: WatchlistEntry) -> some View {
@@ -107,7 +107,7 @@ struct WatchlistSection: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Fond uni : la fiche défile, pas de verre en mouvement (docs/DESIGN.md).
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

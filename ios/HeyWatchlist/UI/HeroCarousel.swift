@@ -43,7 +43,7 @@ struct HeroCarousel: View {
             HStack(spacing: 6) {
                 ForEach(titles) { title in
                     Circle()
-                        .fill(Color.white.opacity(title.ref == (current ?? titles.first?.ref) ? 0.95 : 0.3))
+                        .fill(Color.primary.opacity(title.ref == (current ?? titles.first?.ref) ? 0.95 : 0.3))
                         .frame(width: 7, height: 7)
                 }
             }
@@ -72,7 +72,7 @@ private struct HeroCard: View {
                 .overlay { RemoteImage(url: title.backdropURL) }
                 .overlay(alignment: .bottom) { caption }
                 .clipShape(shape)
-                .overlay { shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1) }
+                .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
                 .matchedTransitionSource(id: route.source, in: zoom)
                 .contentShape(shape)
         }

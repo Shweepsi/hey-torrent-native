@@ -11,7 +11,7 @@ struct SkeletonBlock: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(Color.white.opacity(dimmed ? 0.05 : 0.13))
+            .fill(dimmed ? HeyTheme.fill.opacity(0.6) : HeyTheme.stroke)
             .onAppear {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
@@ -90,7 +90,7 @@ struct StaleBanner: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(Color.white.opacity(0.08), in: Capsule())
+            .background(HeyTheme.fill, in: Capsule())
             .frame(maxWidth: .infinity)
     }
 }
@@ -113,6 +113,6 @@ struct FailureCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

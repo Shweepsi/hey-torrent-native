@@ -360,7 +360,7 @@ private struct SeasonRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
