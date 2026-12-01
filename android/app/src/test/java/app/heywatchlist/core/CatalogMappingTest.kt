@@ -24,6 +24,7 @@ class CatalogMappingTest {
         voteCount = 1234u,
         genreIds = listOf(18u, 35u),
         onPlex = true,
+        waiting = false,
     )
 
     @Test
@@ -40,6 +41,7 @@ class CatalogMappingTest {
         assertEquals(1234, title.voteCount)
         assertEquals(listOf(18, 35), title.genreIds)
         assertTrue(title.onPlex)
+        assertTrue(summary.copy(waiting = true).toTitle().waiting)
         assertEquals(summary, title.toCore())
     }
 
