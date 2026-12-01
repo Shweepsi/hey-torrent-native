@@ -65,6 +65,9 @@ class HeyMessagingService : FirebaseMessagingService() {
             "push_access_request" -> R.string.push_access_request
             "push_access_request_named" -> R.string.push_access_request_named
             "push_requests_stale" -> R.string.push_requests_stale
+            "push_service_plex_down" -> R.string.push_service_plex_down
+            "push_service_sources_down" -> R.string.push_service_sources_down
+            "push_service_assistant_down" -> R.string.push_service_assistant_down
             else -> return null
         }
         return getString(res, *args)

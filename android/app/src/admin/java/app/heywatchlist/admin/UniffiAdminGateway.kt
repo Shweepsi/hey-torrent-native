@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import uniffi.heywatchlist_core.AdminException
 import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.AdminSpace
+import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.AutomationStatus
 import uniffi.heywatchlist_core.ClearedRequests
@@ -82,6 +83,8 @@ class UniffiAdminGateway(
     override suspend fun clearRequests(): ClearedRequests = space().let { call { it.clearRequests() } }
 
     override suspend fun automationStatus(): AutomationStatus = space().let { call { it.automationStatus() } }
+
+    override suspend fun stats(): AdminStats = space().let { call { it.stats() } }
 
     override suspend fun testPlex(settings: PlexSettings): Int = space().let { call { it.testPlex(settings).toInt() } }
 

@@ -1,6 +1,17 @@
 package app.heywatchlist.admin
 
 import uniffi.heywatchlist_core.AdminRequest
+import uniffi.heywatchlist_core.AdminStats
+import uniffi.heywatchlist_core.AiCost
+import uniffi.heywatchlist_core.AiUse
+import uniffi.heywatchlist_core.AiUseCost
+import uniffi.heywatchlist_core.CircleStats
+import uniffi.heywatchlist_core.MonitoredService
+import uniffi.heywatchlist_core.PeriodStats
+import uniffi.heywatchlist_core.QueueStats
+import uniffi.heywatchlist_core.ServiceHealth
+import uniffi.heywatchlist_core.ServiceState
+import uniffi.heywatchlist_core.TopTitle
 import uniffi.heywatchlist_core.AudioLanguage
 import uniffi.heywatchlist_core.AutomationStatus
 import uniffi.heywatchlist_core.ClearedRequests
@@ -90,6 +101,11 @@ class FakeAdminGateway : AdminGateway {
     var automationResult: Result<AutomationStatus> = failure(AdminFailure.Server)
 
     override suspend fun automationStatus(): AutomationStatus = automationResult.getOrThrow()
+
+    /** Lecture d'état : pas notée dans [calls]. */
+    var statsResult: Result<AdminStats> = failure(AdminFailure.Server)
+
+    override suspend fun stats(): AdminStats = statsResult.getOrThrow()
 
     var plexResult: Result<Int> = Result.success(2)
 
@@ -238,3 +254,49 @@ fun download(hash: String = "h1", state: DownloadState = DownloadState.DOWNLOADI
     requestId = "r1",
     addedAt = 1_700_000_000L,
 )
+
+/** Statistiques inventées : tous les services, quelques titres. */
+fun sampleStats(): AdminStats {
+    val top = listOf("Le Voyage de Chihiro" to 4u, "Dune" to 3u, "Severance" to 2u).mapIndexed { i, (title, followers) ->
+        TopTitle(
+            mediaType = if (i == 2) MediaType.TV else MediaType.MOVIE,
+            tmdbId = (100 + i).toULong(),
+            title = title,
+            year = (2001 + 10 * i).toUInt(),
+            posterUrl = null,
+            status = if (i == 0) RequestStatus.AVAILABLE else RequestStatus.REQUESTED,
+            followers = followers,
+        )
+    }
+    fun health(service: MonitoredService, state: ServiceState, since: Long? = null) =
+        ServiceHealth(service = service, state = state, since = since, checkedAt = 1_790_000_000L)
+    return AdminStats(
+        generatedAt = 1_790_000_000L,
+        circle = CircleStats(members = 11u, pending = 1u, new30Days = 2u, active7Days = 7u, active30Days = 9u, android = 8u, ios = 2u),
+        queue = QueueStats(waiting = 5u, inProgress = 2u, waitingLong = 1u, withoutRelease = 2u, searchFailed = 0u),
+        last30Days = PeriodStats(
+            added = 4u, addedMovies = 3u, addedSeries = 1u, available = 3u, refused = 0u,
+            medianDelaySeconds = 2 * 86_400L, top = top,
+        ),
+        allTime = PeriodStats(
+            added = 42u, addedMovies = 30u, addedSeries = 12u, available = 35u, refused = 2u,
+            medianDelaySeconds = 3 * 86_400L, top = top,
+        ),
+        ai = AiCost(
+            month = "2026-12",
+            costCents = 1_840u,
+            calls = 312u,
+            uses = listOf(
+                AiUseCost(usage = AiUse.PICKS, calls = 300u, costCents = 1_610u),
+                AiUseCost(usage = AiUse.RECOMMEND, calls = 12u, costCents = 230u),
+            ),
+        ),
+        services = listOf(
+            health(MonitoredService.PLEX, ServiceState.OK),
+            health(MonitoredService.QBITTORRENT, ServiceState.OK),
+            health(MonitoredService.SOURCES, ServiceState.WARNING, since = 1_789_990_000L),
+            health(MonitoredService.ASSISTANT, ServiceState.OK),
+            health(MonitoredService.TASKS, ServiceState.OK),
+        ),
+    )
+}
