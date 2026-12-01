@@ -77,6 +77,13 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
   les 3 jours après 8 ; 8 par passage), alerte à l'administrateur après
   3 semaines sans release convenable, lecture de la bibliothèque Plex toutes
   les 6 h si une connexion est réglée. État : `GET /v1/admin/automation`.
+  À chaque passage : preuve de vie (`automation.ran_at`) et surveillance des
+  services (`src/monitoring.ts`) : une notification à l'administrateur pour
+  une panne de Plex ou des sources de plus de 2 h, ou une clé Claude refusée.
+- **Statistiques** : `GET /v1/admin/stats` (`src/stats.ts`) rend le cercle,
+  la file, les demandes des 30 derniers jours et depuis le début, les titres
+  les plus suivis, le coût estimé de Claude du mois (`ai_usage`, compté par
+  `src/aiusage.ts` à chaque réponse) et l'état des services.
 - **Plex** : `POST /v1/admin/plex/test` `{url, token}` vérifie la connexion
   depuis le Worker (`plex_unreachable`, `plex_auth_failed`). Le jeton part en
   en-tête `X-Plex-Token`, jamais dans l'URL.

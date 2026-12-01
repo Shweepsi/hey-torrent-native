@@ -16,7 +16,7 @@ use crate::push::PushPlatform;
 use crate::watchlist::RequestStatus;
 
 /// État lu du serveur ; `None` pour un état inconnu (la demande est ignorée).
-fn parse_status(raw: &str) -> Option<RequestStatus> {
+pub(crate) fn parse_status(raw: &str) -> Option<RequestStatus> {
     Some(match raw {
         "requested" => RequestStatus::Requested,
         "in_progress" => RequestStatus::InProgress,
@@ -803,6 +803,12 @@ pub(crate) async fn automation_status(account: &Account) -> Result<AutomationSta
         }),
         plex_items: wire.plex_items,
     })
+}
+
+/// Chiffres de l'écran Statistiques, vus du Worker.
+pub(crate) async fn admin_stats(account: &Account) -> Result<super::stats::AdminStats, AdminError> {
+    let bytes = call(account, reqwest::Method::GET, "/v1/admin/stats", None).await?;
+    super::stats::parse(&bytes)
 }
 
 #[derive(Deserialize)]

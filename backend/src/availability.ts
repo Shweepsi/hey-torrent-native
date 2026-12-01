@@ -127,7 +127,7 @@ async function markAvailable(
     if (missing.length > 0) return;
   }
   await env.DB.prepare(
-    "UPDATE requests SET status = 'available', reopened_at = NULL, updated_at = ? WHERE id = ? AND status <> 'available'",
+    "UPDATE requests SET status = 'available', reopened_at = NULL, updated_at = ?1, available_at = ?1 WHERE id = ?2 AND status <> 'available'",
   )
     .bind(now, request.id)
     .run();

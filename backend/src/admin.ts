@@ -7,6 +7,8 @@
  * Rien de ce qui passe ici n'est journalisé : ni les réglages (adresses,
  * clés), ni les noms de releases.
  */
+import { aiMeter } from "./aiusage";
+import { adminStats } from "./stats";
 import { findUser, type AccessStatus, type User } from "./accounts";
 import type { FetchLike } from "./apple";
 import { automationEnabled, loadSettings, settingsAad } from "./adminsettings";
@@ -251,10 +253,10 @@ async function refuse(request: Request, env: Env, now: number, id: string): Prom
 async function available(request: Request, env: Env, now: number, id: string): Promise<Response> {
   await requireAdmin(request, env, now);
   const result = await env.DB.prepare(
-    `UPDATE requests SET status = 'available', refusal_reason = NULL, reopened_at = NULL, handled_at = ?, updated_at = ?
-     WHERE id = ? AND status IN ('requested', 'in_progress', 'refused')`,
+    `UPDATE requests SET status = 'available', refusal_reason = NULL, reopened_at = NULL, handled_at = ?1, updated_at = ?1, available_at = ?1
+     WHERE id = ?2 AND status IN ('requested', 'in_progress', 'refused')`,
   )
-    .bind(now, now, id)
+    .bind(now, id)
     .run();
   if (result.meta.changes !== 1) {
     const exists = await env.DB.prepare("SELECT 1 FROM requests WHERE id = ?").bind(id).first();
@@ -394,7 +396,15 @@ async function recommendRelease(request: Request, env: Env, now: number, _push: 
   const candidates = body.releases.slice(0, MAX_CANDIDATES).flatMap((r) => candidateOf(r) ?? []);
   const settings = await loadSettings(env, user.id);
   if (!settings?.anthropicKey) throw new ApiError("assistant_not_configured");
-  return json(await recommend(settings.anthropicKey, settings.rules, wanted, candidates, fetcher));
+  return json(await recommend(settings.anthropicKey, settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now)));
+}
+
+// ── Statistiques ─────────────────────────────────────────────────
+
+/** `GET /v1/admin/stats` : chiffres de l'écran Statistiques (`stats.ts`). */
+async function stats(request: Request, env: Env, now: number): Promise<Response> {
+  const admin = await requireAdmin(request, env, now);
+  return adminStats(env, admin.id, now);
 }
 
 // ── Tâches planifiées ────────────────────────────────────────────
@@ -658,6 +668,7 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
   if (pathname === "/v1/admin/members") return method === "GET" ? listMembers : undefined;
   if (pathname === "/v1/admin/recommend") return method === "POST" ? recommendRelease : undefined;
   if (pathname === "/v1/admin/automation") return method === "GET" ? automationStatus : undefined;
+  if (pathname === "/v1/admin/stats") return method === "GET" ? stats : undefined;
   if (pathname === "/v1/admin/plex/test") return method === "POST" ? plexTest : undefined;
   if (pathname === "/v1/admin/plex/accounts") return method === "GET" ? plexAccountList : undefined;
   const plexLink = MEMBER_PLEX.exec(pathname)?.[1];

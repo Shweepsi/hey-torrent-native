@@ -13,6 +13,7 @@ use super::search::{
     self, ReleaseLink, SearchObserver, SearchOutcome, SearchQuery, SourceFailure, year_of_unix,
 };
 use super::settings::{PlexSettings, QbitSettings, ServerSettings, TorznabSource};
+use super::stats::{self, AdminStats, MonitoredService, ServiceHealth, ServiceState};
 use super::torznab;
 use super::worker::{
     self, AdminRequest, AllowedEmail, AutomationStatus, ClearedRequests, Member, PlexAccount,
@@ -61,6 +62,24 @@ impl AdminSpace {
         let client = Arc::new(Qbit::new(self.http.clone(), qbit_settings)?);
         *guard = Some(Arc::clone(&client));
         Ok(client)
+    }
+
+    /// qBittorrent répond-il avec les réglages enregistrés ?
+    async fn qbit_health(&self) -> ServiceHealth {
+        let state = match self.qbit().await {
+            Err(AdminError::NotConfigured) => ServiceState::Off,
+            Err(_) => ServiceState::Down,
+            Ok(client) => match client.test().await {
+                Ok(_) => ServiceState::Ok,
+                Err(_) => ServiceState::Down,
+            },
+        };
+        ServiceHealth {
+            service: MonitoredService::Qbittorrent,
+            state,
+            since: None,
+            checked_at: Some(unix_now()),
+        }
     }
 
     /// Adopte des réglages : en mémoire, dans le coffre local, nouveau client qBittorrent.
@@ -160,6 +179,14 @@ impl AdminSpace {
             Err(torznab::FeedError::Failure(failure)) => Some(failure),
             Err(torznab::FeedError::Unsupported) => Some(SourceFailure::InvalidResponse),
         }
+    }
+
+    /// Écran Statistiques : chiffres du Worker, et qBittorrent testé d'ici
+    /// en même temps (le Worker ne le joint pas).
+    pub async fn stats(&self) -> Result<AdminStats, AdminError> {
+        let (stats, qbit) =
+            futures_util::join!(worker::admin_stats(&self.account), self.qbit_health());
+        Ok(stats::with_qbittorrent(stats?, qbit))
     }
 
     /// Teste une connexion à qBittorrent ; rend sa version (`5.0`).
