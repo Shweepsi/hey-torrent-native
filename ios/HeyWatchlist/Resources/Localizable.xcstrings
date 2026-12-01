@@ -193,18 +193,6 @@
         }
       }
     },
-    "common.ok" : {
-      "comment" : "Bouton qui ferme une alerte.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
     "common.retry" : {
       "comment" : "Bouton qui relance un chargement échoué.",
       "extractionState" : "manual",
@@ -573,18 +561,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisi pour toi"
-          }
-        }
-      }
-    },
-    "discover.shelf.empty" : {
-      "comment" : "Rangée sans titre.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien à afficher pour le moment."
           }
         }
       }
@@ -969,6 +945,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans version convenable depuis 3 semaines : %@ demande(s)."
+          }
+        }
+      }
+    },
+    "rating.outOfTen %@" : {
+      "comment" : "Note sur 10 (« 7,5 / 10 »).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / 10"
           }
         }
       }
@@ -1381,6 +1369,78 @@
         }
       }
     },
+    "waiting.step.access" : {
+      "comment" : "Étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès à toute l’app"
+          }
+        }
+      }
+    },
+    "waiting.step.account" : {
+      "comment" : "Étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte créé"
+          }
+        }
+      }
+    },
+    "waiting.step.current" : {
+      "comment" : "État d’une étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
+    "waiting.step.done" : {
+      "comment" : "État d’une étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "waiting.step.next" : {
+      "comment" : "État d’une étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À venir"
+          }
+        }
+      }
+    },
+    "waiting.step.review" : {
+      "comment" : "Étape de l’attente.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Validation par votre proche"
+          }
+        }
+      }
+    },
     "waiting.title" : {
       "comment" : "Écran d’attente : titre, sans prénom connu.",
       "extractionState" : "manual",
@@ -1485,18 +1545,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce titre ne peut pas être demandé."
-          }
-        }
-      }
-    },
-    "watchlist.error.title" : {
-      "comment" : "Titre de l’alerte d’échec de la watchlist.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watchlist"
           }
         }
       }
@@ -1705,7 +1753,7 @@
         }
       }
     },
-    "welcome.body" : {
+    "welcome.accessNote" : {
       "comment" : "Explication de l’app à l’accueil (exigée pour la revue).",
       "extractionState" : "manual",
       "localizations" : {
@@ -1777,6 +1825,42 @@
         }
       }
     },
+    "welcome.feature.discover" : {
+      "comment" : "Atout de l’app, à l’accueil.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parcourez les tendances, les nouveautés et les classiques."
+          }
+        }
+      }
+    },
+    "welcome.feature.notify" : {
+      "comment" : "Atout de l’app, à l’accueil.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soyez prévenu quand un titre de votre watchlist est disponible."
+          }
+        }
+      }
+    },
+    "welcome.feature.request" : {
+      "comment" : "Atout de l’app, à l’accueil.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardez dans votre watchlist les titres qui vous tentent."
+          }
+        }
+      }
+    },
     "welcome.google" : {
       "comment" : "Bouton de connexion Google.",
       "extractionState" : "manual",
@@ -1801,14 +1885,14 @@
         }
       }
     },
-    "welcome.title" : {
-      "comment" : "Titre de l’accueil.",
+    "welcome.tagline" : {
+      "comment" : "Accroche sous le nom de l’app, à l’accueil.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bienvenue"
+            "value" : "Vos films et séries, au même endroit."
           }
         }
       }

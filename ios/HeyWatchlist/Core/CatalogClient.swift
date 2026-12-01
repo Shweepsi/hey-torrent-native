@@ -51,6 +51,8 @@ struct Title: Identifiable, Hashable, Sendable {
     let voteCount: Int
     /// Présent sur Plex : badge « Sur Plex ».
     var onPlex = false
+    /// Date de sortie (AAAA-MM-JJ), pour la légende des titres à venir.
+    var releaseDate: String?
 
     var id: TitleRef { ref }
     var kind: TitleKind { ref.kind }
@@ -146,6 +148,16 @@ protocol CatalogClient: Sendable {
     /// Une page d'une rangée de Découvrir (pages à partir de 1).
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList
     func genres(of kind: TitleKind) async throws -> [TitleGenre]
+    /// Première page d'une rangée telle qu'elle est gardée sur l'appareil, sans
+    /// réseau : affichée tout de suite ; `shelf(_:page:)` la met à jour pour la
+    /// prochaine ouverture.
+    /// `nil` : rien de gardé. Jamais d'échec.
+    func keptShelf(_ shelf: DiscoverShelf) async -> TitleList?
+    /// Comme `keptShelf`, pour les genres.
+    func keptGenres(of kind: TitleKind) async -> [TitleGenre]?
+    /// Comme `keptShelf`, pour une rangée personnelle : « Pour toi » (ou
+    /// « Choisi pour toi ») est la dernière lue pour le compte connecté.
+    func keptPersonal(_ row: PersonalRow) async -> TitleList?
     /// Titres d'un genre, du plus populaire au moins populaire. `genre` est
     /// toujours un identifiant de genre de *film* (`genres(of: .movie)`) : pour
     /// les séries, le cœur le traduit, et un genre sans équivalent chez les

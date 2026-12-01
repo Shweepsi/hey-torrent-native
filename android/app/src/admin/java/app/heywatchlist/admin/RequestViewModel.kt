@@ -94,6 +94,8 @@ data class RequestUiState(
     /** Fenêtre de refus ouverte. */
     val refusing: Boolean = false,
     val action: RequestAction = RequestAction.Idle,
+    /** Fenêtre « Envoyé à qBittorrent » ouverte, après un envoi réussi. */
+    val sentNotice: Boolean = false,
 )
 
 /**
@@ -256,6 +258,10 @@ class RequestViewModel(private val gateway: AdminGateway, request: AdminRequest)
         }
     }
 
+    fun dismissSentNotice() {
+        _uiState.update { it.copy(sentNotice = false) }
+    }
+
     fun openRefusal() {
         _uiState.update { it.copy(refusing = true) }
     }
@@ -302,7 +308,13 @@ class RequestViewModel(private val gateway: AdminGateway, request: AdminRequest)
         _uiState.update { close(it).copy(action = RequestAction.Working) }
         viewModelScope.launch {
             val (action, updated) = block()
-            _uiState.update { state -> state.copy(action = action, request = updated ?: state.request) }
+            _uiState.update { state ->
+                state.copy(
+                    action = action,
+                    request = updated ?: state.request,
+                    sentNotice = state.sentNotice || action == RequestAction.Sent,
+                )
+            }
         }
     }
 

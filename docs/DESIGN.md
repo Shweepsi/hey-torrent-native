@@ -73,6 +73,19 @@ lancés avec les captures d'écran de la CI Android.
   s'efface en 90 ms en glissant d'un douzième, le nouveau apparaît ensuite en
   glissant de l'autre côté. Les deux ne se superposent jamais. Pas de
   glissement sur toute la largeur (il clignotait).
+- **Conventions Android de la v0.18.4** (demandées par le propriétaire) :
+  retour prédictif (pendant le geste, la même transition suit le doigt et
+  laisse voir l'écran précédent ; annulé, l'écran revient) ; appui long sur
+  une affiche (avec vibration) : feuille du bas « Ajouter à ma watchlist »
+  (film pas sur Plex) ou « Retirer de ma watchlist » ; la politique de
+  confidentialité s'ouvre dans un onglet Custom Tabs posé sur l'app.
+- **Ajouts de la v0.19.0** (demandés par le propriétaire) : pastilles « Sur
+  Plex » et « En attente » sur le carrousel, en haut à gauche, comme sur les
+  affiches ; « En attente » ne vaut que pour ses propres demandes (v0.20.2 :
+  partagé avec le cercle, il dissuadait d'ajouter le titre et donc d'être
+  prévenu) ;
+  pendant la première lecture de « Pour toi », sa rangée est réservée
+  (affiches en pulsation, nom masqué).
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.
@@ -132,8 +145,9 @@ qu'une fois le champ de recherche passé dessous.
 **Thème clair** : décliné côté Android (fond `#f3f5fa`, `primary` `#1a66cc`,
 verre blanc à 55 %, filet foncé à 12 %). Depuis la v0.11.0, l'app Android suit le
 réglage du téléphone sur tous les écrans, fiche d'un titre comprise ; barres
-système transparentes (bord à bord). Côté iPhone, l'app est pour l'instant forcée en sombre (voir
-`docs/TODO.md`).
+système transparentes (bord à bord). Depuis la v0.18.2, l'iPhone suit aussi le
+réglage du téléphone, avec les mêmes jetons (`HeyTheme.swift`, couleurs
+dynamiques) et le même décor à deux halos.
 
 **Hiérarchie des boutons** : une seule action pleine (`primary`) par écran ou
 par feuille ; les autres en verre (`Secondary`) ou en lien (`Link`,
@@ -160,8 +174,9 @@ Android, jamais dans les apps publiques (voir `docs/DECISIONS.md`).
 
 - Les matériaux d'Apple, **jamais un flou recréé à la main** : `.glassEffect`,
   `GlassEffectContainer` pour regrouper les surfaces voisines.
-- Barre d'onglets flottante qui se rétracte au défilement
-  (`tabBarMinimizeBehavior`) ; **recherche dans une bulle séparée** à droite
+- Barre d'onglets flottante qui se rétracte en descendant
+  (`tabBarMinimizeBehavior`) et se redéploie dès qu'on remonte d'environ 24 pt
+  (`revealsTabBarOnScrollUp`, demande du propriétaire, 0.20.1) ; **recherche dans une bulle séparée** à droite
   des onglets (`Tab` avec le rôle `.search`).
 - Fiches en plein écran, l'affiche s'agrandit depuis la liste.
 - Human Interface Guidelines : cibles tactiles d'au moins 44 pt, retour
@@ -236,14 +251,14 @@ sous-titre ; aucun tracker nommé, nulle part.
 
 | | iPhone | Android |
 |---|---|---|
-| Jetons de couleur | `HeyTheme.swift` : `primary`, `background` | `HeyTheme.kt` : tous les jetons ci-dessus, clair et sombre |
+| Jetons de couleur | `HeyTheme.swift` : `primary`, `background`, `accent`, `success`, `warning`, `error`, `fill`, `stroke`, clair et sombre | `HeyTheme.kt` : tous les jetons ci-dessus, clair et sombre |
 | Verre | Liquid Glass du système | `GlassSurface` (Haze) avec repli opaque |
-| Fond | `HeyBackground` : dégradé sombre | `AppBackdrop` (`AuroraBackground` : halos) ; accueil et attente : `CinemaBackdrop` (mur d'affiches stylisées qui défile) ; fiche : affiche très floutée |
+| Fond | `HeyBackground` : fond et deux halos, comme `AppBackdrop` ; accueil et attente : `PosterWall` (mêmes affiches en tendance, mur incliné qui défile) ; fiche : `AmbientArtwork`, affiche très floutée (une image floutée une fois, pas du verre) | `AppBackdrop` (`AuroraBackground` : halos) ; accueil et attente : `CinemaBackdrop` (mur d'affiches stylisées qui défile) ; fiche : affiche très floutée |
 | Onglets | Barre système | `GlassTabBar` : icône et libellé, pastille qui glisse |
 | États | | `StatusPill` : icône, texte et teinte (`success`, `warning`, `primary`, `error`) |
 | Mouvement | | `EnterMotion` (écran ouvert ou retrouvé), `rememberPress` (enfoncement), fondus entre écrans et onglets |
 | Découvrir | `DiscoverView` (carrousel, rangées, genres), `GenreView` | `DiscoverScreen`, `GenreScreen` |
-| Recherche | `SearchView`, onglet `Tab(role: .search)` | `SearchScreen`, champ en tête de Découvrir |
+| Recherche | `SearchView`, onglet `Tab(role: .search)`, résultats en liste comme Android (`TitleRows`) | `SearchScreen`, champ en tête de Découvrir |
 | Fiche détail | `TitleDetailView` (transition zoom) | `DetailScreen` |
 | Affiches | `PosterView` (`AsyncImage`) | `HeyPoster` (Coil) |
 
@@ -251,7 +266,7 @@ Au jalon 3, la barre d'onglets iPhone compte une bulle de recherche à côté de
 trois onglets. Pas encore géré : les réglages « Réduire la transparence » et
 « Supprimer les animations » dans tout l'app (règle 4, seulement là où les
 nouveaux composants le faisaient simplement ; voir `docs/TODO.md`), le thème
-clair d'iOS, la fiche et le carrousel jamais vus sur appareil (contraste des
+clair d'iOS jamais vu sur appareil, la fiche et le carrousel (contraste des
 affiches claires à contrôler). Côté Android, le repli opaque existe déjà quand
 Haze ne peut pas flouter.
 

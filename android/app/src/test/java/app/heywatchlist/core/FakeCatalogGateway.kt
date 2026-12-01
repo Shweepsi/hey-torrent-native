@@ -18,6 +18,12 @@ class FakeCatalogGateway : CatalogGateway {
     var plexLinks: Map<Pair<MediaKind, Long>, PlexLinks> = emptyMap()
     var onPlexLink: suspend (MediaKind, Long) -> PlexLinks? = { kind, id -> plexLinks[kind to id] }
 
+    /** Copies gardées sur l'appareil ; rien par défaut. */
+    var keptShelves: Map<Shelf, TitlePage> = emptyMap()
+    var keptGenres: List<Genre>? = null
+    var keptRecentlyAdded: TitlePage? = null
+    var keptForYou: ForYou? = null
+
     val shelfCalls = mutableListOf<Pair<Shelf, Int>>()
     val genreCalls = mutableListOf<MediaKind>()
     val byGenreCalls = mutableListOf<Triple<MediaKind, Int, Int>>()
@@ -38,6 +44,14 @@ class FakeCatalogGateway : CatalogGateway {
         genreCalls += kind
         return onGenres(kind)
     }
+
+    override suspend fun cachedShelf(shelf: Shelf): TitlePage? = keptShelves[shelf]
+
+    override suspend fun cachedGenres(kind: MediaKind): List<Genre>? = keptGenres
+
+    override suspend fun cachedRecentlyAdded(): TitlePage? = keptRecentlyAdded
+
+    override suspend fun cachedForYou(): ForYou? = keptForYou
 
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage {
         byGenreCalls += Triple(kind, genreId, page)

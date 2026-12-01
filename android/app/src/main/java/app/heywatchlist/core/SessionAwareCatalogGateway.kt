@@ -14,6 +14,14 @@ class SessionAwareCatalogGateway(
 
     override suspend fun genres(kind: MediaKind): List<Genre> = watched { delegate.genres(kind) }
 
+    override suspend fun cachedShelf(shelf: Shelf): TitlePage? = delegate.cachedShelf(shelf)
+
+    override suspend fun cachedGenres(kind: MediaKind): List<Genre>? = delegate.cachedGenres(kind)
+
+    override suspend fun cachedRecentlyAdded(): TitlePage? = delegate.cachedRecentlyAdded()
+
+    override suspend fun cachedForYou(): ForYou? = delegate.cachedForYou()
+
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage =
         watched { delegate.byGenre(kind, genreId, page) }
 

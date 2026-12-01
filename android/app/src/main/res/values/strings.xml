@@ -118,6 +118,8 @@
     <string name="watchlist_add_short">Watchlist</string>
     <string name="watchlist_in_list">Dans ma watchlist</string>
     <string name="watchlist_remove">Retirer</string>
+    <string name="watchlist_remove_long">Retirer de ma watchlist</string>
+    <string name="poster_menu_cancel">Annuler</string>
     <string name="watchlist_edit_seasons">Modifier les saisons</string>
     <string name="watchlist_choose_seasons">Que voulez-vous demander ?</string>
     <string name="watchlist_whole_series">Série entière</string>

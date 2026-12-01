@@ -27,6 +27,15 @@ class SessionAwareCatalogGatewayTest {
         catalog.onByGenre = { _, _, _ -> page }
         catalog.onGenres = { listOf(Genre(28, "Action")) }
 
+        catalog.keptShelves = mapOf(Shelf.TrendingWeek to page)
+        catalog.keptGenres = listOf(Genre(35, "Comédie"))
+        catalog.keptRecentlyAdded = page
+        catalog.keptForYou = ForYou(page, byAssistant = true)
+        assertSame(page, gateway.cachedShelf(Shelf.TrendingWeek))
+        assertEquals(listOf(Genre(35, "Comédie")), gateway.cachedGenres(MediaKind.Movie))
+        assertSame(page, gateway.cachedRecentlyAdded())
+        assertEquals(ForYou(page, byAssistant = true), gateway.cachedForYou())
+
         assertSame(page, gateway.shelf(Shelf.TrendingWeek, 1))
         assertSame(page, gateway.search("dune", 2))
         assertSame(page, gateway.byGenre(MediaKind.Movie, 28, 3))

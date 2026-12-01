@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uniffi.heywatchlist_core.Download
+import uniffi.heywatchlist_core.DownloadState
 
 data class DownloadsUiState(
     val downloads: List<Download> = emptyList(),
@@ -23,7 +24,27 @@ data class DownloadsUiState(
     /** Téléchargement dont la suppression attend confirmation. */
     val deleting: Download? = null,
     val actionFailure: AdminFailure? = null,
-)
+) {
+    /** À surveiller : tout ce qui n'est pas terminé, les erreurs d'abord, puis le plus récent. */
+    val inProgress: List<Download> get() = downloads
+        .filter { it.state != DownloadState.COMPLETED }
+        .sortedWith(compareBy<Download> { it.state.rank() }.thenByDescending { it.addedAt })
+
+    /** Terminés, le plus récent d'abord. */
+    val completed: List<Download> get() = downloads
+        .filter { it.state == DownloadState.COMPLETED }
+        .sortedByDescending { it.addedAt }
+}
+
+/** Ordre dans « En cours » : ce qui demande une action d'abord. */
+private fun DownloadState.rank(): Int = when (this) {
+    DownloadState.ERROR, DownloadState.UNKNOWN -> 0
+    DownloadState.STALLED -> 1
+    DownloadState.DOWNLOADING, DownloadState.CHECKING -> 2
+    DownloadState.QUEUED -> 3
+    DownloadState.PAUSED -> 4
+    DownloadState.COMPLETED -> 5
+}
 
 /** Suivi des téléchargements de qBittorrent (catégories films et séries). */
 class DownloadsViewModel(private val gateway: AdminGateway) : ViewModel() {

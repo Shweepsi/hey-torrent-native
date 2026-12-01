@@ -22,6 +22,8 @@ struct MainTabView: View {
     @State private var watchlist: WatchlistModel
     /// Demande d'accord fermée sans réponse : reposée au prochain lancement.
     @State private var consentLater = false
+    /// Vrai quand on remonte : la barre reste déployée jusqu'au prochain défilement vers le bas.
+    @State private var tabBarExpanded = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// `initialTab` et `search` : réglés par les captures des stores (StoreScreenshotTests).
@@ -57,8 +59,13 @@ struct MainTabView: View {
                 SearchView(model: search, catalog: catalog)
             }
         }
-        // La barre se réduit quand on fait défiler vers le bas.
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // La barre se réduit quand on fait défiler vers le bas et revient dès
+        // qu'on remonte un peu (`revealsTabBarOnScrollUp`), pas seulement en haut.
+        .tabBarMinimizeBehavior(tabBarExpanded ? .never : .onScrollDown)
+        .environment(\.tabBarReveal, TabBarReveal { expanded in
+            if tabBarExpanded != expanded { tabBarExpanded = expanded }
+        })
+        .onChange(of: selection) { tabBarExpanded = false }
         .environment(watchlist)
         // À chaque arrivée sur les onglets : copie locale, puis synchronisation.
         .task { await watchlist.open() }
@@ -76,18 +83,45 @@ struct MainTabView: View {
             }
             .presentationDetents([.medium])
         }
-        .alert(
-            Text("watchlist.error.title"),
-            isPresented: Binding(
-                // La session expirée ramène déjà à l'accueil : pas d'alerte en plus.
-                get: { watchlist.message != nil && watchlist.message != .signedOut },
-                set: { shown in if !shown { watchlist.message = nil } }
-            ),
-            presenting: watchlist.message
-        ) { _ in
-            Button("common.ok") { watchlist.message = nil }
-        } message: { failure in
+        // Échec de la watchlist : un message bref qui disparaît seul, comme sur
+        // Android, plutôt qu'une alerte à fermer. La session expirée ramène déjà
+        // à l'accueil : rien en plus.
+        .overlay(alignment: .top) {
+            if let failure = watchlist.message, failure != .signedOut {
+                WatchlistToast(failure: failure) { watchlist.message = nil }
+                    .id(failure)
+            }
+        }
+        .animation(.snappy, value: watchlist.message)
+        .sensoryFeedback(.error, trigger: watchlist.message) { _, failure in
+            failure != nil && failure != .signedOut
+        }
+    }
+}
+
+/// Message bref en haut de l'écran, lu par VoiceOver, effacé après quelques secondes.
+private struct WatchlistToast: View {
+    let failure: WatchlistFailure
+    let dismiss: () -> Void
+
+    var body: some View {
+        Label {
             Text(failure.message)
+        } icon: {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(HeyTheme.error)
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .onTapGesture(perform: dismiss)
+        .task {
+            AccessibilityNotification.Announcement(String(localized: failure.message)).post()
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { dismiss() }
         }
     }
 }

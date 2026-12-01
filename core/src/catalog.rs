@@ -342,6 +342,13 @@ struct Library {
     expires_at: i64,
 }
 
+/// « Arrivé récemment », servi par le Worker hors du relais TMDB.
+const RECENT_TARGET: &str = "/v1/library/recent";
+/// « Pour toi », calculé par le Worker pour le compte connecté.
+const FOR_YOU_TARGET: &str = "/v1/discover/for-you";
+/// Titres présents sur Plex, servis par le Worker.
+const LIBRARY_TARGET: &str = "/v1/library";
+
 /// Durée de vie en mémoire de la bibliothèque lue.
 const LIBRARY_TTL: i64 = 300;
 /// Après un échec de lecture : nouvel essai, sans insister à chaque rangée.
@@ -366,6 +373,29 @@ impl Catalog {
         let (path, context) = shelf.route();
         self.titles(path, context, &[], page, true, Origin::European)
             .await
+    }
+
+    /// Première page d'une liste telle qu'elle est gardée sur l'appareil,
+    /// quel que soit son âge et sans appel réseau : l'écran l'affiche tout de
+    /// suite ; [`Catalog::shelf`] met la copie à jour pour la prochaine fois. `None` : rien de gardé
+    /// (ou rien de lisible), l'écran attend alors la lecture.
+    pub async fn cached_shelf(&self, shelf: Shelf) -> Option<TitlePage> {
+        let (path, context) = shelf.route();
+        let target = target(path, &[("page", "1")]);
+        self.kept_page(&target, context, Origin::European).await
+    }
+
+    /// Comme [`Catalog::cached_shelf`], pour les genres.
+    pub async fn cached_genres(&self, media_type: MediaType) -> Option<Vec<Genre>> {
+        let target = target(&format!("genre/{}/list", media_type.wire()), &[]);
+        self.kept(&target, tmdb::decode_genres)
+            .await
+            .filter(|genres| !genres.is_empty())
+    }
+
+    /// Comme [`Catalog::cached_shelf`], pour « Arrivé récemment ».
+    pub async fn cached_recently_added(&self) -> Option<TitlePage> {
+        self.kept_page(RECENT_TARGET, None, Origin::Any).await
     }
 
     /// Genres de films ou de séries, en français.
@@ -434,17 +464,36 @@ impl Catalog {
     /// « Pour toi » : titres recommandés par TMDB à partir des derniers ajouts
     /// de la watchlist du compte (calcul du Worker), jamais un titre déjà dans
     /// sa watchlist. Une seule page ; vide tant que la watchlist est vide.
+    ///
+    /// Toujours lue sur le réseau (accord, watchlist et choix du jour changent) ;
+    /// une réponse lisible est gardée au nom du compte pour
+    /// [`Catalog::cached_for_you`].
     pub async fn for_you(&self) -> Result<ForYou, CatalogError> {
-        let target = "/v1/discover/for-you";
-        // Propre au compte et changeante (accord, watchlist) : jamais gardée
-        // sur l'appareil, qu'un autre compte peut utiliser ensuite.
-        let (mut for_you, _) = self
-            .fetch(target.to_owned(), false, tmdb::decode_for_you)
-            .await?;
+        let body = self.account.get_bytes(FOR_YOU_TARGET).await?;
+        let mut for_you = tmdb::decode_for_you(&body).ok_or(CatalogError::Unexpected)?;
+        if let Some(key) = self.for_you_key().await
+            && let Some(cache) = self.cache().await
+        {
+            cache.put(&key, &body, unix_now());
+        }
         if !for_you.page.items.is_empty() {
             mark(self.library().await.as_ref(), &mut for_you.page.items);
         }
         Ok(for_you)
+    }
+
+    /// Dernier « Pour toi » (ou « Choisi pour toi ») lu pour le compte
+    /// connecté, quel que soit son âge et sans appel réseau : l'écran
+    /// l'affiche tout de suite ; [`Catalog::for_you`] met la copie à jour.
+    /// `None` : aucun compte, rien de gardé pour lui, ou une rangée vide.
+    pub async fn cached_for_you(&self) -> Option<ForYou> {
+        let key = self.for_you_key().await?;
+        let mut for_you = self
+            .kept(&key, tmdb::decode_for_you)
+            .await
+            .filter(|for_you| !for_you.page.items.is_empty())?;
+        self.mark_known(&mut for_you.page.items).await;
+        Some(for_you)
     }
 
     /// Recherche avec l'IA : Claude propose des titres pour une phrase libre
@@ -508,7 +557,7 @@ impl Catalog {
     /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une
     /// seule page ; vide tant que la bibliothèque n'a pas été lue.
     pub async fn recently_added(&self) -> Result<TitlePage, CatalogError> {
-        self.single_page("/v1/library/recent", Origin::Any).await
+        self.single_page(RECENT_TARGET, Origin::Any).await
     }
 
     /// Fiche complète : casting, vidéos, titres proches, saga.
@@ -582,7 +631,7 @@ impl Catalog {
             return library.present.clone();
         }
         let read = self
-            .fetch("/v1/library".to_owned(), true, tmdb::decode_library)
+            .fetch(LIBRARY_TARGET.to_owned(), true, tmdb::decode_library)
             .await;
         let (present, ttl) = match read {
             Ok((present, _)) => (present, LIBRARY_TTL),
@@ -594,6 +643,60 @@ impl Catalog {
             expires_at: now.saturating_add(ttl),
         });
         present
+    }
+
+    /// Valeur gardée sur l'appareil pour `target`, quel que soit son âge, sans
+    /// appel réseau.
+    async fn kept<T>(&self, target: &str, decode: impl Fn(&[u8]) -> Option<T>) -> Option<T> {
+        let entry = self.cache().await?.get(target)?;
+        decode(&entry.body)
+    }
+
+    /// Page gardée sur l'appareil, avec les badges « Sur Plex » d'après la
+    /// bibliothèque déjà connue (en mémoire, sinon gardée elle aussi), sans
+    /// appel réseau. Une page sans titre vaut `None`.
+    async fn kept_page(
+        &self,
+        target: &str,
+        context: Option<MediaType>,
+        origin: Origin,
+    ) -> Option<TitlePage> {
+        let mut page = self
+            .kept(target, |body| tmdb::decode_page(body, context, 1, origin))
+            .await
+            .filter(|page| !page.items.is_empty())?;
+        self.mark_known(&mut page.items).await;
+        Some(page)
+    }
+
+    /// Clé du « Pour toi » gardé : propre au compte, pour qu'un autre compte
+    /// connecté ensuite sur l'appareil ne voie jamais celui du précédent.
+    /// Jamais envoyée au Worker. `None` sans compte connecté.
+    async fn for_you_key(&self) -> Option<String> {
+        let user_id = self.account.user_id().await?;
+        Some(format!("{FOR_YOU_TARGET}#{user_id}"))
+    }
+
+    /// Badges « Sur Plex » d'après la bibliothèque déjà connue (en mémoire,
+    /// sinon gardée sur l'appareil), sans appel réseau.
+    async fn mark_known(&self, items: &mut [TitleSummary]) {
+        // Sans attendre le verrou : une lecture de la bibliothèque en cours le
+        // tient le temps de son appel réseau.
+        let known = self
+            .library
+            .try_lock()
+            .ok()
+            .and_then(|slot| slot.as_ref().map(|library| library.present.clone()));
+        let library = match known {
+            Some(present) => Some(present),
+            None => self
+                .kept(LIBRARY_TARGET, tmdb::decode_library)
+                .await
+                .map(Arc::new),
+        };
+        if let Some(library) = library {
+            mark(&library, items);
+        }
     }
 
     /// Liste d'une seule page servie par le Worker hors du relais TMDB

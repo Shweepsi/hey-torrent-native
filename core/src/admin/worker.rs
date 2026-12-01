@@ -10,8 +10,9 @@ use serde::Deserialize;
 use super::AdminError;
 use super::search::{Release, SearchQuery, SourceFailure};
 use super::settings::PlexSettings;
-use crate::account::{AccessStatus, Account, AccountError};
+use crate::account::{AccessStatus, Account, AccountError, IdentityProvider};
 use crate::catalog::MediaType;
+use crate::push::PushPlatform;
 use crate::watchlist::RequestStatus;
 
 /// État lu du serveur ; `None` pour un état inconnu (la demande est ignorée).
@@ -92,6 +93,30 @@ pub struct Member {
     /// Compte Plex relié à ce compte, pour ses recommandations.
     #[uniffi(default = None)]
     pub plex_account: Option<PlexAccount>,
+    /// Fournisseurs de connexion, dans l'ordre de liaison.
+    #[uniffi(default = [])]
+    pub providers: Vec<IdentityProvider>,
+    /// Dernière utilisation de l'app, en secondes Unix.
+    #[uniffi(default = None)]
+    pub last_seen_at: Option<i64>,
+    /// Appareils inscrits aux notifications, une fois par plateforme.
+    #[uniffi(default = [])]
+    pub platforms: Vec<PushPlatform>,
+    /// Titres de sa watchlist.
+    #[uniffi(default = 0)]
+    pub watchlist_count: u32,
+    /// Parmi eux, déjà sur Plex.
+    #[uniffi(default = 0)]
+    pub available_count: u32,
+    /// Parmi eux, demandés et pas encore là (ni refusés).
+    #[uniffi(default = 0)]
+    pub waiting_count: u32,
+    /// Accord donné pour « Choisi pour toi ».
+    #[uniffi(default = false)]
+    pub ai_consent: bool,
+    /// Derniers « Choisi pour toi » calculés, en secondes Unix.
+    #[uniffi(default = None)]
+    pub picks_at: Option<i64>,
 }
 
 /// Un compte du serveur Plex de l'administrateur.
@@ -210,6 +235,22 @@ struct WireMember {
     plex_account_id: Option<u32>,
     #[serde(default)]
     plex_account_name: Option<String>,
+    #[serde(default)]
+    providers: Vec<serde_json::Value>,
+    #[serde(default)]
+    last_seen_at: Option<i64>,
+    #[serde(default)]
+    platforms: Vec<serde_json::Value>,
+    #[serde(default)]
+    watchlist_count: Option<u32>,
+    #[serde(default)]
+    available_count: Option<u32>,
+    #[serde(default)]
+    waiting_count: Option<u32>,
+    #[serde(default)]
+    ai_consent: Option<bool>,
+    #[serde(default)]
+    picks_at: Option<i64>,
 }
 
 impl WireMember {
@@ -232,6 +273,31 @@ impl WireMember {
                 id,
                 name: self.plex_account_name.unwrap_or_default(),
             }),
+            // Une valeur inconnue (nouveau fournisseur) est ignorée.
+            providers: self
+                .providers
+                .iter()
+                .filter_map(|value| match value.as_str()? {
+                    "apple" => Some(IdentityProvider::Apple),
+                    "google" => Some(IdentityProvider::Google),
+                    _ => None,
+                })
+                .collect(),
+            last_seen_at: self.last_seen_at,
+            platforms: self
+                .platforms
+                .iter()
+                .filter_map(|value| match value.as_str()? {
+                    "ios" => Some(PushPlatform::Ios),
+                    "android" => Some(PushPlatform::Android),
+                    _ => None,
+                })
+                .collect(),
+            watchlist_count: self.watchlist_count.unwrap_or_default(),
+            available_count: self.available_count.unwrap_or_default(),
+            waiting_count: self.waiting_count.unwrap_or_default(),
+            ai_consent: self.ai_consent.unwrap_or_default(),
+            picks_at: self.picks_at,
         })
     }
 }

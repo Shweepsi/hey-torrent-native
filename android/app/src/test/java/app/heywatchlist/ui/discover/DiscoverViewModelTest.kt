@@ -3,6 +3,7 @@ package app.heywatchlist.ui.discover
 import app.heywatchlist.MainDispatcherRule
 import app.heywatchlist.core.CatalogFailure
 import app.heywatchlist.core.FakeCatalogGateway
+import app.heywatchlist.core.ForYou
 import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
@@ -90,6 +91,15 @@ class DiscoverViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.chosenByAssistant)
+    }
+
+    @Test
+    fun forYouKeepsItsPlaceUntilItsFirstReadEndsEvenOnFailure() = runTest(main.dispatcher) {
+        catalog.onForYou = { failing(CatalogFailure.Server) }
+        val viewModel = DiscoverViewModel(catalog)
+        assertTrue(viewModel.uiState.value.forYouPending)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.forYouPending)
     }
 
     @Test
@@ -262,5 +272,145 @@ class DiscoverViewModelTest {
         advanceUntilIdle()
 
         assertEquals(DiscoverShelves.size, catalog.shelfCalls.size)
+    }
+
+    @Test
+    fun whatTheDeviceKeptIsShownAtOnceAndStaysOnScreen() = runTest(main.dispatcher) {
+        catalog.keptShelves = mapOf(Shelf.TrendingWeek to pageOf(titleOf(1), titleOf(1), titleOf(2)))
+        catalog.keptGenres = listOf(Genre(28, "Action"))
+        catalog.keptRecentlyAdded = pageOf(titleOf(3))
+        val gate = CompletableDeferred<Unit>()
+        catalog.onShelf = { shelf, _ ->
+            gate.await()
+            pageOf(titleOf(10 + shelf.ordinal.toLong()))
+        }
+        catalog.onGenres = {
+            gate.await()
+            listOf(Genre(35, "Comédie"))
+        }
+        catalog.onRecentlyAdded = {
+            gate.await()
+            pageOf(titleOf(4))
+        }
+
+        val viewModel = DiscoverViewModel(catalog)
+        runCurrent()
+
+        // Le serveur n'a pas encore répondu : la copie gardée est déjà là, sans doublon.
+        var state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(1), titleOf(2)), loaded(state, Shelf.TrendingWeek).titles)
+        assertFalse(state.isStale)
+        assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
+        assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
+        // Une rangée sans copie gardée attend sa lecture.
+        assertEquals(ShelfState.Loading, state.shelf(Shelf.PopularMovies))
+
+        // La lecture est faite (elle met à jour la copie de l'appareil) sans rien changer à l'écran.
+        gate.complete(Unit)
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(1), titleOf(2)), loaded(state, Shelf.TrendingWeek).titles)
+        assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
+        assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
+        assertEquals(DiscoverShelves.size, catalog.shelfCalls.size)
+        assertEquals(1, catalog.recentlyAddedCalls)
+        // Sans copie gardée, la lecture s'affiche.
+        assertEquals(listOf(titleOf(10 + Shelf.PopularMovies.ordinal.toLong())), loaded(state, Shelf.PopularMovies).titles)
+
+        // Tirer pour rafraîchir affiche la lecture.
+        viewModel.refresh()
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(10 + Shelf.TrendingWeek.ordinal.toLong())), loaded(state, Shelf.TrendingWeek).titles)
+        assertEquals(GenresState.Loaded(listOf(Genre(35, "Comédie"))), state.genres)
+        assertEquals(listOf(titleOf(4)), state.personal[PersonalRow.RecentlyOnPlex])
+    }
+
+    @Test
+    fun whatTheDeviceKeptStaysWhenTheReadFails() = runTest(main.dispatcher) {
+        catalog.keptShelves = mapOf(Shelf.TrendingWeek to pageOf(titleOf(1)))
+        catalog.keptGenres = listOf(Genre(28, "Action"))
+        catalog.keptRecentlyAdded = pageOf(titleOf(3))
+        catalog.onShelf = { _, _ -> failing(CatalogFailure.Unknown) }
+        catalog.onGenres = { failing(CatalogFailure.Unknown) }
+        catalog.onRecentlyAdded = { failing(CatalogFailure.Unknown) }
+
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(1)), loaded(state, Shelf.TrendingWeek).titles)
+        assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
+        assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
+        // Sans copie gardée, l'échec s'affiche comme avant.
+        assertEquals(ShelfState.Failed(CatalogFailure.Unknown), state.shelf(Shelf.PopularMovies))
+    }
+
+    @Test
+    fun theKeptChosenForYouRowIsShownAtOnceAndStaysOnScreen() = runTest(main.dispatcher) {
+        catalog.keptForYou = ForYou(pageOf(titleOf(5), titleOf(5), titleOf(6)), byAssistant = true)
+        val gate = CompletableDeferred<Unit>()
+        catalog.onForYou = {
+            gate.await()
+            pageOf(titleOf(7))
+        }
+        catalog.forYouByAssistant = true
+
+        val viewModel = DiscoverViewModel(catalog)
+        runCurrent()
+
+        // Titres et nom « Choisi pour toi » d'un coup, avant la réponse du serveur.
+        var state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(5), titleOf(6)), state.personal[PersonalRow.ForYou])
+        assertTrue(state.chosenByAssistant)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(1, catalog.forYouCalls)
+        assertEquals(listOf(titleOf(5), titleOf(6)), state.personal[PersonalRow.ForYou])
+        assertFalse(state.forYouPending)
+
+        // Tirer pour rafraîchir affiche la lecture.
+        catalog.forYouByAssistant = false
+        viewModel.refresh()
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(7)), state.personal[PersonalRow.ForYou])
+        assertFalse(state.chosenByAssistant)
+    }
+
+    @Test
+    fun theKeptForYouRowStaysWhenTheReadFails() = runTest(main.dispatcher) {
+        catalog.keptForYou = ForYou(pageOf(titleOf(5)), byAssistant = true)
+        catalog.onForYou = { failing(CatalogFailure.Unknown) }
+
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(5)), state.personal[PersonalRow.ForYou])
+        assertTrue(state.chosenByAssistant)
+        assertFalse(state.forYouPending)
+    }
+
+    @Test
+    fun aRefreshNeverPutsBackWhatTheDeviceKept() = runTest(main.dispatcher) {
+        catalog.onShelf = { _, _ -> pageOf(titleOf(1)) }
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        catalog.keptShelves = mapOf(Shelf.TrendingWeek to pageOf(titleOf(9)))
+        val gate = CompletableDeferred<Unit>()
+        catalog.onShelf = { _, _ ->
+            gate.await()
+            pageOf(titleOf(2))
+        }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(listOf(titleOf(1)), loaded(viewModel.uiState.value, Shelf.TrendingWeek).titles)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(titleOf(2)), loaded(viewModel.uiState.value, Shelf.TrendingWeek).titles)
     }
 }

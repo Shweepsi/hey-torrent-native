@@ -53,7 +53,7 @@ struct SearchView: View {
                 results.opacity(pager.phase == .loading ? 0.4 : 1)
             } else if pager.phase == .loading {
                 ScrollView {
-                    TitleGridSkeleton().padding(.vertical, 12)
+                    TitleRowsSkeleton().padding(.vertical, 12)
                 }
                 .scrollIndicators(.hidden)
             } else {
@@ -79,11 +79,12 @@ struct SearchView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)
                 }
-                TitleGrid(pager: model.pager, context: "search", zoom: zoom)
+                TitleRows(pager: model.pager, context: "search", zoom: zoom)
             }
             .padding(.vertical, 12)
         }
         .scrollIndicators(.hidden)
+        .revealsTabBarOnScrollUp()
         .scrollDismissesKeyboard(.interactively)
     }
 }

@@ -23,7 +23,6 @@ iOS ne se compilent que sur GitHub Actions.
       signature », voir `docs/CI.md`), premier envoi TestFlight réussi, puis
       installation sur iPhone.
 - [ ] APK admin récupéré en artefact de la CI, installé sur Android.
-- [ ] iOS : définir le thème clair (l'app est forcée en sombre au jalon 1).
 - [ ] Accessibilité du verre : « Réduire la transparence » (iOS) et
       « Supprimer les animations » (Android), voir `docs/DESIGN.md`.
 

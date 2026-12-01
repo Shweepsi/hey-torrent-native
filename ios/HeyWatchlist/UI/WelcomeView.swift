@@ -11,19 +11,31 @@ struct WelcomeView: View {
     let state: AccountModel.SignedOut
 
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(\.colorScheme) private var colorScheme
     @State private var enteringDemoCode = false
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 GlassEffectContainer(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Wordmark()
+                    VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Wordmark()
+                            Text("welcome.tagline")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
                         VStack(alignment: .leading, spacing: 16) {
+                            FeatureRow(systemImage: "safari", text: "welcome.feature.discover")
+                            FeatureRow(systemImage: "plus", text: "welcome.feature.request")
+                            FeatureRow(systemImage: "bell", text: "welcome.feature.notify")
+                            Text("welcome.accessNote")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                             signInButtons
                             if let failure = state.failure {
                                 Text(failure.message)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(HeyTheme.error)
                             }
                             Button("welcome.demo.link") { enteringDemoCode = true }
                                 .font(.footnote)
@@ -36,10 +48,13 @@ struct WelcomeView: View {
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                // Posé en bas, à portée du pouce : le mur d'affiches reste visible au-dessus.
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .bottom)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .background { PosterWall(posters: model.welcomePosters) }
+        .task { await model.loadWelcomePosters() }
         .sheet(isPresented: $enteringDemoCode) {
             DemoCodeSheet(model: model, state: state)
                 .presentationDetents([.medium])
@@ -48,17 +63,13 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private var signInButtons: some View {
-        Text("welcome.title")
-            .font(.title2.bold())
-        Text("welcome.body")
-            .foregroundStyle(.secondary)
         SignInWithAppleButton(.continue) { request in
             request.requestedScopes = [.fullName, .email]
             request.nonce = model.appleNonce?.sha256
         } onCompletion: { result in
             Task { await handleApple(result) }
         }
-        .signInWithAppleButtonStyle(.white)
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
         .frame(height: 50)
         .disabled(state.busy || model.appleNonce == nil)
 
@@ -127,7 +138,7 @@ private struct DemoCodeSheet: View {
                 .glassEffect(.regular, in: .rect(cornerRadius: 16))
             if let failure = state.failure {
                 Text(failure.message)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(HeyTheme.error)
             }
             Button(action: submit) {
                 Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.demo.submit")
@@ -142,6 +153,25 @@ private struct DemoCodeSheet: View {
     private func submit() {
         guard !state.busy, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task { await model.signIn(demoCode: code) }
+    }
+}
+
+/// Un atout de l'app : icône dans une pastille teintée, et une phrase.
+private struct FeatureRow: View {
+    let systemImage: String
+    let text: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(HeyTheme.primary)
+                .frame(width: 40, height: 40)
+                .background(HeyTheme.primary.opacity(0.16), in: Circle())
+                .accessibilityHidden(true)
+            Text(text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

@@ -38,6 +38,16 @@ class UniffiCatalogGateway(
     override suspend fun genres(kind: MediaKind): List<Genre> =
         call { core -> core.genres(kind.toCore()).map { it.toGenre() } }
 
+    override suspend fun cachedShelf(shelf: Shelf): TitlePage? = kept { core -> core.cachedShelf(shelf.toCore())?.toPage() }
+
+    override suspend fun cachedGenres(kind: MediaKind): List<Genre>? =
+        kept { core -> core.cachedGenres(kind.toCore())?.map { it.toGenre() } }
+
+    override suspend fun cachedRecentlyAdded(): TitlePage? = kept { core -> core.cachedRecentlyAdded()?.toPage() }
+
+    override suspend fun cachedForYou(): ForYou? =
+        kept { core -> core.cachedForYou()?.let { ForYou(titles = it.page.toPage(), byAssistant = it.byAssistant) } }
+
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage =
         call { core -> core.byGenre(kind.toCore(), genreId.coerceAtLeast(0).toUInt(), page.toCorePage()).toPage() }
 
@@ -71,6 +81,13 @@ class UniffiCatalogGateway(
             ?.let { PlexLinks(web = it.web, app = it.app) }
     } catch (error: CatalogFailureException) {
         // Sans lien, la fiche se passe du bouton.
+        null
+    }
+
+    /** Lecture de la copie gardée sur l'appareil : un échec vaut « rien de gardé ». */
+    private suspend fun <T> kept(block: suspend (Catalog) -> T?): T? = try {
+        call(block)
+    } catch (error: CatalogFailureException) {
         null
     }
 

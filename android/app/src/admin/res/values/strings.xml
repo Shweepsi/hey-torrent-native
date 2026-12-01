@@ -4,8 +4,6 @@
     <string name="app_name" translatable="false">HeyWatchlist Admin</string>
 
     <!-- Entrée dans Réglages -->
-    <string name="admin_entry_title">Espace admin</string>
-    <string name="admin_entry_body">Demandes de tous les comptes, recherche dans tes sources, envoi à qBittorrent, suivi des téléchargements et accès des comptes.</string>
     <string name="admin_entry_open">Ouvrir l’espace admin</string>
 
     <!-- Navigation -->
@@ -48,6 +46,9 @@
     <!-- Fiche d’une demande -->
     <string name="admin_refuse">Refuser</string>
     <string name="admin_reopen">Remettre en attente</string>
+    <string name="admin_sent_title">Envoyé à qBittorrent</string>
+    <string name="admin_sent_body">« %1$s » est bien parti dans qBittorrent. La demande est passée « en cours ».</string>
+    <string name="admin_sent_ok">OK</string>
     <string name="admin_sent">Envoyé à qBittorrent. La demande est passée « en cours ».</string>
     <string name="admin_refused">Demande refusée.</string>
     <string name="admin_reopened">Demande remise en attente.</string>
@@ -99,6 +100,8 @@
 
     <!-- Suivi -->
     <string name="admin_downloads_none">Aucun téléchargement dans les catégories de HeyWatchlist.</string>
+    <string name="admin_downloads_in_progress">En cours (%1$d)</string>
+    <string name="admin_downloads_completed">Terminés (%1$d)</string>
     <string name="admin_download_downloading">En cours</string>
     <string name="admin_download_stalled">En attente de sources</string>
     <string name="admin_download_queued">En file d’attente</string>
@@ -203,12 +206,28 @@
     <string name="admin_access_plex_body">Ce que cette personne regarde sur Plex sert à ses suggestions. Avec son accord, donné dans ses Réglages, Claude choisit des titres pour elle chaque jour.</string>
     <string name="admin_access_plex_empty">Aucun compte trouvé sur Plex.</string>
     <string name="admin_access_plex_unlink">Retirer le lien</string>
+    <string name="admin_access_info_providers">Connexion : %1$s</string>
+    <string name="admin_access_provider_apple">Apple</string>
+    <string name="admin_access_provider_google">Google</string>
+    <string name="admin_access_info_last_seen">Dernière visite : %1$s</string>
+    <string name="admin_access_info_last_seen_never">Dernière visite : jamais</string>
+    <string name="admin_access_info_devices">Notifications : %1$s</string>
+    <string name="admin_access_info_devices_none">Notifications : aucun appareil</string>
+    <string name="admin_access_platform_ios">iPhone</string>
+    <string name="admin_access_platform_android">Android</string>
+    <plurals name="admin_access_info_watchlist">
+        <item quantity="one">Watchlist : %1$d titre, %2$d sur Plex, %3$d en attente</item>
+        <item quantity="other">Watchlist : %1$d titres, %2$d sur Plex, %3$d en attente</item>
+    </plurals>
+    <string name="admin_access_info_watchlist_empty">Watchlist : vide</string>
+    <string name="admin_access_info_picks">Choisi pour toi : accord donné, mis à jour le %1$s</string>
+    <string name="admin_access_info_picks_waiting">Choisi pour toi : accord donné, pas encore calculé</string>
+    <string name="admin_access_info_picks_none">Choisi pour toi : pas d’accord</string>
     <string name="admin_access_restore">Redonner l’accès</string>
     <string name="admin_access_remove_title">Retirer l’accès de %1$s ?</string>
     <string name="admin_access_remove_body">La personne ne pourra plus rien voir ni demander. Sa watchlist est gardée : tu peux lui redonner l’accès plus tard.</string>
     <string name="admin_access_remove_confirm">Retirer l’accès</string>
     <string name="admin_access_emails_title">Accepter une adresse d’avance</string>
-    <string name="admin_access_emails_body">Le compte qui se connectera avec cette adresse Apple ou Google aura accès tout de suite, sans validation. Pratique pour un proche prévenu, ou pour le compte de démonstration demandé par Apple.</string>
     <string name="admin_access_email_label">Adresse e-mail</string>
     <string name="admin_access_email_placeholder">prenom@example.com</string>
     <string name="admin_access_email_add">Accepter cette adresse</string>

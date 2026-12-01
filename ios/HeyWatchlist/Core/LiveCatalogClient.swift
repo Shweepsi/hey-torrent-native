@@ -72,6 +72,34 @@ actor LiveCatalogClient: CatalogClient {
         try await call { try await $0.genres(mediaType: kind.core).map(TitleGenre.init(core:)) }
     }
 
+    func keptShelf(_ shelf: DiscoverShelf) async -> TitleList? {
+        guard let catalog = try? await core(),
+              let page = await catalog.cachedShelf(shelf: shelf.core)
+        else { return nil }
+        return TitleList(core: page)
+    }
+
+    func keptGenres(of kind: TitleKind) async -> [TitleGenre]? {
+        guard let catalog = try? await core(),
+              let genres = await catalog.cachedGenres(mediaType: kind.core)
+        else { return nil }
+        return genres.map(TitleGenre.init(core:))
+    }
+
+    func keptPersonal(_ row: PersonalRow) async -> TitleList? {
+        guard let catalog = try? await core() else { return nil }
+        switch row {
+        case .forYou:
+            guard let forYou = await catalog.cachedForYou() else { return nil }
+            var list = TitleList(core: forYou.page)
+            list.byAssistant = forYou.byAssistant
+            return list
+        case .recentlyOnPlex:
+            guard let page = await catalog.cachedRecentlyAdded() else { return nil }
+            return TitleList(core: page)
+        }
+    }
+
     func titles(of kind: TitleKind, genre: Int, page: Int) async throws -> TitleList {
         try await call {
             try await TitleList(core: $0.byGenre(
@@ -178,7 +206,8 @@ extension Title {
             backdropURL: core.backdropUrl.flatMap { URL(string: $0) },
             rating: core.rating,
             voteCount: Int(core.voteCount),
-            onPlex: core.onPlex
+            onPlex: core.onPlex,
+            releaseDate: core.releaseDate
         )
     }
 }

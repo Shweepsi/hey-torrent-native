@@ -15,13 +15,14 @@ struct SettingsView: View {
                     GlassEffectContainer(spacing: 12) {
                         VStack(alignment: .leading, spacing: 16) {
                             accountCard
-                            NotificationsCard()
+                            // Même ordre qu'Android : « Choisi pour toi » avant les notifications.
                             if state.profile.plexLinked {
                                 assistantCard
                             }
+                            NotificationsCard()
                             if let failure = state.failure {
                                 Text(failure.message)
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(HeyTheme.error)
                             }
                             Button {
                                 Task { await model.signOut() }
@@ -55,6 +56,7 @@ struct SettingsView: View {
                     }
                     .padding(24)
                 }
+                .revealsTabBarOnScrollUp()
             }
             .navigationTitle("tab.settings")
             .refreshable { await model.refresh() }
@@ -94,13 +96,23 @@ struct SettingsView: View {
     }
 
     private var accountCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 16) {
+            ProfileBadge(name: state.profile.firstName)
+            accountText
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+
+    private var accountText: some View {
+        VStack(alignment: .leading, spacing: 4) {
             if let name = state.profile.firstName {
                 Text("settings.hello \(name)")
-                    .font(.title2.bold())
+                    .font(.title3.bold())
             } else {
                 Text("settings.helloAnonymous")
-                    .font(.title2.bold())
+                    .font(.title3.bold())
             }
             if let email = state.profile.email {
                 Text(verbatim: email)
@@ -115,9 +127,33 @@ struct SettingsView: View {
                     .lineLimit(1)
             }
         }
-        .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+}
+
+/// Pastille ronde à l'initiale du prénom (ou une silhouette), en dégradé, comme
+/// Android. Décorative.
+private struct ProfileBadge: View {
+    let name: String?
+
+    var body: some View {
+        ZStack {
+            Circle().fill(LinearGradient(
+                colors: [HeyTheme.primary, HeyTheme.accent],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
+            Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
+            if let initial = name?.trimmingCharacters(in: .whitespacesAndNewlines).first {
+                Text(verbatim: String(initial).uppercased())
+                    .font(.title2.bold())
+            } else {
+                Image(systemName: "person.fill").font(.title2)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(width: 56, height: 56)
+        .accessibilityHidden(true)
     }
 }
 
@@ -127,6 +163,7 @@ struct DeleteAccountSheet: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
     @Binding var isPresented: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -152,7 +189,7 @@ struct DeleteAccountSheet: View {
                         model.deletionAuthorizationFailed(cancelled: (error as? ASAuthorizationError)?.code == .canceled)
                     }
                 }
-                .signInWithAppleButtonStyle(.white)
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 50)
             } else {
                 Button(role: .destructive) {

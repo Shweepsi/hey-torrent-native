@@ -1686,7 +1686,7 @@ async fn personalised_rows_map_failures_and_unreadable_bodies() {
 }
 
 #[tokio::test]
-async fn for_you_is_never_kept_on_the_device() {
+async fn the_last_for_you_is_kept_for_its_account_only() {
     let workspace = Workspace::new();
     let (server, store, catalog) = cached_setup(&workspace).await;
     worker_route("/v1/library")
@@ -1694,22 +1694,78 @@ async fn for_you_is_never_kept_on_the_device() {
         .mount(&server)
         .await;
     worker_route("/v1/discover/for-you")
-        .respond_with(ok(&json!({ "results": [listed(31, "movie")] }).to_string()))
+        .respond_with(ok(&json!({ "source": "assistant", "results": [
+            listed(31, "movie"), listed(32, "tv")
+        ]})
+        .to_string()))
+        .expect(2)
         .mount(&server)
         .await;
-    assert_eq!(
-        on_plex(&catalog.for_you().await.unwrap().page),
-        vec![(31, true)]
-    );
+    assert_eq!(catalog.cached_for_you().await, None);
+    let read = catalog.for_you().await.unwrap();
+    assert!(read.by_assistant);
+    // Toujours relue sur le réseau, même juste après (accord, watchlist).
+    assert_eq!(catalog.for_you().await.unwrap(), read);
     drop(catalog);
-    workspace.age_entries(600);
+    workspace.age_entries(3 * 24 * 3600);
 
-    let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
-    // Propre au compte : un autre compte sur cet appareil ne doit pas la lire.
+    // Nouveau lancement, serveur injoignable : la rangée et ses badges sont là.
+    let relaunched = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
+    assert_eq!(relaunched.cached_for_you().await, Some(read));
+    // Seulement la copie gardée : la lecture, elle, échoue faute de réseau.
     assert!(matches!(
-        offline.for_you().await,
+        relaunched.for_you().await,
         Err(CatalogError::Network)
     ));
+
+    // Un autre compte sur cet appareil ne lit jamais celle du précédent.
+    let other_server = MockServer::start().await;
+    let mut other = session_body("acces-2", "refresh-2");
+    other["user"]["id"] = json!("u-2");
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/sign-in"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(other))
+        .mount(&other_server)
+        .await;
+    let other_account = Account::new(other_server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    other_account
+        .sign_in(SignInRequest {
+            provider: IdentityProvider::Apple,
+            id_token: "jeton-apple".into(),
+            nonce: "nonce".into(),
+            given_name: None,
+        })
+        .await
+        .unwrap();
+    let other_catalog = Catalog::new(other_account.clone(), Some(workspace.cache_file()));
+    assert_eq!(other_catalog.cached_for_you().await, None);
+
+    // Sans compte connecté : rien.
+    other_account.sign_out().await;
+    assert_eq!(other_catalog.cached_for_you().await, None);
+}
+
+#[tokio::test]
+async fn an_empty_or_failed_for_you_gives_no_kept_row() {
+    let workspace = Workspace::new();
+    let (server, _, catalog) = cached_setup(&workspace).await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(r#"{"results": []}"#))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(r#"{"results": "non"}"#))
+        .mount(&server)
+        .await;
+    assert!(catalog.for_you().await.unwrap().page.items.is_empty());
+    assert_eq!(catalog.cached_for_you().await, None);
+    // Une réponse illisible ne remplace pas ce qui est gardé.
+    assert!(matches!(
+        catalog.for_you().await,
+        Err(CatalogError::Unexpected)
+    ));
+    assert_eq!(catalog.cached_for_you().await, None);
 }
 
 /// Fiche de film avec des titres proches et, si demandé, une saga.
@@ -1936,4 +1992,168 @@ async fn plex_link_is_read_and_any_failure_means_none() {
     assert_eq!(catalog.plex_link(MediaType::Movie, 604).await, None);
     assert_eq!(catalog.plex_link(MediaType::Movie, 605).await, None);
     assert_eq!(catalog.plex_link(MediaType::Movie, 0).await, None);
+}
+
+// ------------------------------------------------- copie gardée, sans réseau
+
+#[tokio::test]
+async fn a_kept_shelf_is_given_at_any_age_without_the_network_even_after_a_restart() {
+    let workspace = Workspace::new();
+    let (server, store, catalog) = cached_setup(&workspace).await;
+    route("trending/all/week")
+        .respond_with(ok(TRENDING))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    // Rien de gardé tant que la liste n'a pas été lue.
+    assert_eq!(catalog.cached_shelf(Shelf::TrendingWeek).await, None);
+    let read = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+
+    // Bien au-delà des 5 minutes : toujours rendue, sans second appel.
+    workspace.age_entries(3 * 24 * 3600);
+    let kept = catalog.cached_shelf(Shelf::TrendingWeek).await.unwrap();
+    assert_eq!(kept, read);
+    assert!(!kept.stale);
+    // Une autre liste n'a rien de gardé.
+    assert_eq!(catalog.cached_shelf(Shelf::PopularMovies).await, None);
+
+    // Nouveau lancement, serveur injoignable : la copie est là quand même.
+    let relaunched = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
+    assert_eq!(
+        relaunched.cached_shelf(Shelf::TrendingWeek).await,
+        Some(read)
+    );
+}
+
+#[tokio::test]
+async fn kept_genres_and_recent_arrivals_are_given_without_the_network() {
+    let workspace = Workspace::new();
+    let (server, store, catalog) = cached_setup(&workspace).await;
+    route("genre/movie/list")
+        .respond_with(ok(GENRES))
+        .expect(1)
+        .mount(&server)
+        .await;
+    worker_route("/v1/library/recent")
+        .respond_with(ok(
+            &json!({ "results": [listed(7, "movie"), listed(8, "tv")] }).to_string(),
+        ))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert_eq!(catalog.cached_genres(MediaType::Movie).await, None);
+    assert_eq!(catalog.cached_recently_added().await, None);
+
+    let genres = catalog.genres(MediaType::Movie).await.unwrap();
+    let recent = catalog.recently_added().await.unwrap();
+    workspace.age_entries(3600);
+
+    let relaunched = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
+    assert_eq!(
+        relaunched.cached_genres(MediaType::Movie).await,
+        Some(genres)
+    );
+    assert_eq!(relaunched.cached_genres(MediaType::Tv).await, None);
+    assert_eq!(relaunched.cached_recently_added().await, Some(recent));
+}
+
+#[tokio::test]
+async fn a_kept_shelf_carries_the_plex_badges_of_the_kept_library() {
+    let workspace = Workspace::new();
+    let (server, store, catalog) = cached_setup(&workspace).await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [2], "tv": []}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    route("trending/all/week")
+        .respond_with(ok(&json!({ "page": 1, "total_pages": 1, "results": [
+            listed(1, "movie"), listed(2, "movie")
+        ]})
+        .to_string()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    workspace.age_entries(3600);
+
+    // Bibliothèque en mémoire, puis (nouveau lancement) seulement gardée.
+    for catalog in [
+        catalog,
+        Catalog::new(offline_copy(&store), Some(workspace.cache_file())),
+    ] {
+        let kept = catalog.cached_shelf(Shelf::TrendingWeek).await.unwrap();
+        assert_eq!(on_plex(&kept), vec![(1, false), (2, true)]);
+    }
+}
+
+#[tokio::test]
+async fn nothing_is_kept_without_a_cache_or_when_the_kept_copy_is_unusable() {
+    // Sans cache.
+    let (server, catalog) = setup().await;
+    route("trending/all/week")
+        .respond_with(ok(TRENDING))
+        .mount(&server)
+        .await;
+    catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(catalog.cached_shelf(Shelf::TrendingWeek).await, None);
+
+    // Copie illisible, puis copie lisible mais sans titre : rien à afficher.
+    let workspace = Workspace::new();
+    let (server, _, catalog) = cached_setup(&workspace).await;
+    route("trending/all/week")
+        .respond_with(ok(TRENDING))
+        .mount(&server)
+        .await;
+    catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    for body in [
+        "pas du json",
+        r#"{"page": 1, "total_pages": 1, "results": []}"#,
+    ] {
+        workspace
+            .database()
+            .execute(
+                "UPDATE responses SET body = CAST(?1 AS BLOB) WHERE cache_key = ?2",
+                [body, TRENDING_KEY],
+            )
+            .unwrap();
+        assert_eq!(catalog.cached_shelf(Shelf::TrendingWeek).await, None);
+    }
+}
+
+// --------------------------------------------------------------- compression
+
+/// `{"genres":[{"id":28,"name":"Action"}]}` compressé en gzip.
+const GZIPPED_GENRES: &[u8] = &[
+    31, 139, 8, 0, 0, 0, 0, 0, 2, 255, 171, 86, 74, 79, 205, 43, 74, 45, 86, 178, 138, 174, 86,
+    202, 76, 81, 178, 50, 178, 208, 81, 202, 75, 204, 77, 85, 178, 82, 114, 76, 46, 201, 204, 207,
+    83, 170, 141, 173, 5, 0, 137, 224, 189, 244, 38, 0, 0, 0,
+];
+
+#[tokio::test]
+async fn compressed_answers_are_asked_for_and_read() {
+    let (server, catalog) = setup().await;
+    route("genre/movie/list")
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-encoding", "gzip")
+                .set_body_raw(GZIPPED_GENRES, "application/json"),
+        )
+        .mount(&server)
+        .await;
+
+    let genres = catalog.genres(MediaType::Movie).await.unwrap();
+    assert_eq!(genres.len(), 1);
+    assert_eq!(genres.first().unwrap().name, "Action");
+
+    let requests = server.received_requests().await.unwrap();
+    let asked = requests
+        .iter()
+        .find(|request| request.url.path() == "/v1/tmdb/genre/movie/list")
+        .and_then(|request| request.headers.get("accept-encoding"))
+        .and_then(|value| value.to_str().ok())
+        .unwrap()
+        .to_owned();
+    assert!(asked.contains("gzip") && asked.contains("br"), "{asked}");
 }

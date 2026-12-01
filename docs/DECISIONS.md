@@ -155,6 +155,13 @@ facile.
   si l'échec est réseau, service indisponible ou erreur du serveur, l'entrée
   périmée est servie avec `stale = true` (bandeau discret). Élagage à 30 jours
   et 400 entrées.
+- **Découvrir s'affiche d'abord depuis l'appareil** (v0.18.0, demandé par le
+  propriétaire après l'audit de performance du 1er décembre 2026) : à
+  l'ouverture, les rangées, les genres et « Arrivé récemment » sont rendus
+  tels que gardés, quel que soit leur âge (`Catalog::cached_shelf` et
+  voisines, sans réseau), puis la lecture normale les remplace. « Pour toi »
+  reste hors de l'appareil. Le cœur demande des réponses compressées et parle
+  HTTP/2 (options `gzip`, `brotli`, `http2` de `reqwest`).
 - **Genres de séries** : l'interface passe toujours un identifiant de genre
   de film ; le cœur le traduit en genre de série par une table fixe (Action et
   Aventure vers « Action & Adventure », etc.) et renvoie une page vide quand
@@ -396,8 +403,15 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   aucune phrase. Sans accord, sans lien, sans clé Anthropic ou si Claude
   échoue (nouvel essai 6 h plus tard) : recommandations TMDB. Claude ne passe
   pas tant que l'historique de l'invité n'a pas été lu une première fois.
-- « Pour toi » est propre au compte : le cœur ne la garde pas sur l'appareil
-  (pas de lecture hors ligne, la rangée est alors masquée).
+- « Pour toi » (et « Choisi pour toi ») est propre au compte : le cœur garde
+  la dernière lue sur l'appareil sous une clé qui porte l'identifiant du
+  compte (jamais lue par un autre compte, ni sans compte connecté). Elle est
+  toujours relue sur le réseau (accord, watchlist et choix du jour changent).
+- Découvrir (toutes les rangées, genres compris) : ce que l'appareil a gardé
+  s'affiche à l'ouverture et **reste à l'écran** ; la lecture du serveur ne
+  fait que mettre la copie à jour pour la prochaine ouverture, pour que rien
+  ne change sous les yeux (demande du propriétaire, 2026-12-01). Une rangée
+  sans copie affiche sa lecture ; tirer pour rafraîchir affiche la lecture.
 - **Non vérifié sur un vrai serveur** : la liste des comptes (`/accounts`) et
   l'historique (`/status/sessions/history/all`) de Plex ne sont pas documentés
   officiellement ; les noms de champs viennent d'usages connus et le décodage

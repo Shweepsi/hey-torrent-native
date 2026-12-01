@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.17.8] - 2026-11-30
+## [0.20.3] - 2026-11-30
 
 ### Modifié
 
@@ -24,6 +24,156 @@ récentes sont en tête.
   le journal. Vrais titres ; la CI télécharge leurs affiches par l'API TMDB
   (secret `TMDB_API_KEY`, envoyé par hey-kit ; titres dans
   `tools/store-images/tmdb.txt`), sinon affiches inventées.
+
+## [0.20.2] - 2026-12-01
+
+### Modifié
+
+- La pastille « En attente » ne vaut plus que pour ses propres demandes,
+  comme avant la 0.19.0 : la voir sur les demandes des autres dissuadait
+  d'ajouter le titre à sa watchlist, et donc d'être prévenu de son arrivée
+  sur Plex. `GET /v1/library` ne rend plus `waiting`, le cœur ne marque plus
+  les titres attendus. Les pastilles du carrousel restent.
+## [0.20.1] - 2026-12-01
+
+### Modifié
+
+- iPhone : la barre d'onglets, réduite en faisant défiler vers le bas, se
+  redéploie dès qu'on remonte un peu (Découvrir, Watchlist, Réglages,
+  Recherche, genres), au lieu d'attendre le haut de la liste. On reste sur la
+  barre du système (`tabBarMinimizeBehavior`). Android n'a pas changé : sa
+  barre d'onglets ne se masque pas.
+
+## [0.20.0] - 2026-12-01
+
+### Ajouté
+
+- Espace admin, Accès : la fiche d'un compte dit aussi avec quoi la personne
+  se connecte (Apple, Google), sa dernière visite, ses appareils inscrits aux
+  notifications, sa watchlist (titres, sur Plex, en attente) et l'état de
+  « Choisi pour toi ». Le Worker l'ajoute à `GET /v1/admin/members` (des
+  nombres et des dates, jamais les titres) ; le cœur le lit avec tolérance.
+- Espace admin : une fenêtre « Envoyé à qBittorrent » confirme l'envoi d'une
+  release (la carte d'action, en haut de la fiche, était souvent hors écran).
+- Icône rouge pour l'app HeyWatchlist Admin (même dessin).
+
+### Modifié
+
+- « Choisi pour toi » (ou « Pour toi ») s'affiche tout de suite à l'ouverture
+  de Découvrir, comme les autres rangées : le cœur garde la dernière lue sur
+  l'appareil, au nom du compte connecté (`Catalog::cached_for_you`). Android
+  et iPhone.
+- Découvrir ne remplace plus sous les yeux ce qui vient de l'appareil : la
+  copie gardée reste affichée, la lecture du serveur la met à jour pour la
+  prochaine ouverture. Tirer pour rafraîchir affiche la lecture.
+- Espace admin, Suivi : deux sections, « En cours » (les erreurs et blocages
+  d'abord) et « Terminés » ; une ligne d'état avec le pourcentage, des
+  détails courts, et pour un téléchargement fini seulement « Supprimer ».
+- Réglages (app Admin) : l'entrée de l'espace admin n'est plus qu'un bouton,
+  sans titre ni description.
+
+## [0.19.0] - 2026-12-01
+
+### Ajouté
+
+- Pastille « En attente » partagée avec tout le cercle : un titre demandé par
+  n'importe qui (demande ni disponible ni refusée) la porte chez tout le monde.
+  Le Worker l'ajoute à `GET /v1/library` (`waiting`, titres seulement, jamais
+  qui les a demandés) ; le cœur marque `waiting` sur chaque titre.
+- Pastilles « Sur Plex » et « En attente » aussi sur le carrousel de
+  Découvrir (Android et iPhone).
+
+### Corrigé
+
+- « Choisi pour toi » faisait sauter Découvrir à l'ouverture : les autres
+  rangées s'affichent depuis l'appareil, puis elle s'insérait au-dessus. Sa
+  place est maintenant réservée (affiches et nom en attente) jusqu'à sa
+  première lecture.
+
+### Modifié
+
+- Espace admin, Accès : plus de texte d'explication sous « Accepter une
+  adresse d'avance ».
+
+## [0.18.4] - 2026-12-01
+
+### Modifié
+
+- Android, conventions du système : retour prédictif (pendant le geste
+  retour, l'écran précédent apparaît en suivant le doigt) ; appui long sur une
+  affiche pour l'ajouter à la watchlist (film pas encore sur Plex) ou l'en
+  retirer, comme sur iPhone ; politique de confidentialité ouverte dans un
+  onglet Custom Tabs, sans quitter l'app ; le retour depuis Watchlist ou
+  Réglages revient à Découvrir avant de quitter l'app ; retour haptique quand
+  un titre entre dans la watchlist ou en sort.
+
+## [0.18.3] - 2026-12-01
+
+### Corrigé
+
+- iPhone, d'après la première capture de la 0.18.2 en thème clair : le titre
+  du carrousel repose de nouveau sur un dégradé sombre avec un texte clair,
+  comme sur Android (il passait sur un voile clair, l'image semblait délavée).
+  Point actif du carrousel en bleu ; pastilles de genre, cartes et filets avec
+  le verre blanc et le filet d'Android. Le grand titre et la typographie
+  restent ceux d'iOS.
+
+### Ajouté
+
+- iPhone, finitions natives : appui long sur une affiche pour l'aperçu et les
+  raccourcis « Ajouter à ma watchlist » (films) ou « Retirer de ma watchlist » ;
+  retour haptique à l'ajout, au retrait et quand la watchlist échoue.
+
+## [0.18.2] - 2026-12-01
+
+L'iPhone s'aligne sur Android, qui sert désormais de référence, avec les
+composants natifs d'iOS (Liquid Glass, barre d'onglets du système, zoom vers la
+fiche, feuilles). Android ne change pas.
+
+### Ajouté
+
+- iPhone : l'accueil et l'écran d'attente ont enfin le mur d'affiches en
+  tendance qui défile lentement derrière le verre, comme sur Android (il
+  n'avait jamais été fait sur iPhone). Sans réseau, le mur est dessiné ; avec
+  « Réduire les animations », il reste fixe. Le contenu est posé en bas de
+  l'écran, comme sur Android. Android ne change pas.
+- iPhone : l'accueil reprend le contenu d'Android (accroche, trois atouts, note
+  sur l'accès) et l'attente sa pastille horloge qui respire et ses trois
+  étapes. Android devient la référence de l'iPhone, avec les composants natifs
+  d'iOS (bouton Apple, Liquid Glass).
+
+### Modifié
+
+- iPhone : l'app suit le thème clair ou sombre du téléphone, comme Android,
+  avec les mêmes couleurs (jetons de `HeyTheme.kt` repris en couleurs
+  dynamiques) et le même fond à deux halos. Le bouton Apple passe en noir en
+  thème clair. Avant, l'iPhone restait toujours en sombre.
+- iPhone, Découvrir, Recherche et fiche alignés sur Android : une rangée
+  vide disparaît, le carrousel montre la note et allonge le point de la page
+  affichée, les légendes suivent Android (date de sortie pour « À venir »,
+  type et année pour les tendances, année ailleurs). La recherche affiche une
+  liste (affiche, nom, note, début du synopsis) au lieu d'une grille. La fiche
+  prend l'affiche très floutée en fond, et le fond d'écran du titre s'y efface.
+- iPhone, Watchlist et Réglages alignés sur Android : l'état d'une demande est
+  une pastille avec icône et teinte (demandée, en cours, disponible, refusée),
+  la watchlist vide montre une icône, un échec s'affiche en message bref au
+  lieu d'une alerte, Réglages montre la pastille à l'initiale et place « Choisi
+  pour toi » avant les notifications.
+
+## [0.18.0] - 2026-12-01
+
+### Modifié
+
+- Découvrir s'ouvre tout de suite (iPhone et Android) : les rangées, les genres
+  et « Arrivé récemment sur Plex » s'affichent d'abord tels que l'appareil les
+  a gardés de la dernière fois, puis la lecture du serveur les met à jour, sans
+  squelette. Avant, l'app attendait le serveur dès que la copie avait plus de
+  5 minutes. « Pour toi » n'est jamais gardé sur l'appareil et arrive comme
+  avant. Tirer pour rafraîchir ne change pas.
+- Cœur : les réponses du serveur sont demandées compressées (gzip, brotli) et
+  toutes les lectures passent par une seule connexion (HTTP/2) au lieu d'une
+  connexion par lecture. Moins de données et un lancement plus rapide, sans
+  changement à l'écran.
 
 ## [0.17.7] - 2026-11-30
 

@@ -38,8 +38,10 @@ import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.AccessStatus
 import uniffi.heywatchlist_core.AllowedEmail
+import uniffi.heywatchlist_core.IdentityProvider
 import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.PlexAccount
+import uniffi.heywatchlist_core.PushPlatform
 
 /**
  * Accès : le lien de l'app sert d'invitation, chaque nouveau compte attend
@@ -328,6 +330,7 @@ private fun MemberSheet(
             style = HeyTheme.typography.caption,
             color = HeyTheme.colors.onBackgroundMuted,
         )
+        if (member.access != AccessStatus.PENDING) MemberActivity(member)
         // Compte Plex relié : ses lectures servent aux recommandations de la personne.
         if (member.access == AccessStatus.ACTIVE) {
             HeyText(
@@ -361,6 +364,67 @@ private fun MemberSheet(
     }
 }
 
+/** Activité du compte, une ligne par sujet : connexions, visite, appareils, watchlist, « Choisi pour toi ». */
+@Composable
+private fun MemberActivity(member: Member) {
+    val lines = buildList {
+        if (member.providers.isNotEmpty()) {
+            val names = member.providers.map { provider ->
+                stringResource(
+                    when (provider) {
+                        IdentityProvider.APPLE -> R.string.admin_access_provider_apple
+                        IdentityProvider.GOOGLE -> R.string.admin_access_provider_google
+                    },
+                )
+            }
+            add(stringResource(R.string.admin_access_info_providers, names.joinToString(", ")))
+        }
+        add(
+            member.lastSeenAt?.let { stringResource(R.string.admin_access_info_last_seen, formatDate(it)) }
+                ?: stringResource(R.string.admin_access_info_last_seen_never),
+        )
+        val platforms = member.platforms.map { platform ->
+            stringResource(
+                when (platform) {
+                    PushPlatform.IOS -> R.string.admin_access_platform_ios
+                    PushPlatform.ANDROID -> R.string.admin_access_platform_android
+                },
+            )
+        }
+        add(
+            if (platforms.isEmpty()) {
+                stringResource(R.string.admin_access_info_devices_none)
+            } else {
+                stringResource(R.string.admin_access_info_devices, platforms.joinToString(", "))
+            },
+        )
+        val count = member.watchlistCount.toInt()
+        add(
+            if (count == 0) {
+                stringResource(R.string.admin_access_info_watchlist_empty)
+            } else {
+                pluralStringResource(
+                    R.plurals.admin_access_info_watchlist,
+                    count,
+                    count,
+                    member.availableCount.toInt(),
+                    member.waitingCount.toInt(),
+                )
+            },
+        )
+        add(
+            when {
+                !member.aiConsent -> stringResource(R.string.admin_access_info_picks_none)
+                else -> member.picksAt?.let { stringResource(R.string.admin_access_info_picks, formatDate(it)) }
+                    ?: stringResource(R.string.admin_access_info_picks_waiting)
+            },
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        lines.forEach { line -> HeyText(text = line, style = HeyTheme.typography.caption) }
+    }
+}
+
 @Composable
 private fun AllowEmailCard(adding: Boolean, approved: Int?, onAdd: (String) -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -372,7 +436,6 @@ private fun AllowEmailCard(adding: Boolean, approved: Int?, onAdd: (String) -> U
     }
     AdminCard {
         HeyText(text = stringResource(R.string.admin_access_emails_title), style = HeyTheme.typography.title)
-        HeyText(text = stringResource(R.string.admin_access_emails_body), color = HeyTheme.colors.onBackgroundMuted)
         HeyTextField(
             value = email,
             onValueChange = { email = it.take(254) },

@@ -126,6 +126,21 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
         }
     }
 
+    // Confirmation bien visible : la carte d'action, en haut de la fiche, est souvent hors de l'écran.
+    if (state.sentNotice) {
+        AdminDialog(
+            title = stringResource(R.string.admin_sent_title),
+            body = stringResource(R.string.admin_sent_body, request.title),
+            onDismiss = viewModel::dismissSentNotice,
+        ) {
+            HeyButton(
+                text = stringResource(R.string.admin_sent_ok),
+                onClick = viewModel::dismissSentNotice,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
     if (state.confirmingAvailable) {
         AdminDialog(
             title = stringResource(R.string.admin_available_title),

@@ -51,6 +51,12 @@ data class DiscoverUiState(
     val personal: Map<PersonalRow, List<Title>> = emptyMap(),
     /** Les titres de [PersonalRow.ForYou] ont été choisis par Claude : la rangée s'appelle « Choisi pour toi ». */
     val chosenByAssistant: Boolean = false,
+    /**
+     * La première lecture de [PersonalRow.ForYou], sans copie gardée sur
+     * l'appareil, est en cours : sa place est réservée, sinon elle s'insérerait après coup
+     * au-dessus des rangées déjà affichées depuis l'appareil, qui sauteraient.
+     */
+    val forYouPending: Boolean = true,
     val genres: GenresState = GenresState.Loading,
     /** Un geste « tirer pour rafraîchir » est en cours. */
     val refreshing: Boolean = false,

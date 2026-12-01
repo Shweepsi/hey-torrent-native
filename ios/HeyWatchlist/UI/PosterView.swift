@@ -39,9 +39,9 @@ struct RemoteImage: View {
                     .font(.title2)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.08))
+                    .background(HeyTheme.fill)
             } else {
-                Color.white.opacity(0.08)
+                HeyTheme.fill
             }
         }
         .task(id: url) { await load() }
@@ -92,7 +92,7 @@ struct PosterView: View {
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay { RemoteImage(url: url) }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1) }
+            .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
             .overlay(alignment: .topLeading) {
                 if onPlex {
                     OnPlexBadge().padding(6)
@@ -101,6 +101,18 @@ struct PosterView: View {
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+extension Title {
+    /// Demandé par soi (ou en cours de téléchargement), pas encore sur Plex.
+    /// Seulement ses propres demandes : voir celles des autres dissuaderait
+    /// d'ajouter le titre, et donc d'être prévenu de son arrivée.
+    @MainActor
+    func isWaiting(in watchlist: WatchlistModel?) -> Bool {
+        guard !onPlex else { return false }
+        guard let state = watchlist?.entry(for: ref)?.state else { return false }
+        return state == .requested || state == .inProgress
     }
 }
 
@@ -145,14 +157,12 @@ struct PosterCard: View {
     let title: Title
     let context: String
     let zoom: Namespace.ID
+    /// Légende sous le nom ; par défaut « Film · 2024 ».
+    var caption: String?
 
     @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
 
-    /// Demandé (ou en cours de téléchargement), pas encore sur Plex.
-    private var waiting: Bool {
-        guard !title.onPlex, let state = watchlist?.entry(for: title.ref)?.state else { return false }
-        return state == .requested || state == .inProgress
-    }
+    private var waiting: Bool { title.isWaiting(in: watchlist) }
 
     var body: some View {
         let route = TitleRoute(title, in: context)
@@ -175,7 +185,7 @@ struct PosterCard: View {
                             .foregroundStyle(.primary)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        Text(verbatim: title.caption)
+                        Text(verbatim: caption ?? title.caption)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -186,6 +196,28 @@ struct PosterCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Appui long, comme partout sur iOS : aperçu de l'affiche et raccourcis de la
+        // watchlist. Une série se demande depuis sa fiche (choix des saisons).
+        .contextMenu {
+            if let watchlist {
+                if watchlist.entry(for: title.ref) != nil {
+                    Button(role: .destructive) {
+                        Task { await watchlist.remove(title.ref) }
+                    } label: {
+                        Label("watchlist.remove", systemImage: "minus.circle")
+                    }
+                } else if title.kind == .movie && !title.onPlex {
+                    Button {
+                        Task { await watchlist.add(title, seasons: nil) }
+                    } label: {
+                        Label("watchlist.add", systemImage: "plus")
+                    }
+                }
+            }
+        } preview: {
+            PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting)
+                .frame(width: 240)
+        }
         // L'affiche est muette pour VoiceOver : la présence sur Plex se dit ici.
         .accessibilityValue(title.onPlex ? Text("badge.onPlex") : waiting ? Text("badge.waiting") : Text(verbatim: ""))
     }
@@ -198,17 +230,48 @@ struct PosterRow: View {
     let titles: [Title]
     let context: String
     let zoom: Namespace.ID
+    var caption: (Title) -> String = \.caption
 
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(titles) { title in
-                    PosterCard(title: title, context: context, zoom: zoom)
+                    PosterCard(title: title, context: context, zoom: zoom, caption: caption(title))
                         .frame(width: Self.cardWidth)
                 }
             }
             .padding(.horizontal, 20)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+/// Note sur 10 avec une étoile, comme Android (`RatingBadge`) ; rien tant que
+/// personne n'a voté.
+struct RatingLabel: View {
+    let title: Title
+    var font: Font = .caption
+
+    var body: some View {
+        if let rating = title.ratingText {
+            Label {
+                Text("rating.outOfTen \(rating)")
+            } icon: {
+                Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xFFC857))
+            }
+            .labelStyle(RatingLabelStyle())
+            .font(font)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("detail.rating \(rating)"))
+        }
+    }
+}
+
+private struct RatingLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
     }
 }

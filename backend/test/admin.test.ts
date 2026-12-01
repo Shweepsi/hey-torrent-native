@@ -324,6 +324,30 @@ describe("accès des comptes", () => {
     expect(list.some((m) => m.role === "admin" && m.status === "active")).toBe(true);
   });
 
+  it("donne l'activité de chaque compte pour sa fiche", async () => {
+    await env.DB.prepare("UPDATE requests SET status = 'available' WHERE id = ?").bind(MOVIE_ID).run();
+    await env.DB.prepare("UPDATE users SET ai_consent_at = ? WHERE id = ?").bind(NOW, member.user.id).run();
+    await env.DB.prepare("INSERT OR REPLACE INTO picks (user_id, titles, generated_at) VALUES (?, '[]', ?)")
+      .bind(member.user.id, NOW - 10)
+      .run();
+    await call("PUT", "/v1/devices", { platform: "android", token: "fcm-fiche_ABCDEFGHIJKLMNOPQRSTUVWX" }, member.access_token);
+    const camille = (await members()).find((m) => m.id === member.user.id) as unknown as Record<string, unknown>;
+    expect(camille).toMatchObject({
+      providers: ["google"],
+      platforms: ["android"],
+      watchlist_count: 2,
+      available_count: 1,
+      waiting_count: 1,
+      ai_consent: true,
+      picks_at: NOW - 10,
+    });
+    expect(typeof camille.last_seen_at).toBe("number");
+    const sam = (await members()).find((m) => m.id === other.user.id) as unknown as Record<string, unknown>;
+    expect(sam).toMatchObject({ platforms: [], watchlist_count: 1, available_count: 0, waiting_count: 1, ai_consent: false, picks_at: null });
+    await env.DB.prepare("DELETE FROM picks WHERE user_id = ?").bind(member.user.id).run();
+    await env.DB.prepare("UPDATE users SET ai_consent_at = NULL WHERE id = ?").bind(member.user.id).run();
+  });
+
   it("accepte un compte en attente et le prévient", async () => {
     const waiting = await pending("attente-accept");
     await call("PUT", "/v1/devices", { platform: "android", token: "fcm-attente_ABCDEFGHIJKLMNOPQRSTU" }, waiting.access_token);
