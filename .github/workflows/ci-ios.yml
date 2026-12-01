@@ -8,6 +8,11 @@
 # requests (et à la main sans envoi) ; un envoi TestFlight (main, tag) ne les
 # refait pas : le code fusionné les a déjà passés, et la compilation Release de
 # l'envoi vérifie qu'il compile toujours. Gain : 13 minutes macOS par fusion.
+#
+# Tests d'une PR (mesuré le 2026-12-01 : 15 à 20 minutes) : xcodebuild direct
+# (.github/scripts/ios-tests.sh) au lieu de fastlane, simulateur démarré pendant
+# la compilation, cœur compilé pour le simulateur seulement, fastlane installé
+# seulement pour un envoi.
 name: CI iOS
 
 on:
@@ -31,6 +36,7 @@ on:
       - .github/actions/setup-rust/**
       - .github/actions/setup-fastlane/**
       - .github/scripts/check-secrets.sh
+      - .github/scripts/ios-tests.sh
       # Documentation : rien à compiler.
       - "!**/*.md"
   push:
@@ -49,6 +55,7 @@ on:
       - .github/actions/setup-rust/**
       - .github/actions/setup-fastlane/**
       - .github/scripts/check-secrets.sh
+      - .github/scripts/ios-tests.sh
       - "!**/*.md"
   workflow_dispatch:
     inputs:
@@ -133,21 +140,34 @@ jobs:
           brew install xcodegen
           xcodegen --version
 
+      # fastlane ne sert qu'à l'envoi TestFlight.
       - uses: ./.github/actions/setup-fastlane
+        if: env.ENVOI_TESTFLIGHT == 'true'
 
       # Produit ios/Frameworks, ios/Generated et ios/Config/Version.xcconfig
       # (version lue dans Cargo.toml, numéro de build = GITHUB_RUN_NUMBER).
+      # Tests et captures : bibliothèque du simulateur seulement.
       - name: Compiler le cœur Rust pour iOS
+        env:
+          SIMULATOR_ONLY: ${{ env.ENVOI_TESTFLIGHT == 'true' && '0' || '1' }}
         run: scripts/build-ios-xcframework.sh
 
       - name: Générer le projet Xcode
         working-directory: ios
         run: xcodegen generate
 
+      # xcodebuild interroge les services développeur d'Apple dès qu'on lui
+      # donne un simulateur comme destination, et attend parfois plusieurs
+      # minutes leur réponse ; les tests et les captures n'en ont pas besoin
+      # (pas de signature). Jamais pour un envoi TestFlight.
+      - name: Couper l'appel inutile de xcodebuild aux services Apple
+        if: env.ENVOI_TESTFLIGHT != 'true'
+        run: echo "127.0.0.1 developerservices2.apple.com" | sudo tee -a /etc/hosts >/dev/null
+
       - name: Tests sur simulateur iPhone
         if: env.ENVOI_TESTFLIGHT != 'true' && env.CAPTURES_STORE != 'true'
         working-directory: ios
-        run: bundle exec fastlane test
+        run: bash ../.github/scripts/ios-tests.sh
 
       - name: Captures App Store dans le journal
         if: env.CAPTURES_STORE == 'true'

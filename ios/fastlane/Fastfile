@@ -1,7 +1,8 @@
-# Fastfile de HeyWatchlist (iPhone) : tests, envoi TestFlight, signature.
+# Fastfile de HeyWatchlist (iPhone) : envoi TestFlight, signature. Les tests
+# sur simulateur passent par xcodebuild directement (.github/scripts/ios-tests.sh).
 #
 # Lancé uniquement par la CI GitHub Actions (voir docs/CI.md) : le propriétaire
-# n'a pas de Mac. Les lanes `test` et `beta` supposent que le projet Xcode existe
+# n'a pas de Mac. La lane `beta` suppose que le projet Xcode existe
 # déjà (scripts/build-ios-xcframework.sh, puis `xcodegen generate` dans ios/).
 #
 # Variables d'environnement, fournies par les secrets et variables GitHub :
@@ -12,7 +13,6 @@
 #                                           dépôt privé des certificats (match)
 #   GITHUB_RUN_NUMBER, GITHUB_REPOSITORY_OWNER
 #                                           fournies par GitHub Actions
-#   IOS_TEST_DEVICE                         facultative : simulateur des tests (défaut : un iPhone de l'image)
 #
 # Aucune de ces valeurs ne doit jamais être affichée dans le journal.
 
@@ -104,65 +104,7 @@ def ensure_capabilities(api_key, bundle_id)
   added
 end
 
-# Nom d'un iPhone disponible sur la machine, pour ne pas dépendre du modèle que
-# l'image macOS installe avec son Xcode. Le plus récent runtime d'abord.
-def default_test_device
-  require "json"
-  list = JSON.parse(`xcrun simctl list devices available -j`)["devices"]
-  runtimes = list.keys.select { |k| k.include?("iOS") }.sort.reverse
-  names = runtimes.flat_map { |k| list[k].map { |d| d["name"] } }
-  # Un iPhone ordinaire (« iPhone 18 », « iPhone 18 Pro »…), le plus récent :
-  # les modèles inhabituels de l'image (pliable, Air…) lancent mal l'app hôte.
-  numbered = names.uniq.select { |n| n =~ /\AiPhone \d+( Pro)?\z/ }
-  numbered.max_by { |n| [n[/\d+/].to_i, n.include?("Pro") ? 0 : 1] } ||
-    UI.user_error!("Aucun simulateur iPhone disponible : définir IOS_TEST_DEVICE.")
-end
-
-# Identifiant (udid) du simulateur de ce nom, runtime le plus récent d'abord.
-def simulator_udid(name)
-  require "json"
-  list = JSON.parse(`xcrun simctl list devices available -j`)["devices"]
-  udid = list.select { |k, _| k.include?("iOS") }.sort.reverse
-             .flat_map { |_, v| v }.find { |d| d["name"] == name }&.fetch("udid", nil)
-  UI.user_error!("Simulateur introuvable : #{name}") unless udid
-  udid
-end
-
-# Simulateur des tests : IOS_TEST_DEVICE, sinon un iPhone de l'image.
-def test_device
-  ENV["IOS_TEST_DEVICE"].to_s.empty? ? default_test_device : ENV["IOS_TEST_DEVICE"]
-end
-
 platform :ios do
-  desc "Tests unitaires sur un simulateur iPhone"
-  lane :test do
-    device = test_device
-    udid = simulator_udid(device)
-    UI.message("Simulateur des tests : #{device}")
-    # Démarre le simulateur (ou attend la fin de son démarrage) avant
-    # xcodebuild : sur une machine fraîche, le lancer à la volée échoue avec
-    # « Invalid device state ». Pas en arrière-plan pendant la compilation du
-    # cœur : essayé le 2026-11-29, le démarrage ralentissait cargo de 3 à
-    # 16 minutes sur la machine macOS.
-    sh("xcrun simctl bootstatus #{udid} -b")
-    run_tests(
-      project: xcode_project,
-      scheme: app_scheme,
-      # Par son udid : exactement le simulateur démarré plus haut.
-      destination: "platform=iOS Simulator,id=#{udid}",
-      result_bundle: true,
-      output_directory: "build/test-results",
-      # Une seule compilation (celle des tests) au lieu d'une compilation de
-      # l'app seule puis d'une seconde avec les tests.
-      skip_build: true,
-      # Le projet n'a aucun paquet Swift : rien à résoudre.
-      skip_package_dependencies_resolution: true,
-      # Journal xcodebuild brut : sans Mac, c'est lui qui permet de comprendre
-      # un échec.
-      xcodebuild_formatter: ""
-    )
-  end
-
   desc "Compile, signe avec match et envoie sur TestFlight"
   lane :beta do
     number = build_number

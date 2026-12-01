@@ -14,6 +14,8 @@
 #   HEYWATCHLIST_API_URL              : adresse https:// de l'API, écrite dans
 #                                       Version.xcconfig (défaut : vide, l'app
 #                                       indique alors qu'elle n'a pas de serveur).
+#   SIMULATOR_ONLY=1                  : XCFramework sans la bibliothèque de l'appareil
+#                                       (tests sur simulateur : une compilation de moins).
 #
 # Compatible avec le bash 3.2 livré par macOS : ni tableaux associatifs, ni mapfile.
 set -euo pipefail
@@ -69,9 +71,15 @@ build_number="${BUILD_NUMBER:-${GITHUB_RUN_NUMBER:-1}}"
 [[ "$build_number" =~ ^[1-9][0-9]*$ ]] \
   || fail "numéro de build invalide : « $build_number » (attendu : entier strictement positif)"
 
+if [[ "${SIMULATOR_ONLY:-}" == "1" ]]; then
+  ios_targets="$SIMULATOR_TARGET"
+else
+  ios_targets="$DEVICE_TARGET $SIMULATOR_TARGET"
+fi
+
 # Cibles Rust manquantes.
 installed_targets="$(rustup target list --installed)"
-for target in "$DEVICE_TARGET" "$SIMULATOR_TARGET"; do
+for target in $ios_targets; do
   if ! printf '%s\n' "$installed_targets" | grep -qx "$target"; then
     echo "==> Ajout de la cible Rust $target"
     rustup target add "$target"
@@ -81,14 +89,12 @@ done
 # Bibliothèques statiques de l'app. `cargo rustc --crate-type` évite de compiler
 # aussi le cdylib et le rlib, inutiles sur iOS. IPHONEOS_DEPLOYMENT_TARGET aligne
 # le code Rust sur la cible iOS du projet Xcode.
-for target in "$DEVICE_TARGET" "$SIMULATOR_TARGET"; do
+for target in $ios_targets; do
   echo "==> Compilation du cœur pour $target"
   IPHONEOS_DEPLOYMENT_TARGET="$IOS_DEPLOYMENT_TARGET" \
     cargo rustc --release --locked --lib -p "$CORE_PACKAGE" \
     --target "$target" --crate-type staticlib
 done
-device_lib="$target_dir/$DEVICE_TARGET/release/$STATIC_LIB"
-simulator_lib="$target_dir/$SIMULATOR_TARGET/release/$STATIC_LIB"
 
 # Bibliothèque de l'hôte : sert seulement à lire les métadonnées UniFFI pour
 # générer les liaisons (cas le plus courant d'uniffi-bindgen, un .dylib complet).
@@ -97,9 +103,11 @@ echo "==> Compilation du cœur pour l'hôte (métadonnées UniFFI)"
 cargo rustc --release --locked --lib -p "$CORE_PACKAGE" --crate-type cdylib
 host_lib="$target_dir/release/$HOST_LIB"
 
-for lib in "$device_lib" "$simulator_lib" "$host_lib"; do
-  [[ -f "$lib" ]] || fail "bibliothèque attendue mais absente : $lib"
+for target in $ios_targets; do
+  [[ -f "$target_dir/$target/release/$STATIC_LIB" ]] \
+    || fail "bibliothèque attendue mais absente : $target_dir/$target/release/$STATIC_LIB"
 done
+[[ -f "$host_lib" ]] || fail "bibliothèque attendue mais absente : $host_lib"
 
 staging="$(mktemp -d "${TMPDIR:-/tmp}/heywatchlist-ios.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
@@ -148,9 +156,12 @@ echo "==> Création de $XCFRAMEWORK"
 # `xcodebuild -create-xcframework` refuse d'écraser une sortie existante.
 rm -rf "$ios_dir/Frameworks/$XCFRAMEWORK"
 mkdir -p "$ios_dir/Frameworks"
-xcodebuild -create-xcframework \
-  -library "$device_lib" -headers "$headers" \
-  -library "$simulator_lib" -headers "$headers" \
+# Une bibliothèque par cible, avec les mêmes en-têtes.
+xcframework_args=()
+for target in $ios_targets; do
+  xcframework_args+=(-library "$target_dir/$target/release/$STATIC_LIB" -headers "$headers")
+done
+xcodebuild -create-xcframework "${xcframework_args[@]}" \
   -output "$ios_dir/Frameworks/$XCFRAMEWORK"
 
 # Seul le Swift va dans le projet : l'en-tête et le modulemap sont dans le XCFramework.
