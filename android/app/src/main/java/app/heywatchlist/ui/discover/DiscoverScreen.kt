@@ -354,7 +354,7 @@ private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier =
         val badge = Modifier.align(Alignment.TopStart).padding(12.dp)
         when {
             title.onPlex -> OnPlexBadge(modifier = badge)
-            title.waiting || title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
+            title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
         }
         // Reflet du verre sur le bord de la carte, par-dessus l'image.
         Box(modifier = Modifier.matchParentSize().border(1.dp, HeroEdge, shape))
