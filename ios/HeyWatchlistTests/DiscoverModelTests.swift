@@ -31,7 +31,10 @@ struct DiscoverModelTests {
         await client.set(personal: { row in row == .forYou ? .sample([7, 8]) : .sample([]) })
         let model = DiscoverModel(client: client)
         #expect(model.personalRows.isEmpty)
+        // Place réservée à « Pour toi » jusqu'à sa première lecture.
+        #expect(model.forYouPending)
         await model.start()
+        #expect(!model.forYouPending)
         #expect(model.personalRows == [.forYou])
         #expect(model.personal[.forYou]?.map(\.ref.id) == [7, 8])
         #expect(Set(await client.personalCalls) == Set(PersonalRow.allCases))

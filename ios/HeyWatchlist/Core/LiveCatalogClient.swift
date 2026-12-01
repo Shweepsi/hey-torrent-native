@@ -200,6 +200,7 @@ extension Title {
             rating: core.rating,
             voteCount: Int(core.voteCount),
             onPlex: core.onPlex,
+            waiting: core.waiting,
             releaseDate: core.releaseDate
         )
     }

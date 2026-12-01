@@ -97,7 +97,8 @@ extension TitleSummary {
             rating: title.rating,
             voteCount: UInt32(clamping: title.voteCount),
             genreIds: [],
-            onPlex: title.onPlex
+            onPlex: title.onPlex,
+            waiting: title.waiting
         )
     }
 }

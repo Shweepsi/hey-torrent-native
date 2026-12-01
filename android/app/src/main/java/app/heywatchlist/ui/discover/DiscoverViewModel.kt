@@ -86,9 +86,15 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
                 }
             }
             // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
-            if (read is CatalogResult.Success) {
-                setPersonal(row, read.value.titles.items)
-                if (row == PersonalRow.ForYou) _uiState.update { it.copy(chosenByAssistant = read.value.byAssistant) }
+            // Titres, nom de la rangée et fin de l'attente changent d'un coup : rien ne clignote.
+            _uiState.update { state ->
+                val value = (read as? CatalogResult.Success)?.value
+                val personal = value?.let { state.personal + (row to it.titles.items.distinctBy { title -> title.key }) } ?: state.personal
+                if (row == PersonalRow.ForYou) {
+                    state.copy(personal = personal, chosenByAssistant = value?.byAssistant ?: state.chosenByAssistant, forYouPending = false)
+                } else {
+                    state.copy(personal = personal)
+                }
             }
         }
         personalJobs[row] = job

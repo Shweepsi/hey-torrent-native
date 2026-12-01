@@ -82,12 +82,37 @@ describe("accès", () => {
 
 describe("GET /v1/library", () => {
   it("rend les identifiants présents sur Plex, par type", async () => {
-    expect(await (await get("/v1/library")).json()).toEqual({ movie: [], tv: [] });
+    expect(await (await get("/v1/library")).json()).toEqual({ movie: [], tv: [], waiting: { movie: [], tv: [] } });
     await inLibrary("movie", 603, NOW);
     await inLibrary("movie", 11, null);
     await inLibrary("tv", 1399, NOW);
-    expect(await (await get("/v1/library")).json()).toEqual({ movie: [11, 603], tv: [1399] });
+    expect(await (await get("/v1/library")).json()).toEqual({ movie: [11, 603], tv: [1399], waiting: { movie: [], tv: [] } });
     expect(fetchCalls).toHaveLength(0);
+  });
+
+  it("rend aussi à chacun ce que le cercle attend : demandes suivies, ni disponibles ni refusées", async () => {
+    const request = async (id: string, mediaType: string, tmdbId: number, status: string, follower: SessionBody | null, deleted = false) => {
+      await env.DB.prepare(
+        `INSERT INTO requests (id, media_type, tmdb_id, title, status, created_at, updated_at) VALUES (?, ?, ?, 'Titre', ?, ?, ?)`,
+      )
+        .bind(id, mediaType, tmdbId, status, NOW, NOW)
+        .run();
+      if (follower) {
+        await env.DB.prepare(
+          `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, added_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+          .bind(follower.user.id, mediaType, tmdbId, id, NOW, NOW, deleted ? NOW : null)
+          .run();
+      }
+    };
+    await request("r1", "movie", 20, "requested", other);
+    await request("r2", "tv", 30, "in_progress", other);
+    await request("r3", "movie", 40, "available", other);
+    await request("r4", "movie", 50, "refused", other);
+    await request("r5", "movie", 60, "requested", other, true);
+    await request("r6", "movie", 70, "requested", null);
+    // Demandé par un autre compte : le membre le voit aussi.
+    expect(await (await get("/v1/library")).json()).toEqual({ movie: [], tv: [], waiting: { movie: [20], tv: [30] } });
   });
 });
 

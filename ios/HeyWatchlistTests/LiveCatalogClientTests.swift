@@ -18,7 +18,8 @@ struct LiveCatalogClientTests {
         rating: 8.4,
         voteCount: 22_000,
         genreIds: [18, 10765],
-        onPlex: true
+        onPlex: true,
+        waiting: false
     )
 
     private func makeDetail(videos: [Video]) -> TitleDetail {

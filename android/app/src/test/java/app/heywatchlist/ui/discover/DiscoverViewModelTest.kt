@@ -93,6 +93,15 @@ class DiscoverViewModelTest {
     }
 
     @Test
+    fun forYouKeepsItsPlaceUntilItsFirstReadEndsEvenOnFailure() = runTest(main.dispatcher) {
+        catalog.onForYou = { failing(CatalogFailure.Server) }
+        val viewModel = DiscoverViewModel(catalog)
+        assertTrue(viewModel.uiState.value.forYouPending)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.forYouPending)
+    }
+
+    @Test
     fun aFailingPersonalRowStaysAbsentAndDoesNotStopTheRest() = runTest(main.dispatcher) {
         catalog.onForYou = { failing(CatalogFailure.Server) }
         catalog.onRecentlyAdded = { pageOf(titleOf(3)) }

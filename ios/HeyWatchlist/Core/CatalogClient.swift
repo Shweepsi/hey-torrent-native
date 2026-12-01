@@ -51,6 +51,8 @@ struct Title: Identifiable, Hashable, Sendable {
     let voteCount: Int
     /// Présent sur Plex : badge « Sur Plex ».
     var onPlex = false
+    /// Demandé par quelqu'un du cercle, pas encore sur Plex : badge « En attente ».
+    var waiting = false
     /// Date de sortie (AAAA-MM-JJ), pour la légende des titres à venir.
     var releaseDate: String?
 

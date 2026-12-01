@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,12 +75,15 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.LocalSkeletonPulse
+import app.heywatchlist.ui.components.LocalWaitingTitles
+import app.heywatchlist.ui.components.OnPlexBadge
 import app.heywatchlist.ui.components.OnScrim
 import app.heywatchlist.ui.components.Scrim
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TitleCardSkeleton
+import app.heywatchlist.ui.components.WaitingBadge
 import app.heywatchlist.ui.components.barsPadding
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.components.rememberSkeletonPulse
@@ -86,13 +91,14 @@ import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.statusBarHeight
 import app.heywatchlist.ui.components.underBars
 import app.heywatchlist.ui.theme.HeyTheme
-import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private val CardWidth = 124.dp
 private const val HERO_COUNT = 6
 private const val HERO_ASPECT_RATIO = 16f / 10f
 private const val SKELETON_CARDS = 6
+private val HeadingSkeletonWidth = 140.dp
 
 /**
  * Onglet Découvrir : recherche, carrousel des tendances, genres, puis les
@@ -220,6 +226,11 @@ private fun DiscoverList(
             }
         }
         item(key = "genres") { GenresSection(state.genres, onOpenGenre, onRetryGenres) }
+        if (state.forYouPending && PersonalRow.ForYou !in personal) {
+            item(key = PersonalRow.ForYou.name) {
+                ShelfRow(heading = null, state = ShelfState.Loading, onOpen = onOpenTitle, onRetry = {}, caption = ::mixedCaption)
+            }
+        }
         items(personal, key = { it.name }) { row ->
             ShelfRow(
                 heading = stringResource(personalTitleRes(row, state.chosenByAssistant)),
@@ -339,6 +350,12 @@ private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier =
                 RatingBadge(rating = title.rating, voteCount = title.voteCount, color = OnScrim)
             }
         }
+        // Mêmes pastilles que sur les affiches.
+        val badge = Modifier.align(Alignment.TopStart).padding(12.dp)
+        when {
+            title.onPlex -> OnPlexBadge(modifier = badge)
+            title.waiting || title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
+        }
         // Reflet du verre sur le bord de la carte, par-dessus l'image.
         Box(modifier = Modifier.matchParentSize().border(1.dp, HeroEdge, shape))
     }
@@ -381,14 +398,22 @@ private fun GenresSection(state: GenresState, onOpenGenre: (Genre) -> Unit, onRe
 /** Une rangée de titres. [caption] : légende d'un titre, à partir de son type en toutes lettres. */
 @Composable
 private fun ShelfRow(
-    heading: String,
+    /** Nul : nom pas encore connu (« Pour toi » ou « Choisi pour toi »), une barre le remplace. */
+    heading: String?,
     state: ShelfState,
     onOpen: (Title) -> Unit,
     onRetry: () -> Unit,
     caption: (Title, kindLabel: String) -> String?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(text = heading, modifier = Modifier.screenPadding())
+        if (heading != null) {
+            SectionTitle(text = heading, modifier = Modifier.screenPadding())
+        } else {
+            val line = with(LocalDensity.current) { HeyTheme.typography.title.lineHeight.toDp() }
+            Box(modifier = Modifier.screenPadding().height(line), contentAlignment = Alignment.CenterStart) {
+                Skeleton(modifier = Modifier.width(HeadingSkeletonWidth).height(line * 0.7f), shape = HeyTheme.shapes.button)
+            }
+        }
         when (state) {
             ShelfState.Loading -> {
                 val loading = stringResource(R.string.status_loading)
