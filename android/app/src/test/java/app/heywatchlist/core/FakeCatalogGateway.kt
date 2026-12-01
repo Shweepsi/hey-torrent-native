@@ -22,6 +22,7 @@ class FakeCatalogGateway : CatalogGateway {
     var keptShelves: Map<Shelf, TitlePage> = emptyMap()
     var keptGenres: List<Genre>? = null
     var keptRecentlyAdded: TitlePage? = null
+    var keptForYou: ForYou? = null
 
     val shelfCalls = mutableListOf<Pair<Shelf, Int>>()
     val genreCalls = mutableListOf<MediaKind>()
@@ -49,6 +50,8 @@ class FakeCatalogGateway : CatalogGateway {
     override suspend fun cachedGenres(kind: MediaKind): List<Genre>? = keptGenres
 
     override suspend fun cachedRecentlyAdded(): TitlePage? = keptRecentlyAdded
+
+    override suspend fun cachedForYou(): ForYou? = keptForYou
 
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage {
         byGenreCalls += Triple(kind, genreId, page)

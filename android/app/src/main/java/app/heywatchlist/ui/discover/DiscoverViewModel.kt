@@ -76,8 +76,19 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     private fun loadPersonal(row: PersonalRow): Job {
         personalJobs[row]?.cancel()
         val job = viewModelScope.launch {
-            if (row == PersonalRow.RecentlyOnPlex && row !in _uiState.value.personal) {
-                catalog.cachedRecentlyAdded()?.let { kept -> setPersonal(row, kept.items) }
+            if (row !in _uiState.value.personal) {
+                when (row) {
+                    PersonalRow.RecentlyOnPlex -> catalog.cachedRecentlyAdded()?.let { kept -> setPersonal(row, kept.items) }
+                    // Titres et nom de la rangée d'un coup, à la place réservée : rien ne saute.
+                    PersonalRow.ForYou -> catalog.cachedForYou()?.let { kept ->
+                        _uiState.update { state ->
+                            state.copy(
+                                personal = state.personal + (row to kept.titles.items.distinctBy { title -> title.key }),
+                                chosenByAssistant = kept.byAssistant,
+                            )
+                        }
+                    }
+                }
             }
             val read = attempt {
                 when (row) {

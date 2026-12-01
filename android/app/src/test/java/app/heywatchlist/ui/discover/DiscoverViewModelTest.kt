@@ -3,6 +3,7 @@ package app.heywatchlist.ui.discover
 import app.heywatchlist.MainDispatcherRule
 import app.heywatchlist.core.CatalogFailure
 import app.heywatchlist.core.FakeCatalogGateway
+import app.heywatchlist.core.ForYou
 import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
@@ -331,6 +332,45 @@ class DiscoverViewModelTest {
         assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
         // Sans copie gardée, l'échec s'affiche comme avant.
         assertEquals(ShelfState.Failed(CatalogFailure.Unknown), state.shelf(Shelf.PopularMovies))
+    }
+
+    @Test
+    fun theKeptChosenForYouRowIsShownAtOnceThenReplacedByTheRead() = runTest(main.dispatcher) {
+        catalog.keptForYou = ForYou(pageOf(titleOf(5), titleOf(5), titleOf(6)), byAssistant = true)
+        val gate = CompletableDeferred<Unit>()
+        catalog.onForYou = {
+            gate.await()
+            pageOf(titleOf(7))
+        }
+        catalog.forYouByAssistant = true
+
+        val viewModel = DiscoverViewModel(catalog)
+        runCurrent()
+
+        // Titres et nom « Choisi pour toi » d'un coup, avant la réponse du serveur.
+        var state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(5), titleOf(6)), state.personal[PersonalRow.ForYou])
+        assertTrue(state.chosenByAssistant)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(7)), state.personal[PersonalRow.ForYou])
+        assertFalse(state.forYouPending)
+    }
+
+    @Test
+    fun theKeptForYouRowStaysWhenTheReadFails() = runTest(main.dispatcher) {
+        catalog.keptForYou = ForYou(pageOf(titleOf(5)), byAssistant = true)
+        catalog.onForYou = { failing(CatalogFailure.Unknown) }
+
+        val viewModel = DiscoverViewModel(catalog)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(5)), state.personal[PersonalRow.ForYou])
+        assertTrue(state.chosenByAssistant)
+        assertFalse(state.forYouPending)
     }
 
     @Test

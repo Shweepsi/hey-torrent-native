@@ -167,7 +167,7 @@ struct DiscoverModelTests {
         let gate = Gate()
         await client.set(kept: .sample([1, 2]), for: .trending)
         await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
-        await client.set(keptRecentlyOnPlex: .sample([3]))
+        await client.set(kept: .sample([3]), for: .recentlyOnPlex)
         await client.set(shelf: { _, _ in
             await gate.wait()
             return .sample([9])
@@ -208,5 +208,46 @@ struct DiscoverModelTests {
         #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
         // Sans copie gardée, l'échec s'affiche comme avant.
         #expect(model.state(of: .upcoming) == .failed(.server))
+    }
+
+    @Test func theKeptChosenForYouRowShowsAtOnceThenIsReplacedByTheRead() async {
+        let client = FakeCatalogClient()
+        let gate = Gate()
+        var kept = TitleList.sample([5, 6])
+        kept.byAssistant = true
+        await client.set(kept: kept, for: .forYou)
+        await client.set(personal: { _ in
+            await gate.wait()
+            var read = TitleList.sample([7])
+            read.byAssistant = true
+            return read
+        })
+        let model = DiscoverModel(client: client)
+        let loading = Task { await model.start() }
+
+        // Titres et nom « Choisi pour toi » d'un coup, avant la réponse du serveur.
+        while model.personal[.forYou] == nil {
+            await Task.yield()
+        }
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [5, 6])
+        #expect(model.chosenByAssistant)
+
+        await gate.open()
+        await loading.value
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [7])
+        #expect(!model.forYouPending)
+    }
+
+    @Test func theKeptForYouRowStaysWhenTheReadFails() async {
+        let client = FakeCatalogClient()
+        var kept = TitleList.sample([5])
+        kept.byAssistant = true
+        await client.set(kept: kept, for: .forYou)
+        await client.set(personal: { _ in throw CatalogFailure.server })
+        let model = DiscoverModel(client: client)
+        await model.start()
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [5])
+        #expect(model.chosenByAssistant)
+        #expect(!model.forYouPending)
     }
 }

@@ -403,8 +403,12 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   aucune phrase. Sans accord, sans lien, sans clé Anthropic ou si Claude
   échoue (nouvel essai 6 h plus tard) : recommandations TMDB. Claude ne passe
   pas tant que l'historique de l'invité n'a pas été lu une première fois.
-- « Pour toi » est propre au compte : le cœur ne la garde pas sur l'appareil
-  (pas de lecture hors ligne, la rangée est alors masquée).
+- « Pour toi » (et « Choisi pour toi ») est propre au compte : le cœur garde
+  la dernière lue sur l'appareil sous une clé qui porte l'identifiant du
+  compte (jamais lue par un autre compte, ni sans compte connecté). Découvrir
+  l'affiche tout de suite à l'ouverture, puis la remplace par la lecture,
+  toujours faite sur le réseau (accord, watchlist et choix du jour changent).
+  Pas de lecture hors ligne en repli : un échec garde ce qui est affiché.
 - **Non vérifié sur un vrai serveur** : la liste des comptes (`/accounts`) et
   l'historique (`/status/sessions/history/all`) de Plex ne sont pas documentés
   officiellement ; les noms de champs viennent d'usages connus et le décodage

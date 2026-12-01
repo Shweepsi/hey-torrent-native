@@ -20,6 +20,8 @@ class SessionAwareCatalogGateway(
 
     override suspend fun cachedRecentlyAdded(): TitlePage? = delegate.cachedRecentlyAdded()
 
+    override suspend fun cachedForYou(): ForYou? = delegate.cachedForYou()
+
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage =
         watched { delegate.byGenre(kind, genreId, page) }
 

@@ -1721,7 +1721,7 @@ async fn personalised_rows_map_failures_and_unreadable_bodies() {
 }
 
 #[tokio::test]
-async fn for_you_is_never_kept_on_the_device() {
+async fn the_last_for_you_is_kept_for_its_account_only() {
     let workspace = Workspace::new();
     let (server, store, catalog) = cached_setup(&workspace).await;
     worker_route("/v1/library")
@@ -1729,22 +1729,78 @@ async fn for_you_is_never_kept_on_the_device() {
         .mount(&server)
         .await;
     worker_route("/v1/discover/for-you")
-        .respond_with(ok(&json!({ "results": [listed(31, "movie")] }).to_string()))
+        .respond_with(ok(&json!({ "source": "assistant", "results": [
+            listed(31, "movie"), listed(32, "tv")
+        ]})
+        .to_string()))
+        .expect(2)
         .mount(&server)
         .await;
-    assert_eq!(
-        on_plex(&catalog.for_you().await.unwrap().page),
-        vec![(31, true)]
-    );
+    assert_eq!(catalog.cached_for_you().await, None);
+    let read = catalog.for_you().await.unwrap();
+    assert!(read.by_assistant);
+    // Toujours relue sur le réseau, même juste après (accord, watchlist).
+    assert_eq!(catalog.for_you().await.unwrap(), read);
     drop(catalog);
-    workspace.age_entries(600);
+    workspace.age_entries(3 * 24 * 3600);
 
-    let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
-    // Propre au compte : un autre compte sur cet appareil ne doit pas la lire.
+    // Nouveau lancement, serveur injoignable : la rangée et ses badges sont là.
+    let relaunched = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
+    assert_eq!(relaunched.cached_for_you().await, Some(read));
+    // Seulement la copie gardée : la lecture, elle, échoue faute de réseau.
     assert!(matches!(
-        offline.for_you().await,
+        relaunched.for_you().await,
         Err(CatalogError::Network)
     ));
+
+    // Un autre compte sur cet appareil ne lit jamais celle du précédent.
+    let other_server = MockServer::start().await;
+    let mut other = session_body("acces-2", "refresh-2");
+    other["user"]["id"] = json!("u-2");
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/sign-in"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(other))
+        .mount(&other_server)
+        .await;
+    let other_account = Account::new(other_server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    other_account
+        .sign_in(SignInRequest {
+            provider: IdentityProvider::Apple,
+            id_token: "jeton-apple".into(),
+            nonce: "nonce".into(),
+            given_name: None,
+        })
+        .await
+        .unwrap();
+    let other_catalog = Catalog::new(other_account.clone(), Some(workspace.cache_file()));
+    assert_eq!(other_catalog.cached_for_you().await, None);
+
+    // Sans compte connecté : rien.
+    other_account.sign_out().await;
+    assert_eq!(other_catalog.cached_for_you().await, None);
+}
+
+#[tokio::test]
+async fn an_empty_or_failed_for_you_gives_no_kept_row() {
+    let workspace = Workspace::new();
+    let (server, _, catalog) = cached_setup(&workspace).await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(r#"{"results": []}"#))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    worker_route("/v1/discover/for-you")
+        .respond_with(ok(r#"{"results": "non"}"#))
+        .mount(&server)
+        .await;
+    assert!(catalog.for_you().await.unwrap().page.items.is_empty());
+    assert_eq!(catalog.cached_for_you().await, None);
+    // Une réponse illisible ne remplace pas ce qui est gardé.
+    assert!(matches!(
+        catalog.for_you().await,
+        Err(CatalogError::Unexpected)
+    ));
+    assert_eq!(catalog.cached_for_you().await, None);
 }
 
 /// Fiche de film avec des titres proches et, si demandé, une saga.

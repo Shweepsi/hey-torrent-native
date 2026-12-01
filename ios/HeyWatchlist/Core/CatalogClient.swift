@@ -156,8 +156,9 @@ protocol CatalogClient: Sendable {
     func keptShelf(_ shelf: DiscoverShelf) async -> TitleList?
     /// Comme `keptShelf`, pour les genres.
     func keptGenres(of kind: TitleKind) async -> [TitleGenre]?
-    /// Comme `keptShelf`, pour la rangée « Arrivé récemment sur Plex ».
-    func keptRecentlyOnPlex() async -> TitleList?
+    /// Comme `keptShelf`, pour une rangée personnelle : « Pour toi » (ou
+    /// « Choisi pour toi ») est la dernière lue pour le compte connecté.
+    func keptPersonal(_ row: PersonalRow) async -> TitleList?
     /// Titres d'un genre, du plus populaire au moins populaire. `genre` est
     /// toujours un identifiant de genre de *film* (`genres(of: .movie)`) : pour
     /// les séries, le cœur le traduit, et un genre sans équivalent chez les

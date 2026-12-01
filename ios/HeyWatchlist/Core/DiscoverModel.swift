@@ -94,9 +94,11 @@ final class DiscoverModel {
     }
 
     private func load(_ row: PersonalRow) async {
-        if row == .recentlyOnPlex, personal[row] == nil,
-           let kept = await client.keptRecentlyOnPlex(), personal[row] == nil {
+        if personal[row] == nil,
+           let kept = await client.keptPersonal(row), personal[row] == nil {
+            // Titres et nom de la rangée d'un coup, à la place réservée : rien ne saute.
             personal[row] = kept.items
+            if row == .forYou { chosenByAssistant = kept.byAssistant }
         }
         // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
         let list = try? await client.personal(row)

@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.19.1] - 2026-12-01
+
+### Modifié
+
+- « Choisi pour toi » (ou « Pour toi ») s'affiche tout de suite à l'ouverture
+  de Découvrir, comme les autres rangées : le cœur garde la dernière lue sur
+  l'appareil, au nom du compte connecté (`Catalog::cached_for_you`), puis
+  l'app la remplace par la lecture du serveur. Android et iPhone.
+
 ## [0.19.0] - 2026-12-01
 
 ### Ajouté
