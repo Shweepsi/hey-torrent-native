@@ -465,25 +465,69 @@ interface MemberRow {
   /** Compte Plex relié par l'administrateur, pour les recommandations. */
   plex_account_id: number | null;
   plex_account_name: string | null;
+  /** Fournisseurs de connexion (`apple`, `google`), dans l'ordre de liaison. */
+  providers: string[];
+  /** Dernière utilisation de l'app (session la plus récente). */
+  last_seen_at: number | null;
+  /** Plateformes des appareils inscrits aux notifications (`ios`, `android`). */
+  platforms: string[];
+  /** Titres de sa watchlist ; parmi eux, ceux déjà sur Plex et ceux en attente. */
+  watchlist_count: number;
+  available_count: number;
+  waiting_count: number;
+  /** Accord donné pour « Choisi pour toi ». */
+  ai_consent: boolean;
+  /** Derniers « Choisi pour toi » calculés. */
+  picks_at: number | null;
+}
+
+type MemberQueryRow = Omit<MemberRow, "providers" | "platforms" | "ai_consent"> & {
+  providers: string | null;
+  platforms: string | null;
+  ai_consent_at: number | null;
+};
+
+/** Liste SQL `a,b` en tableau, sans valeur vide. */
+function splitList(value: string | null): string[] {
+  return value ? value.split(",").filter((item) => item.length > 0) : [];
 }
 
 /**
  * `GET /v1/admin/members` : les comptes, ceux en attente d'abord (les plus
- * anciens en tête), puis les autres, les plus récents d'abord.
+ * anciens en tête), puis les autres, les plus récents d'abord. Avec, pour la
+ * fiche de chacun, son activité : connexions, dernière visite, appareils,
+ * watchlist et « Choisi pour toi » (jamais les titres eux-mêmes).
  */
 async function listMembers(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
   const rows = await env.DB.prepare(
     `SELECT u.id, u.role, u.display_name, u.status, u.created_at, u.status_changed_at,
-       u.plex_account_id, u.plex_account_name,
+       u.plex_account_id, u.plex_account_name, u.ai_consent_at,
        (SELECT i.email FROM identities i WHERE i.user_id = u.id AND i.email IS NOT NULL
-        ORDER BY i.created_at LIMIT 1) AS email
+        ORDER BY i.created_at LIMIT 1) AS email,
+       (SELECT group_concat(provider) FROM (SELECT i.provider FROM identities i
+        WHERE i.user_id = u.id ORDER BY i.created_at)) AS providers,
+       (SELECT MAX(s.last_used_at) FROM sessions s WHERE s.user_id = u.id) AS last_seen_at,
+       (SELECT group_concat(platform) FROM (SELECT DISTINCT d.platform FROM devices d
+        WHERE d.user_id = u.id ORDER BY d.platform)) AS platforms,
+       (SELECT COUNT(*) FROM watchlist_items w WHERE w.user_id = u.id AND w.deleted_at IS NULL) AS watchlist_count,
+       (SELECT COUNT(*) FROM watchlist_items w JOIN requests r ON r.id = w.request_id
+        WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status = 'available') AS available_count,
+       (SELECT COUNT(*) FROM watchlist_items w JOIN requests r ON r.id = w.request_id
+        WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status IN ('requested', 'in_progress')) AS waiting_count,
+       (SELECT p.generated_at FROM picks p WHERE p.user_id = u.id) AS picks_at
      FROM users u
      ORDER BY CASE u.status WHEN 'pending' THEN 0 ELSE 1 END,
        CASE u.status WHEN 'pending' THEN u.created_at ELSE -u.created_at END
      LIMIT ${MAX_MEMBERS}`,
-  ).all<MemberRow>();
-  return json({ members: rows.results });
+  ).all<MemberQueryRow>();
+  const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, ...row }) => ({
+    ...row,
+    providers: splitList(providers),
+    platforms: splitList(platforms),
+    ai_consent: ai_consent_at !== null,
+  }));
+  return json({ members });
 }
 
 /** Prévient ces personnes que leur accès est accepté. Jamais bloquant. */
