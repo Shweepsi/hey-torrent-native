@@ -62,7 +62,6 @@ internal fun CoreTitleSummary.toTitle() = Title(
     voteCount = voteCount.toInt(),
     genreIds = genreIds.map { it.toInt() },
     onPlex = onPlex,
-    waiting = waiting,
 )
 
 /** Retour vers le type du cœur, pour ajouter un titre à la watchlist. */
@@ -79,7 +78,6 @@ internal fun Title.toCore() = CoreTitleSummary(
     voteCount = voteCount.coerceAtLeast(0).toUInt(),
     genreIds = genreIds.map { it.coerceAtLeast(0).toUInt() },
     onPlex = onPlex,
-    waiting = waiting,
 )
 
 internal fun CoreTitlePage.toPage() = TitlePage(

@@ -5,6 +5,16 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.20.2] - 2026-12-01
+
+### Modifié
+
+- La pastille « En attente » ne vaut plus que pour ses propres demandes,
+  comme avant la 0.19.0 : la voir sur les demandes des autres dissuadait
+  d'ajouter le titre à sa watchlist, et donc d'être prévenu de son arrivée
+  sur Plex. `GET /v1/library` ne rend plus `waiting`, le cœur ne marque plus
+  les titres attendus. Les pastilles du carrousel restent.
+
 ## [0.20.0] - 2026-12-01
 
 ### Ajouté

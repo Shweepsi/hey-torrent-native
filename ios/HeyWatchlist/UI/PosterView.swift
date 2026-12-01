@@ -105,12 +105,12 @@ struct PosterView: View {
 }
 
 extension Title {
-    /// Demandé par quelqu'un du cercle, ou par soi (ou en cours de
-    /// téléchargement) avant que le serveur ne le sache : pas encore sur Plex.
+    /// Demandé par soi (ou en cours de téléchargement), pas encore sur Plex.
+    /// Seulement ses propres demandes : voir celles des autres dissuaderait
+    /// d'ajouter le titre, et donc d'être prévenu de son arrivée.
     @MainActor
     func isWaiting(in watchlist: WatchlistModel?) -> Bool {
         guard !onPlex else { return false }
-        if waiting { return true }
         guard let state = watchlist?.entry(for: ref)?.state else { return false }
         return state == .requested || state == .inProgress
     }
