@@ -5,6 +5,25 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.21.0] - 2026-12-01
+
+### Ajouté
+
+- Espace admin : onglet **Stats**. En haut, l'état des services (Plex,
+  qBittorrent, sources, Claude, tâche horaire du serveur), puis les demandes
+  sur 30 jours ou depuis le début (ajoutées, arrivées sur Plex, délai médian,
+  films et séries, refusées), les titres les plus suivis, la file d'attente,
+  le cercle (membres actifs sur 7 et 30 jours, Android et iPhone) et le coût
+  estimé de Claude du mois, par usage. Le Worker le calcule à la demande
+  (`GET /v1/admin/stats`) avec ce qu'il garde déjà ; le cœur le lit avec
+  tolérance. qBittorrent est testé depuis le téléphone à part, pour qu'un
+  qBittorrent injoignable ne retarde pas le reste de l'écran.
+- Notification à l'administrateur quand Plex ou les sources ne répondent plus
+  depuis 2 heures, ou quand Claude refuse la clé d'API : une seule par panne.
+- Le Worker compte les jetons de chaque réponse de Claude (recommandation,
+  « Choisi pour toi », recherche avec l'IA) et note la date d'arrivée sur
+  Plex des demandes (migration `0012`).
+
 ## [0.20.3] - 2026-11-30
 
 ### Modifié
@@ -34,6 +53,7 @@ récentes sont en tête.
   d'ajouter le titre à sa watchlist, et donc d'être prévenu de son arrivée
   sur Plex. `GET /v1/library` ne rend plus `waiting`, le cœur ne marque plus
   les titres attendus. Les pastilles du carrousel restent.
+
 ## [0.20.1] - 2026-12-01
 
 ### Modifié

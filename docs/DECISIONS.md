@@ -428,6 +428,35 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
 - Limite connue : l'accord se donne dans Réglages ; rien ne le signale sur
   Découvrir (design validé inchangé).
 
+## Décidé le 2026-12-01 : statistiques et surveillance
+
+Plan : <https://claude.ai/artifact/PRGE1a5DBk62bPtEVeHdWt>. Le propriétaire a
+suivi les six recommandations, coût de Claude **sans seuil d'alerte**.
+
+- Onglet **Stats** de l'espace admin (APK admin seulement) : état des
+  services, demandes sur 30 jours ou depuis le début (ajoutées, arrivées sur
+  Plex, délai médian, films/séries, refusées), titres les plus suivis, file
+  d'attente, cercle (actifs sur 7 et 30 jours, Android/iPhone) et coût estimé
+  de Claude du mois. Calculé à la demande (`GET /v1/admin/stats`) depuis ce
+  que le Worker garde déjà ; seuls ajouts : la date d'arrivée sur Plex d'une
+  demande, des états de services et des compteurs de jetons. Aucune nouvelle
+  donnée personnelle : politique de confidentialité et fiches des stores
+  inchangées.
+- Services suivis par la tâche horaire : Plex, sources, Claude et la tâche
+  elle-même ; qBittorrent est testé depuis le téléphone à l'ouverture de
+  l'onglet (le Worker ne le joint pas). Une panne de plus de 2 h (tout de
+  suite pour une clé Claude refusée) envoie **une** notification à
+  l'administrateur, puis plus rien jusqu'à la panne suivante. Un état
+  « en partie » (une source sur plusieurs, Claude indisponible une fois) ne
+  prévient pas.
+- Coût de Claude : jetons de chaque réponse, au tarif public du modèle qui a
+  répondu (`backend/src/aiusage.ts`, à tenir à jour), par mois UTC et par
+  usage. Une estimation : le montant exact reste celui de la console Anthropic.
+- Non retenu : statistiques pour les invités (plus tard peut-être), mesure de
+  l'usage dans l'app (Firebase Analytics : déclarations des stores, « aucun
+  pistage »). Crashlytics sur iPhone : après la décision d'Apple sur la version
+  en revue.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

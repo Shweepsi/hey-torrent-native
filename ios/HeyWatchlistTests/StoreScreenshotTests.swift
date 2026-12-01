@@ -242,6 +242,7 @@ private actor StoreAccountClient: AccountClient {
     func signOut() async {}
     func deleteAccount(appleAuthorizationCode: String?) async throws {}
     func setAiConsent(_ granted: Bool) async throws -> Profile { profile }
+    func welcomePosters() async throws -> [URL] { [] }
 }
 
 /// Sert les images `https://store.invalid/<nom>.jpg` depuis `StoreImages`, sans réseau.

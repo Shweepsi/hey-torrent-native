@@ -16,6 +16,8 @@
  *
  * Rien n'est journalisé qui contienne une adresse, une clé ou un nom de release.
  */
+import { aiMeter } from "./aiusage";
+import { watchServices } from "./monitoring";
 import { adminIds } from "./accounts";
 import { automationEnabled, loadSettings, type WorkerSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
@@ -177,7 +179,7 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   };
   let choice;
   try {
-    choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher);
+    choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now));
   } catch (error) {
     if (error instanceof ApiError && error.code === "assistant_auth_failed") {
       // Clé refusée : tout s'arrête, et la file montre toutes les demandes.
@@ -278,6 +280,8 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
 
 /** Un passage planifié. Chaque partie est indépendante : l'échec de l'une n'arrête pas les autres. */
 export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSender, now: number): Promise<void> {
+  // Preuve de vie de la tâche horaire, lue par l'écran Statistiques.
+  await env.DB.prepare("UPDATE automation SET ran_at = ? WHERE id = 1").bind(now).run();
   const [adminId] = await adminIds(env);
   if (!adminId) return;
   const settings = await loadSettings(env, adminId);
@@ -289,6 +293,8 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
   if (automationEnabled(settings)) {
     parts.push(["search", () => searchDue(env, fetcher, settings, now)], ["stale", () => alertStale(env, sender, now)]);
   }
+  // En dernier : les états viennent d'être mis à jour par les parties précédentes.
+  parts.push(["services", () => watchServices(env, sender, settings, now)]);
   for (const [name, part] of parts) {
     try {
       await part();
