@@ -140,13 +140,19 @@ fun MainScreen(
         accountViewModel.refreshProfile()
         onPauseOrDispose { }
     }
-    // Accord pour « Choisi pour toi » : demandé de lui-même une fois le compte relié à Plex, jusqu'à une réponse.
+    // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse.
     var consentLater by rememberSaveable { mutableStateOf(false) }
-    if (state.profile.plexLinked && !state.profile.aiConsentAnswered && !consentLater) {
-        AiConsentSheet(busy = state.busy, onAnswer = accountViewModel::setAiConsent, onLater = { consentLater = true })
+    if (!state.profile.aiConsentAnswered && !consentLater) {
+        AiConsentSheet(
+            plexLinked = state.profile.plexLinked,
+            busy = state.busy,
+            onAnswer = accountViewModel::setAiConsent,
+            onLater = { consentLater = true },
+        )
     }
     // Titres demandés pas encore disponibles : pastille « En attente » sur leurs affiches.
     val watchlistState by watchlist.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.profile.plexMode) { watchlist.setPlexMode(state.profile.plexMode) }
     val waiting = remember(watchlistState.entries) {
         watchlistState.entries
             .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }

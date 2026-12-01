@@ -3,14 +3,14 @@ package app.heywatchlist.core
 import androidx.annotation.StringRes
 import app.heywatchlist.R
 
-/** Accès à l'app, décidé par l'administrateur. */
+/** Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le bloquer. */
 enum class Access {
     Active,
 
-    /** Nouveau compte en attente de validation : écran d'attente. */
+    /** État inconnu d'une version future du serveur : écran d'attente. */
     Pending,
 
-    /** Accès refusé ou retiré. */
+    /** Compte bloqué par l'administrateur. */
     Refused,
 }
 
@@ -19,9 +19,14 @@ data class Profile(
     val firstName: String?,
     val isAdmin: Boolean,
     val access: Access = Access.Active,
+    /**
+     * Compte associé par l'administrateur (mode Plex) : watchlist = demandes,
+     * « Sur Plex », notifications. Faux : compte libre, rien de Plex.
+     */
+    val plexMode: Boolean = true,
     /** L'administrateur a relié ce compte à un compte Plex : l'accord ci-dessous peut se donner. */
     val plexLinked: Boolean = false,
-    /** Accord donné pour l'envoi de l'historique Plex et de la watchlist à Claude. */
+    /** Accord donné pour l'envoi de la watchlist (et de l'historique Plex) à Claude. */
     val aiConsent: Boolean = false,
     /** Déjà répondu (oui ou non) à la demande d'accord : elle ne s'ouvre plus d'elle-même. */
     val aiConsentAnswered: Boolean = false,

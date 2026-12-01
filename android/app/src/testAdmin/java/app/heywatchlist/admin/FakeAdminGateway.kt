@@ -158,6 +158,10 @@ class FakeAdminGateway : AdminGateway {
         calls += "decide:$memberId:$granted"
     }
 
+    override suspend fun setPlexMode(memberId: String, on: Boolean) {
+        calls += "plexMode:$memberId:$on"
+    }
+
     var plexAccountsResult: () -> List<PlexAccount> = { emptyList() }
 
     override suspend fun plexAccounts(): List<PlexAccount> {

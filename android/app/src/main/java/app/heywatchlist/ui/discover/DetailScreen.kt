@@ -295,6 +295,7 @@ private fun DetailList(
                 plexLink = (state as? DetailUiState.Loaded)?.plexLink,
                 // Pendant le chargement, la rangée de boutons garde sa place (bande-annonce attendue).
                 loading = state is DetailUiState.Loading,
+                plexMode = watchlist.plexMode,
                 // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
                 trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
                     { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }

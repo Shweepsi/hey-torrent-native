@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 /**
  * État de la watchlist, partagé par l'onglet Watchlist et les fiches.
  * [busy] : clés des titres dont un changement part ; [message] : échec à
- * montrer une fois, puis [WatchlistViewModel.consumeMessage].
+ * montrer une fois, puis [WatchlistViewModel.consumeMessage]. [plexMode] :
+ * compte associé, dont la watchlist fait des demandes (faux : compte libre).
  */
 data class WatchlistUiState(
     val entries: List<WatchlistEntry> = emptyList(),
@@ -31,6 +32,7 @@ data class WatchlistUiState(
     val offline: Boolean = false,
     val busy: Set<String> = emptySet(),
     val message: WatchlistFailure? = null,
+    val plexMode: Boolean = true,
 ) {
     fun entryFor(kind: MediaKind, id: Long): WatchlistEntry? = entries.firstOrNull { it.kind == kind && it.id == id }
 }
@@ -70,6 +72,9 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
     fun remove(kind: MediaKind, id: Long) = change(watchlistKey(kind, id)) { gateway.remove(kind, id) }
 
     fun consumeMessage() = _uiState.update { it.copy(message = null) }
+
+    /** Mode du compte connecté, lu dans son profil : il change les textes de la watchlist. */
+    fun setPlexMode(on: Boolean) = _uiState.update { it.copy(plexMode = on) }
 
     private fun change(key: String, operation: suspend () -> WatchlistSnapshot) {
         if (key in _uiState.value.busy) return

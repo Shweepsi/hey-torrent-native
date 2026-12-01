@@ -66,10 +66,9 @@ fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) 
         onConfirmDelete = viewModel::confirmDeletion,
         onCancelDelete = viewModel::cancelDeletion,
         extras = {
-            if (state.profile.plexLinked) {
-                AssistantPicksCard(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
-            }
-            NotificationsCard()
+            AssistantPicksCard(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
+            // Les notifications ne parlent que des demandes : comptes associés seulement.
+            if (state.profile.plexMode) NotificationsCard()
             EditionContent.SettingsExtras(gateway = viewModel.gateway, isAdmin = state.profile.isAdmin)
         },
     )
@@ -187,8 +186,8 @@ private fun SettingsPage(
 
 /**
  * « Choisi pour toi » sur une rangée : le nom, une phrase, et le bouton qui
- * donne ou retire l'accord (« Désactiver » dit que c'est activé). Montrée
- * seulement quand l'administrateur a relié le compte à un compte Plex.
+ * donne ou retire l'accord (« Désactiver » dit que c'est activé). Montrée à
+ * tout compte.
  */
 @Composable
 internal fun AssistantPicksCard(granted: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {

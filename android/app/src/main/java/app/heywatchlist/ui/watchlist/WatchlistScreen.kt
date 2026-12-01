@@ -116,7 +116,7 @@ private fun WatchlistList(state: WatchlistUiState, listState: LazyListState, onR
                         ) {
                             HeyIcon(icon = HeyIcons.Bookmark, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 36.dp)
                             HeyText(
-                                text = stringResource(R.string.watchlist_empty),
+                                text = stringResource(if (state.plexMode) R.string.watchlist_empty else R.string.watchlist_empty_personal),
                                 color = HeyTheme.colors.onBackgroundMuted,
                                 textAlign = TextAlign.Center,
                             )

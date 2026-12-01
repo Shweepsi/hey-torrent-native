@@ -128,6 +128,7 @@ fun UserProfile.toProfile() = Profile(
         AccessStatus.PENDING -> Access.Pending
         AccessStatus.REFUSED -> Access.Refused
     },
+    plexMode = plexMode,
     plexLinked = plexLinked,
     aiConsent = aiConsent,
     aiConsentAnswered = aiConsentAnswered,

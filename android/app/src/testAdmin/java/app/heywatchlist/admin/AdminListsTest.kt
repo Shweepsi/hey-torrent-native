@@ -97,13 +97,14 @@ class AdminListsTest {
     }
 
     @Test
-    fun `accepter une demande d'accès relit la liste`() = runTest(main.dispatcher) {
+    fun `débloquer puis associer un compte relit la liste`() = runTest(main.dispatcher) {
         val lina = Member(
             id = "m1",
             displayName = "Lina",
             email = "lina@example.com",
-            access = AccessStatus.PENDING,
+            access = AccessStatus.REFUSED,
             isAdmin = false,
+            plexMode = false,
             createdAt = 1_800_000_000L,
             statusChangedAt = null,
         )
@@ -115,6 +116,10 @@ class AdminListsTest {
         model.decide(lina, granted = true)
         advanceUntilIdle()
         assertEquals(listOf("members", "emails", "decide:m1:true", "members", "emails"), gateway.calls)
+        gateway.calls.clear()
+        model.setPlexMode(lina, on = true)
+        advanceUntilIdle()
+        assertEquals(listOf("plexMode:m1:true", "members", "emails"), gateway.calls)
         assertEquals(emptySet<String>(), model.uiState.value.busy)
     }
 

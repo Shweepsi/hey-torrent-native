@@ -84,7 +84,7 @@ internal fun WelcomeContent(
             ) {
                 FeatureRow(icon = HeyIcons.Compass, text = stringResource(R.string.welcome_feature_discover))
                 FeatureRow(icon = HeyIcons.Plus, text = stringResource(R.string.welcome_feature_request))
-                FeatureRow(icon = HeyIcons.Bell, text = stringResource(R.string.welcome_feature_notify))
+                FeatureRow(icon = HeyIcons.Star, text = stringResource(R.string.welcome_feature_notify))
                 HeyText(
                     text = stringResource(R.string.welcome_access_note),
                     style = HeyTheme.typography.caption,

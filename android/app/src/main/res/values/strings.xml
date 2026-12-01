@@ -2,11 +2,11 @@
 <!-- Textes de l'interface, en français uniquement. `app_name` est défini par
      édition (src/public et src/admin). -->
 <resources>
-    <string name="welcome_tagline">Vos films et séries, demandés en un geste.</string>
+    <string name="welcome_tagline">Vos films et séries, choisis pour vous.</string>
     <string name="welcome_feature_discover">Parcourez les tendances, les nouveautés et les classiques.</string>
-    <string name="welcome_feature_request">Ajoutez un titre à votre watchlist : c’est une demande envoyée à votre proche.</string>
-    <string name="welcome_feature_notify">Recevez une notification dès qu’il est disponible.</string>
-    <string name="welcome_access_note">HeyWatchlist se connecte au serveur personnel d’un proche, qui vous a invité. À votre première connexion, il valide votre accès.</string>
+    <string name="welcome_feature_request">Gardez vos envies dans votre watchlist, sur tous vos appareils.</string>
+    <string name="welcome_feature_notify">Chaque jour, l’IA vous propose des titres selon vos goûts.</string>
+    <string name="welcome_access_note">Connectez-vous pour créer votre compte : il est prêt tout de suite.</string>
     <string name="welcome_google">Continuer avec Google</string>
     <string name="welcome_signing_in">Connexion…</string>
     <string name="welcome_demo_link">J’ai un code de démonstration</string>
@@ -122,9 +122,11 @@
     <string name="poster_menu_cancel">Annuler</string>
     <string name="watchlist_edit_seasons">Modifier les saisons</string>
     <string name="watchlist_choose_seasons">Que voulez-vous demander ?</string>
+    <string name="watchlist_choose_seasons_personal">Quelles saisons vous intéressent ?</string>
     <string name="watchlist_whole_series">Série entière</string>
     <string name="watchlist_specials">Épisodes spéciaux</string>
     <string name="watchlist_seasons_submit">Demander</string>
+    <string name="watchlist_seasons_submit_personal">Ajouter</string>
     <string name="watchlist_seasons_cancel">Annuler</string>
     <string name="watchlist_state_requested">Demandé</string>
     <string name="watchlist_state_in_progress">En cours de téléchargement</string>
@@ -133,8 +135,9 @@
     <string name="watchlist_state_refused_reason">Refusé : %1$s</string>
     <string name="watchlist_pending">En attente d’envoi</string>
     <string name="watchlist_empty">Votre watchlist est vide. Ajoutez un film ou une série depuis sa fiche : chaque ajout est une demande, et vous serez prévenu quand il sera disponible.</string>
+    <string name="watchlist_empty_personal">Votre watchlist est vide. Ajoutez un film ou une série depuis sa fiche pour le retrouver ici.</string>
     <string name="watchlist_offline">Pas de connexion : vos derniers changements partiront dès le retour du réseau.</string>
-    <string name="watchlist_error_rejected">Ce titre ne peut pas être demandé.</string>
+    <string name="watchlist_error_rejected">Ce titre ne peut pas être ajouté.</string>
     <string name="watchlist_error_unknown">La watchlist n’a pas pu être mise à jour (erreur inattendue).</string>
 
     <plurals name="watchlist_count">
@@ -161,7 +164,7 @@
     <string name="settings_tmdb_notice">Informations et affiches fournies par TMDB.</string>
 
     <string name="delete_title">Supprimer votre compte ?</string>
-    <string name="delete_body">Votre compte, votre watchlist et vos demandes seront effacés définitivement. Pour revenir, votre accès devra de nouveau être validé.</string>
+    <string name="delete_body">Votre compte et votre watchlist seront effacés définitivement.</string>
     <string name="delete_confirm">Supprimer définitivement</string>
     <string name="delete_in_progress">Suppression…</string>
     <string name="delete_cancel">Annuler</string>
@@ -201,8 +204,9 @@
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
 
     <string name="settings_ai_title">Choisi pour toi</string>
-    <string name="settings_ai_body">Chaque jour, l’IA vous propose des titres selon ce que vous regardez.</string>
+    <string name="settings_ai_body">Chaque jour, l’IA vous propose des titres selon vos goûts.</string>
     <string name="consent_ai_body">Chaque jour, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez.</string>
+    <string name="consent_ai_body_watchlist">Chaque jour, l’IA vous propose des titres selon votre watchlist. Pour cela, votre watchlist est envoyée à un service d’IA, seulement si vous l’activez.</string>
     <string name="settings_ai_enable">Activer</string>
     <string name="settings_ai_disable">Désactiver</string>
     <string name="consent_decline">Non merci</string>

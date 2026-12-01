@@ -88,6 +88,7 @@ fun WatchlistPanel(
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
     plexLink: PlexLinks? = null,
     loading: Boolean = false,
+    plexMode: Boolean = true,
 ) {
     WatchlistHaptics(inList = entry != null)
     if (loading) {
@@ -120,6 +121,7 @@ fun WatchlistPanel(
                     seasons = choices,
                     initial = entry?.seasons,
                     busy = busy,
+                    plexMode = plexMode,
                     onSubmit = { chosen ->
                         picking = false
                         onAdd(chosen)
@@ -359,13 +361,15 @@ private fun InWatchlist(
 
 /**
  * Choix entre la série entière et des saisons précises. [initial] : saisons
- * déjà demandées (`null` : série entière, ou première demande).
+ * déjà demandées (`null` : série entière, ou première demande). [plexMode] :
+ * « demander » pour un compte associé, « ajouter » pour un compte libre.
  */
 @Composable
 private fun SeasonPicker(
     seasons: List<SeasonSummary>,
     initial: List<Int>?,
     busy: Boolean,
+    plexMode: Boolean,
     onSubmit: (List<Int>?) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -382,7 +386,7 @@ private fun SeasonPicker(
             .padding(vertical = 8.dp),
     ) {
         HeyText(
-            text = stringResource(R.string.watchlist_choose_seasons),
+            text = stringResource(if (plexMode) R.string.watchlist_choose_seasons else R.string.watchlist_choose_seasons_personal),
             style = HeyTheme.typography.title,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
@@ -410,7 +414,7 @@ private fun SeasonPicker(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             HeyButton(
-                text = stringResource(R.string.watchlist_seasons_submit),
+                text = stringResource(if (plexMode) R.string.watchlist_seasons_submit else R.string.watchlist_seasons_submit_personal),
                 enabled = !busy && (whole || chosen.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onSubmit(if (whole) null else chosen.sorted()) },

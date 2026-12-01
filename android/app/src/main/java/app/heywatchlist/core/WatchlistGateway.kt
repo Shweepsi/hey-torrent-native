@@ -6,7 +6,7 @@ import app.heywatchlist.R
 /** État d'une demande, partagé par toutes les personnes qui l'attendent. */
 enum class RequestState { Requested, InProgress, Available, Refused }
 
-/** Un titre de la watchlist et l'état de sa demande. */
+/** Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre). */
 data class WatchlistEntry(
     val kind: MediaKind,
     val id: Long,
@@ -17,7 +17,8 @@ data class WatchlistEntry(
     val seasons: List<Int>?,
     /** Date d'ajout, en secondes Unix. */
     val addedAt: Long,
-    val state: RequestState,
+    /** `null` : pas de demande (watchlist personnelle d'un compte libre). */
+    val state: RequestState?,
     /** Motif d'un refus, écrit par l'administrateur. */
     val refusalReason: String?,
     /** Changement fait sur ce téléphone, pas encore reçu par le serveur. */

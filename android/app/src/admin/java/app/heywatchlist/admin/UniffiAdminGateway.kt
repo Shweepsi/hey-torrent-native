@@ -116,6 +116,12 @@ class UniffiAdminGateway(
         call { if (granted) space.approveMember(memberId) else space.refuseMember(memberId) }
     }
 
+    override suspend fun setPlexMode(memberId: String, on: Boolean) {
+        val space = space()
+        // Le nombre de titres devenus des demandes se lit ensuite dans la liste relue.
+        call { if (on) space.associateMember(memberId) else space.dissociateMember(memberId) }
+    }
+
     override suspend fun plexAccounts(): List<PlexAccount> = space().let { call { it.plexAccounts() } }
 
     override suspend fun setPlexAccount(memberId: String, account: PlexAccount?) = space().let { space ->

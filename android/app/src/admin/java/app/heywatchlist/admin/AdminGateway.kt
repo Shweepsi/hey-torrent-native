@@ -113,11 +113,14 @@ interface AdminGateway {
 
     suspend fun deleteDownload(hash: String, deleteFiles: Boolean)
 
-    /** Comptes, ceux en attente de validation d'abord. */
+    /** Comptes, les plus récents d'abord. */
     suspend fun members(): List<Member>
 
-    /** Accepte un compte (la personne est prévenue) ; [granted] faux : refuse ou retire l'accès. */
+    /** Débloque un compte ; [granted] faux : le bloque. */
     suspend fun decide(memberId: String, granted: Boolean)
+
+    /** Associe ([on], mode Plex : sa watchlist devient des demandes) ou dissocie un compte. */
+    suspend fun setPlexMode(memberId: String, on: Boolean)
 
     /** Comptes du serveur Plex, pour relier un invité au sien. */
     suspend fun plexAccounts(): List<PlexAccount>
@@ -127,7 +130,7 @@ interface AdminGateway {
 
     suspend fun allowedEmails(): List<AllowedEmail>
 
-    /** Nombre de comptes en attente acceptés du même coup. */
+    /** Nombre de comptes libres associés du même coup. */
     suspend fun allowEmail(email: String): Int
 
     suspend fun removeAllowedEmail(email: String)
