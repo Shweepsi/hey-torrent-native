@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
+import { MAX_SIGN_UPS_PER_IP } from "../src/accounts";
 import { verifyIdToken } from "../src/providers";
 import { REFRESH_GRACE_SECONDS } from "../src/sessions";
 import {
@@ -13,6 +14,7 @@ import {
   idToken,
   replyToFetch,
   rogue,
+  send,
   setNow,
   pushes,
   signIn,
@@ -105,50 +107,59 @@ describe("amorçage de l'administrateur", () => {
   });
 });
 
-describe("accès sur validation", () => {
-  it("crée un compte en attente pour une identité inconnue", async () => {
+describe("comptes ouverts à tous", () => {
+  async function signInFrom(ip: string, sub: string): Promise<Response> {
+    const nonce = freshNonce();
+    const token = await idToken("google", nonce, { subject: sub });
+    return send(
+      new Request("https://api.test/v1/auth/sign-in", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+        body: JSON.stringify({ provider: "google", id_token: token, nonce }),
+      }),
+    );
+  }
+
+  it("crée un compte libre, actif tout de suite, pour une identité inconnue", async () => {
     const before = await userCount();
     const response = await signIn("google", { subject: subject(), givenName: "Camille" });
     expect(response.status).toBe(200);
     const body = (await response.json()) as SessionBody;
-    expect(body.user).toMatchObject({ role: "member", status: "pending", display_name: "Camille" });
+    expect(body.user).toMatchObject({ role: "member", status: "active", plex_mode: false, display_name: "Camille" });
     expect(await userCount()).toBe(before + 1);
+    expect((await call("GET", "/v1/watchlist", undefined, body.access_token)).status).toBe(200);
   });
 
-  it("prévient l'administrateur d'une nouvelle demande, avec le prénom", async () => {
+  it("ne prévient personne d'un nouveau compte", async () => {
     await call("PUT", "/v1/devices", { platform: "ios", token: "b2".repeat(32) }, admin.access_token);
     pushes.length = 0;
     await signIn("google", { subject: subject(), givenName: "Inès" });
-    expect(pushes.map((p) => [p.message.bodyKey, p.message.bodyArgs])).toEqual([["push_access_request_named", ["Inès"]]]);
-    pushes.length = 0;
-    await signIn("apple", { subject: subject() });
-    expect(pushes.map((p) => p.message.bodyKey)).toEqual(["push_access_request"]);
-    // Une connexion suivante du même compte ne prévient pas de nouveau.
-    pushes.length = 0;
-    await signIn("apple", { subject: "admin-apple" });
     expect(pushes).toHaveLength(0);
   });
 
-  it("ne donne rien à un compte en attente, sauf son profil", async () => {
-    const session = (await (await signIn("google", { subject: subject() })).json()) as SessionBody;
-    expect(await error(await call("GET", "/v1/watchlist", undefined, session.access_token))).toBe("access_pending");
-    expect(await error(await call("GET", "/v1/tmdb/trending/all/week", undefined, session.access_token))).toBe(
-      "access_pending",
-    );
-    const me = (await (await call("GET", "/v1/me", undefined, session.access_token)).json()) as SessionBody;
-    expect(me.user.status).toBe("pending");
-    // L'appareil s'enregistre quand même : il sera prévenu de l'acceptation.
-    expect(
-      (await call("PUT", "/v1/devices", { platform: "android", token: "fcm-pending_ABCDEFGHIJKLMNOPQRST" }, session.access_token))
-        .status,
-    ).toBe(204);
+  it(`limite à ${MAX_SIGN_UPS_PER_IP} créations de compte par adresse IP et par jour`, async () => {
+    const subjects = Array.from({ length: MAX_SIGN_UPS_PER_IP + 1 }, () => subject());
+    for (const sub of subjects.slice(0, MAX_SIGN_UPS_PER_IP)) {
+      expect((await signInFrom("203.0.113.7", sub)).status).toBe(200);
+    }
+    const last = subjects[MAX_SIGN_UPS_PER_IP] ?? "";
+    expect(await error(await signInFrom("203.0.113.7", last))).toBe("rate_limited");
+    // Un compte existant se reconnecte toujours ; une autre adresse crée encore.
+    expect((await signInFrom("203.0.113.7", subjects[0] ?? "")).status).toBe(200);
+    expect((await signInFrom("198.51.100.4", last)).status).toBe(200);
+    // Le lendemain, la limite repart.
+    setNow(NOW + 86_401);
+    expect((await signInFrom("203.0.113.7", subject())).status).toBe(200);
+    setNow(NOW);
+    const kept = await env.DB.prepare("SELECT ip_hash FROM sign_ups").all<{ ip_hash: string }>();
+    expect(kept.results.every((row) => /^[0-9a-f]{64}$/.test(row.ip_hash))).toBe(true);
   });
 
   it("ignore un ancien code d'invitation envoyé par une ancienne app", async () => {
     const nonce = freshNonce();
     const token = await idToken("google", nonce, { subject: subject() });
     const response = await call("POST", "/v1/auth/sign-in", { provider: "google", id_token: token, nonce, invitation_code: "X" });
-    expect(((await response.json()) as SessionBody).user.status).toBe("pending");
+    expect(((await response.json()) as SessionBody).user.status).toBe("active");
   });
 });
 
@@ -218,7 +229,7 @@ describe("même personne, deux fournisseurs", () => {
     const response = await signIn("google", { subject: subject(), email, emailVerified: false });
     const google = (await response.json()) as SessionBody;
     expect(google.user.id).not.toBe(apple.user.id);
-    expect(google.user.status).toBe("pending");
+    expect(google.user.plex_mode).toBe(false);
   });
 });
 
@@ -344,9 +355,9 @@ describe("suppression du compte", () => {
     expect(await error(await call("POST", "/v1/auth/refresh", { refresh_token: session.refresh_token }))).toBe(
       "session_expired",
     );
-    // Revenir crée un nouveau compte, de nouveau en attente.
+    // Revenir crée un nouveau compte, libre.
     const back = (await (await signIn("google", { subject: sub })).json()) as SessionBody;
-    expect(back.user.status).toBe("pending");
+    expect(back.user).toMatchObject({ status: "active", plex_mode: false });
     expect(fetchCalls).toHaveLength(0);
   });
 

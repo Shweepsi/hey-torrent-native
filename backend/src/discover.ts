@@ -8,12 +8,15 @@
  *   à défaut, recommandés par TMDB à partir des derniers ajouts de la
  *   watchlist du compte et de ses derniers titres vus sur Plex.
  *
+ * Rien de Plex pour un compte libre (pas en mode Plex) : bibliothèque et
+ * « Arrivé récemment » vides, pas de lien vers Plex.
+ *
  * Les deux listes ont la forme d'une page TMDB (`{"results": [...]}`, chaque
  * titre avec son `media_type`) : le cœur les décode comme les autres. Tout
  * vient des fiches TMDB déjà relayées (mêmes clés de cache) ; une fiche
  * illisible ou en échec est ignorée, jamais fatale pour la liste.
  */
-import { adminIds } from "./accounts";
+import { adminIds, inPlexMode } from "./accounts";
 import { loadSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import type { Env } from "./env";
@@ -88,9 +91,15 @@ function summaryOf(root: Record<string, unknown>, mediaType: MediaType, tmdbId: 
   };
 }
 
-/** `GET /v1/library` : `{"movie": [id…], "tv": [id…]}`, identifiants croissants. */
+/** Compte connecté en mode Plex (`authenticateCatalog` d'abord). */
+async function plexModeCaller(request: Request, env: Env, now: number): Promise<boolean> {
+  const claims = await authenticateCatalog(request, env, now);
+  return inPlexMode(env, claims.userId);
+}
+
+/** `GET /v1/library` : `{"movie": [id…], "tv": [id…]}`, identifiants croissants ; vide pour un compte libre. */
 export async function library(request: Request, env: Env, now: number): Promise<Response> {
-  await authenticateCatalog(request, env, now);
+  if (!(await plexModeCaller(request, env, now))) return json({ movie: [], tv: [] });
   const { results } = await env.DB.prepare("SELECT media_type, tmdb_id FROM library ORDER BY tmdb_id").all<{
     media_type: MediaType;
     tmdb_id: number;
@@ -107,7 +116,7 @@ export async function library(request: Request, env: Env, now: number): Promise<
  * pas encore passée), il est lu tout de suite chez Plex, puis gardé.
  */
 export async function plexLink(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
-  await authenticateCatalog(request, env, now);
+  if (!(await plexModeCaller(request, env, now))) throw new ApiError("not_found");
   const params = new URL(request.url).searchParams;
   const mediaType = params.get("media_type");
   const id = Number(params.get("id"));
@@ -139,7 +148,7 @@ async function readMachineId(env: Env, fetcher: FetchLike): Promise<string | nul
  * plus ancien. La liste est la même pour tout le monde : gardée une heure.
  */
 export async function recentlyAdded(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
-  await authenticateCatalog(request, env, now);
+  if (!(await plexModeCaller(request, env, now))) return json({ results: [] });
   const cached = await readCache(env, RECENT_CACHE_KEY, now);
   const known = cached === null ? null : parse(cached);
   if (known) return json(known);
@@ -225,7 +234,7 @@ function interleave<T>(first: T[], second: T[]): T[] {
 async function assistantPicks(env: Env, userId: string): Promise<Title[]> {
   const row = await env.DB.prepare(
     `SELECT p.titles FROM picks p JOIN users u ON u.id = p.user_id
-     WHERE p.user_id = ? AND u.ai_consent_at IS NOT NULL AND u.plex_account_id IS NOT NULL`,
+     WHERE p.user_id = ? AND u.ai_consent_at IS NOT NULL`,
   )
     .bind(userId)
     .first<{ titles: string }>();

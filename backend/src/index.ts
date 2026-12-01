@@ -5,7 +5,6 @@
  */
 import { ADMIN_PREFIX, adminHandler } from "./admin";
 import {
-  adminIds,
   claimAdmin,
   consumeNonce,
   deleteAccount,
@@ -13,15 +12,14 @@ import {
   hasAdmin,
   hasAppleIdentity,
   publicUser,
+  reserveSignUp,
   resolveAccount,
-  type User,
 } from "./accounts";
 import { revokeAppleAuthorization, type FetchLike } from "./apple";
 import type { Env } from "./env";
 import { ApiError, errorResponse, json, noContent, optionalString, readJson, requiredString } from "./http";
 import { ACCOUNT_DELETION_PATH, PRIVACY_PATH, accountDeletion, privacyPolicy } from "./legal";
 import { remoteKeySets, verifyIdToken, type KeySets, type Provider } from "./providers";
-import { devicesOfUsers, pushTo } from "./availability";
 import { runAutomation } from "./autosearch";
 import { DEMO_PATH, demoSignIn } from "./demo";
 import { DEVICES_PATH, registerDevice, unregisterDevice } from "./devices";
@@ -61,28 +59,12 @@ async function signIn(request: Request, env: Env, deps: Deps): Promise<Response>
 
   const identity = await verifyIdToken(deps.keySets, env, which, idToken, nonce, now);
   if (!(await consumeNonce(env, nonce, identity.expiresAt, now))) throw new ApiError("invalid_token");
-  const { user, created } = await resolveAccount(env, identity, givenName, now);
-  if (created && user.status === "pending") await announceAccessRequest(env, deps, user, now);
+  const user = await resolveAccount(env, identity, givenName, now, () =>
+    reserveSignUp(env, request.headers.get("cf-connecting-ip"), now),
+  );
 
   const tokens = await openSession(env, user.id, user.role, now);
   return json({ ...tokens, user: await publicUser(env, user) });
-}
-
-/** Prévient l'administrateur qu'un nouveau compte attend sa validation. Jamais bloquant. */
-async function announceAccessRequest(env: Env, deps: Deps, user: User, now: number): Promise<void> {
-  try {
-    const devices = await devicesOfUsers(env, await adminIds(env), now);
-    await pushTo(env, deps.push(env), devices, {
-      title: "HeyWatchlist",
-      bodyKey: user.display_name ? "push_access_request_named" : "push_access_request",
-      bodyArgs: user.display_name ? [user.display_name] : [],
-      collapseKey: "access-requests",
-      mediaType: "movie",
-      tmdbId: 0,
-    });
-  } catch (error) {
-    console.warn("access request push failed", error instanceof Error ? error.name : typeof error);
-  }
 }
 
 /** `POST /v1/auth/bootstrap` `{code}` : premier administrateur, avec le code d'amorçage. */
@@ -114,7 +96,7 @@ async function signOut(request: Request, env: Env, deps: Deps): Promise<Response
   return noContent();
 }
 
-/** Profil, avec l'état de l'accès : permis à un compte en attente ou refusé. */
+/** Profil, avec l'état de l'accès : permis à un compte bloqué. */
 async function me(request: Request, env: Env, deps: Deps): Promise<Response> {
   const claims = await authenticateSession(request, env, deps.now());
   const user = await findUser(env, claims.userId);
@@ -124,7 +106,7 @@ async function me(request: Request, env: Env, deps: Deps): Promise<Response> {
 
 async function deleteMe(request: Request, env: Env, deps: Deps): Promise<Response> {
   const now = deps.now();
-  // Permis quel que soit l'état : on peut toujours retirer sa demande d'accès.
+  // Permis quel que soit l'état : un compte bloqué peut toujours s'effacer.
   const claims = await authenticateSession(request, env, now);
   const body = await readJson(request);
   const appleCode = optionalString(body, "apple_authorization_code", 1024);

@@ -162,10 +162,18 @@ export interface SessionBody {
   access_token: string;
   access_expires_in: number;
   refresh_token: string;
-  user: { id: string; role: string; display_name: string | null; status: string; providers: string[]; email?: string | null };
+  user: {
+    id: string;
+    role: string;
+    display_name: string | null;
+    status: string;
+    plex_mode?: boolean;
+    providers: string[];
+    email?: string | null;
+  };
 }
 
-/** Crée l'administrateur : connexion (compte en attente), puis code d'amorçage. */
+/** Crée l'administrateur : connexion (compte libre), puis code d'amorçage. */
 export async function bootstrapAdmin(): Promise<SessionBody> {
   const response = await signIn("apple", { subject: "admin-apple", givenNameField: "Loïc" });
   if (response.status !== 200) throw new Error(`connexion refusée : ${response.status}`);
@@ -175,16 +183,16 @@ export async function bootstrapAdmin(): Promise<SessionBody> {
   return { ...session, user: ((await claimed.json()) as { user: SessionBody["user"] }).user };
 }
 
-/** Accepte ce compte, comme l'administrateur le ferait. */
-export async function approve(userId: string): Promise<void> {
-  await env.DB.prepare("UPDATE users SET status = 'active' WHERE id = ?").bind(userId).run();
+/** Passe ce compte en mode Plex, sans transformer sa watchlist (elle est vide dans les tests). */
+export async function associate(userId: string): Promise<void> {
+  await env.DB.prepare("UPDATE users SET plex_mode = 1 WHERE id = ?").bind(userId).run();
 }
 
-/** Connexion d'un nouveau membre, accepté aussitôt. */
+/** Connexion d'un nouveau membre du cercle, associé aussitôt (mode Plex). */
 export async function signInMember(provider: Provider, options: TokenOptions & { givenNameField?: string } = {}): Promise<SessionBody> {
   const response = await signIn(provider, options);
   if (response.status !== 200) throw new Error(`connexion refusée : ${response.status}`);
   const session = (await response.json()) as SessionBody;
-  await approve(session.user.id);
-  return { ...session, user: { ...session.user, status: "active" } };
+  await associate(session.user.id);
+  return { ...session, user: { ...session.user, plex_mode: true } };
 }

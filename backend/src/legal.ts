@@ -28,7 +28,7 @@ function escape(text: string): string {
 
 function contact(env: Env): string {
   const value = env.PRIVACY_CONTACT?.trim();
-  if (!value) return "l’administrateur du serveur, qui valide les accès à l’app";
+  if (!value) return "l’administrateur du service";
   const safe = escape(value);
   return value.includes("@") && !value.includes(" ") ? `<a href="mailto:${safe}">${safe}</a>` : safe;
 }
@@ -68,23 +68,28 @@ export function privacyPolicy(env: Env): Response {
   const who = contact(env);
   return page(
     "Politique de confidentialité",
-    `<p>HeyWatchlist permet aux proches d’un administrateur de découvrir des films et des séries, de les
-demander à son serveur Plex et d’être prévenus quand ils sont disponibles. Seules les personnes que
-l’administrateur accepte y ont accès. Le responsable des données est l’administrateur du serveur ; pour toute question : ${who}.</p>
+    `<p>HeyWatchlist permet de découvrir des films et des séries, de tenir sa watchlist et de recevoir des
+suggestions personnalisées. Tout le monde peut créer un compte. L’administrateur peut en plus associer
+le compte d’un proche à son serveur Plex : la watchlist de ce proche devient alors des demandes, et il
+est prévenu quand un titre est disponible. Le responsable des données est l’administrateur du service ;
+pour toute question : ${who}.</p>
 
 <h2>Données collectées</h2>
 <ul>
 <li><strong>Compte</strong> : l’identifiant que Apple ou Google transmet à la connexion, votre adresse
 e-mail si le fournisseur l’a vérifiée (elle sert seulement à relier un compte Apple et un compte Google
-de la même personne) et votre prénom, ainsi que l’état de votre accès (en attente, accepté, refusé).
-L’administrateur peut aussi enregistrer d’avance l’adresse e-mail d’une personne pour l’accepter
-directement.</li>
-<li><strong>Watchlist et demandes</strong> : les titres que vous ajoutez, les saisons choisies, leur
-état, et les dates d’ajout.</li>
-<li><strong>Notifications</strong> : le jeton de notification de votre appareil (Apple ou Google), pour
-vous prévenir qu’un titre demandé est arrivé ou que votre accès est validé.</li>
-<li><strong>Historique Plex</strong> : si l’administrateur a relié votre compte à votre compte sur son
-serveur Plex, la liste des films et des séries que vous y avez regardés ou commencés, avec la date. Elle
+de la même personne) et votre prénom, ainsi que l’état du compte (actif ou bloqué) et, s’il y a lieu,
+son association au serveur Plex de l’administrateur. L’administrateur peut aussi enregistrer d’avance
+l’adresse e-mail d’un proche pour associer son compte dès sa création.</li>
+<li><strong>Watchlist</strong> : les titres que vous ajoutez, les saisons choisies et les dates d’ajout ;
+pour un compte associé, l’état de chaque demande.</li>
+<li><strong>Notifications</strong> (comptes associés) : le jeton de notification de votre appareil
+(Apple ou Google), pour vous prévenir qu’un titre demandé est arrivé.</li>
+<li><strong>Adresse IP</strong> : à la création d’un compte, un condensé de votre adresse IP (jamais
+l’adresse elle-même) est gardé 24 heures, pour limiter le nombre de comptes créés depuis une même
+connexion.</li>
+<li><strong>Historique Plex</strong> (comptes associés) : si l’administrateur a relié votre compte à votre
+compte sur son serveur Plex, la liste des films et des séries que vous y avez regardés ou commencés, avec la date. Elle
 sert à ne pas vous proposer ce que vous avez déjà vu et à calculer vos suggestions.</li>
 <li><strong>Diagnostics de plantage</strong> (Android) : en cas de plantage, Firebase Crashlytics (Google)
 reçoit la trace technique de l’erreur, le modèle de l’appareil, la version d’Android et de l’app. Aucune
@@ -94,8 +99,8 @@ donnée de compte n’y est jointe.</li>
 
 <h2>Suggestions par intelligence artificielle</h2>
 <p>La rangée « Choisi pour toi » est facultative et demande votre accord, dans les Réglages de l’app.
-Si vous le donnez, une fois par jour, la liste des titres que vous avez regardés sur Plex, celle de
-votre watchlist et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
+Si vous le donnez, une fois par jour, la liste de votre watchlist, celle des titres que vous avez
+regardés sur Plex (compte associé et relié seulement) et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
 d’Anthropic, qui choisit parmi ces candidats. Ni votre nom, ni votre adresse e-mail, ni aucun identifiant
 ne lui sont transmis. Sans accord, rien ne lui est envoyé : les suggestions viennent de TMDB. Vous
 pouvez retirer l’accord à tout moment au même endroit ; les choix gardés sont alors effacés.</p>
@@ -112,8 +117,8 @@ accord seulement, Anthropic reçoit les listes de titres décrites ci-dessus ; u
 envoie seulement la phrase tapée.</p>
 
 <h2>Qui y a accès</h2>
-<p>L’administrateur voit les demandes d’accès, les comptes (prénom, adresse e-mail), et les demandes de
-titres avec le prénom de qui les a faites. Personne d’autre, sauf les
+<p>L’administrateur voit les comptes (prénom, adresse e-mail, nombre de titres de la watchlist) et, pour
+les comptes associés, les demandes de titres avec le prénom de qui les a faites. Personne d’autre, sauf les
 prestataires techniques cités ci-dessus, pour le seul fonctionnement du service.</p>
 
 <h2>Durée et suppression</h2>

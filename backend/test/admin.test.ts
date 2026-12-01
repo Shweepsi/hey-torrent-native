@@ -304,24 +304,28 @@ describe("accès des comptes", () => {
     role: string;
     display_name: string | null;
     status: string;
+    plex_mode: boolean;
     email: string | null;
   }
   const members = async () =>
     ((await (await call("GET", "/v1/admin/members", undefined, admin.access_token)).json()) as { members: MemberRow[] })
       .members;
-  const decide = (id: string, verb: "approve" | "refuse") =>
+  const decide = (id: string, verb: "approve" | "refuse" | "associate" | "dissociate") =>
     call("POST", `/v1/admin/members/${id}/${verb}`, {}, admin.access_token);
 
-  async function pending(subject: string, email?: string): Promise<SessionBody> {
+  /** Nouveau compte libre, créé par une simple connexion. */
+  async function stranger(subject: string, email?: string): Promise<SessionBody> {
     const response = await signIn("google", { subject, givenName: "Lina", ...(email ? { email } : {}) });
     return response.json();
   }
 
-  it("liste les comptes en attente d'abord, avec leur adresse", async () => {
-    const waiting = await pending("attente-liste", "lina@example.com");
+  it("liste les comptes, les plus récents d'abord, avec leur adresse et leur mode", async () => {
+    setNow(NOW + 60);
+    const free = await stranger("libre-liste", "lina@example.com");
     const list = await members();
-    expect(list[0]).toMatchObject({ id: waiting.user.id, status: "pending", email: "lina@example.com", display_name: "Lina" });
-    expect(list.some((m) => m.role === "admin" && m.status === "active")).toBe(true);
+    expect(list[0]).toMatchObject({ id: free.user.id, status: "active", plex_mode: false, email: "lina@example.com", display_name: "Lina" });
+    expect(list.find((m) => m.id === member.user.id)).toMatchObject({ plex_mode: true });
+    expect(list.some((m) => m.role === "admin" && m.status === "active" && m.plex_mode)).toBe(true);
   });
 
   it("donne l'activité de chaque compte pour sa fiche", async () => {
@@ -348,76 +352,135 @@ describe("accès des comptes", () => {
     await env.DB.prepare("UPDATE users SET ai_consent_at = NULL WHERE id = ?").bind(member.user.id).run();
   });
 
-  it("accepte un compte en attente et le prévient", async () => {
-    const waiting = await pending("attente-accept");
-    await call("PUT", "/v1/devices", { platform: "android", token: "fcm-attente_ABCDEFGHIJKLMNOPQRSTU" }, waiting.access_token);
-    pushes.length = 0;
-    expect((await decide(waiting.user.id, "approve")).status).toBe(204);
-    expect(pushes.map((p) => p.message.bodyKey)).toEqual(["push_access_granted"]);
-    expect((await call("GET", "/v1/watchlist", undefined, waiting.access_token)).status).toBe(200);
-    // Accepter de nouveau ne renvoie pas de notification.
-    pushes.length = 0;
-    expect((await decide(waiting.user.id, "approve")).status).toBe(204);
-    expect(pushes).toHaveLength(0);
+  it("associe un compte libre : sa watchlist entière devient des demandes", async () => {
+    const free = await stranger("libre-associe");
+    for (const [mediaType, tmdbId, title] of [
+      ["movie", 603, "Matrix"],
+      ["movie", 27205, "Inception"],
+    ] as const) {
+      await env.DB.prepare(
+        `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at)
+         VALUES (?, ?, ?, NULL, NULL, ?, '/p.jpg', 2010, ?, ?)`,
+      )
+        .bind(free.user.id, mediaType, tmdbId, title, NOW, NOW)
+        .run();
+    }
+    expect(await queue()).toHaveLength(2);
+    const response = await decide(free.user.id, "associate");
+    expect(await response.json()).toEqual({ requests: 2 });
+    // Matrix rejoint la demande existante ; Inception en crée une.
+    const titles = (await queue()).map((r) => [r.tmdb_id, r.followers.length]);
+    expect(titles).toEqual(expect.arrayContaining([[603, 2], [27205, 1]]));
+    expect((await members()).find((m) => m.id === free.user.id)?.plex_mode).toBe(true);
+    // Associer de nouveau ne change rien.
+    expect(await (await decide(free.user.id, "associate")).json()).toEqual({ requests: 0 });
   });
 
-  it("refuse ou retire l'accès, qui ne donne plus rien", async () => {
-    const waiting = await pending("attente-refus");
-    expect((await decide(waiting.user.id, "refuse")).status).toBe(204);
-    expect(await errorOf(await call("GET", "/v1/watchlist", undefined, waiting.access_token))).toBe("access_refused");
-    const me = (await (await call("GET", "/v1/me", undefined, waiting.access_token)).json()) as SessionBody;
+  it("dissocie un compte : sa watchlist redevient personnelle, ses demandes seules disparaissent", async () => {
+    const removed = await newMember("membre-dissocie", "Noé");
+    await env.DB.prepare("UPDATE users SET plex_account_id = 77, plex_account_name = 'noe' WHERE id = ?").bind(removed.user.id).run();
+    await addRequest(UNKNOWN_ID, "movie", 27205);
+    await follow(removed, UNKNOWN_ID, "movie", 27205, null);
+    await follow(removed, MOVIE_ID, "movie", 603, null);
+    await env.DB.prepare("UPDATE watchlist_items SET title = 'Inception' WHERE user_id = ?").bind(removed.user.id).run();
+
+    expect((await decide(removed.user.id, "dissociate")).status).toBe(204);
+    const queued = await queue();
+    expect(queued.map((r) => r.tmdb_id)).not.toContain(27205);
+    expect(queued.find((r) => r.tmdb_id === 603)?.followers).toHaveLength(1);
+    const items = ((await (await call("GET", "/v1/watchlist", undefined, removed.access_token)).json()) as {
+      items: { tmdb_id: number; status: string }[];
+    }).items;
+    expect(items.map((i) => [i.tmdb_id, i.status]).sort()).toEqual([
+      [27205, "saved"],
+      [603, "saved"],
+    ]);
+    const user = await env.DB.prepare("SELECT plex_mode, plex_account_id FROM users WHERE id = ?")
+      .bind(removed.user.id)
+      .first<{ plex_mode: number; plex_account_id: number | null }>();
+    expect(user).toEqual({ plex_mode: 0, plex_account_id: null });
+  });
+
+  it("ne relie pas un compte libre à un compte Plex", async () => {
+    const free = await stranger("libre-plex");
+    const response = await call("PUT", `/v1/admin/members/${free.user.id}/plex`, { account_id: 5, account_name: "lina" }, admin.access_token);
+    expect(await errorOf(response)).toBe("conflict");
+  });
+
+  it("« Vider les demandes » garde les watchlists personnelles", async () => {
+    const free = await stranger("libre-vider");
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, title, added_at, updated_at) VALUES (?, 'movie', 603, 'Matrix', ?, ?)`,
+    )
+      .bind(free.user.id, NOW, NOW)
+      .run();
+    expect((await call("POST", "/v1/admin/requests/clear", { confirm: true }, admin.access_token)).status).toBe(200);
+    const left = await env.DB.prepare("SELECT user_id FROM watchlist_items").all<{ user_id: string }>();
+    expect(left.results.map((r) => r.user_id)).toEqual([free.user.id]);
+  });
+
+  it("bloque un compte, qui n'a plus rien, puis le débloque", async () => {
+    const blocked = await stranger("libre-bloque");
+    expect((await decide(blocked.user.id, "refuse")).status).toBe(204);
+    expect(await errorOf(await call("GET", "/v1/watchlist", undefined, blocked.access_token))).toBe("access_refused");
+    const me = (await (await call("GET", "/v1/me", undefined, blocked.access_token)).json()) as SessionBody;
     expect(me.user.status).toBe("refused");
+    expect((await decide(blocked.user.id, "approve")).status).toBe(204);
+    expect((await call("GET", "/v1/watchlist", undefined, blocked.access_token)).status).toBe(200);
 
     const removed = await newMember("membre-retire", "Noé");
     expect((await decide(removed.user.id, "refuse")).status).toBe(204);
     expect(await errorOf(await call("GET", "/v1/watchlist", undefined, removed.access_token))).toBe("access_refused");
   });
 
-  it("un accès retiré ne revient pas par l'adresse acceptée d'avance", async () => {
+  it("un compte bloqué ne revient pas associé par son adresse", async () => {
     await call("POST", "/v1/admin/allowed-emails", { email: "retire@example.com" }, admin.access_token);
     const friend = (await (await signIn("google", { subject: "retire", email: "retire@example.com" })).json()) as SessionBody;
-    expect(friend.user.status).toBe("active");
+    expect(friend.user.plex_mode).toBe(true);
     expect((await decide(friend.user.id, "refuse")).status).toBe(204);
-    // La personne supprime son compte et se reconnecte : elle attend, comme une inconnue.
+    // La personne supprime son compte et se reconnecte : compte libre, comme une inconnue.
     expect((await call("DELETE", "/v1/me", {}, friend.access_token)).status).toBe(204);
     const again = (await (await signIn("google", { subject: "retire", email: "retire@example.com" })).json()) as SessionBody;
-    expect(again.user.status).toBe("pending");
+    expect(again.user).toMatchObject({ status: "active", plex_mode: false });
   });
 
-  it("ne change pas l'état d'un administrateur ni d'un compte inconnu", async () => {
+  it("ne change ni l'état ni le mode d'un administrateur, ni d'un compte inconnu", async () => {
     expect(await errorOf(await decide(admin.user.id, "refuse"))).toBe("conflict");
+    expect(await errorOf(await decide(admin.user.id, "dissociate"))).toBe("conflict");
     expect(await errorOf(await decide(UNKNOWN_ID, "approve"))).toBe("not_found");
+    expect(await errorOf(await decide(UNKNOWN_ID, "associate"))).toBe("not_found");
   });
 });
 
-describe("adresses acceptées d'avance", () => {
+describe("adresses associées d'avance", () => {
   const emails = async () =>
     ((await (await call("GET", "/v1/admin/allowed-emails", undefined, admin.access_token)).json()) as {
       emails: { email: string }[];
     }).emails.map((e) => e.email);
 
-  it("rend actif d'emblée le compte de cette adresse (compte de démonstration)", async () => {
+  it("met en mode Plex d'emblée le compte de cette adresse", async () => {
     const response = await call("POST", "/v1/admin/allowed-emails", { email: " Demo@Example.com " }, admin.access_token);
     expect(response.status).toBe(201);
     expect(await emails()).toContain("demo@example.com");
     const demo = (await (await signIn("google", { subject: "demo", email: "demo@example.com" })).json()) as SessionBody;
-    expect(demo.user.status).toBe("active");
+    expect(demo.user).toMatchObject({ status: "active", plex_mode: true });
   });
 
-  it("accepte tout de suite un compte déjà en attente avec cette adresse", async () => {
-    const waiting = (await (await signIn("google", { subject: "deja-la", email: "deja@example.com" })).json()) as SessionBody;
-    expect(waiting.user.status).toBe("pending");
+  it("associe tout de suite un compte libre qui a déjà cette adresse", async () => {
+    const free = (await (await signIn("google", { subject: "deja-la", email: "deja@example.com" })).json()) as SessionBody;
+    expect(free.user.plex_mode).toBe(false);
     const response = await call("POST", "/v1/admin/allowed-emails", { email: "deja@example.com" }, admin.access_token);
     expect(await response.json()).toEqual({ email: "deja@example.com", approved: 1 });
-    expect((await call("GET", "/v1/watchlist", undefined, waiting.access_token)).status).toBe(200);
+    const me = (await (await call("GET", "/v1/me", undefined, free.access_token)).json()) as SessionBody;
+    expect(me.user.plex_mode).toBe(true);
   });
 
-  it("oublie une adresse sans retirer l'accès déjà donné", async () => {
+  it("oublie une adresse : le compte créé ensuite est libre", async () => {
     await call("POST", "/v1/admin/allowed-emails", { email: "oubli@example.com" }, admin.access_token);
     expect((await call("DELETE", "/v1/admin/allowed-emails", { email: "oubli@example.com" }, admin.access_token)).status).toBe(204);
     expect(await emails()).not.toContain("oubli@example.com");
     const later = (await (await signIn("google", { subject: "oubli", email: "oubli@example.com" })).json()) as SessionBody;
-    expect(later.user.status).toBe("pending");
+    expect(later.user).toMatchObject({ status: "active", plex_mode: false });
   });
 
   it("refuse ce qui n'est pas une adresse", async () => {
