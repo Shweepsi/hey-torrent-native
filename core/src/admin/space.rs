@@ -185,7 +185,8 @@ impl AdminSpace {
     /// en même temps (le Worker ne le joint pas).
     pub async fn stats(&self) -> Result<AdminStats, AdminError> {
         let (stats, qbit) =
-            futures_util::join!(worker::admin_stats(&self.account), self.qbit_health());
+            futures_util::future::join(worker::admin_stats(&self.account), self.qbit_health())
+                .await;
         Ok(stats::with_qbittorrent(stats?, qbit))
     }
 
