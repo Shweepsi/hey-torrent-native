@@ -17,13 +17,13 @@ struct RootView: View {
             case .signedOut(let state):
                 WelcomeView(model: model, state: state)
             case .signedIn(let state) where state.profile.access != .active:
-                // Les notifications servent aussi pendant l'attente : la
-                // personne est prévenue quand son accès est accepté.
                 WaitingView(model: model, state: state)
-                    .task { await PushCenter.shared.start() }
             case .signedIn(let state):
+                // Notifications « disponible » : seulement pour un compte associé (mode Plex).
                 MainTabView(model: model, state: state, catalog: catalog, watchlist: watchlist)
-                    .task { await PushCenter.shared.start() }
+                    .task(id: state.profile.plexMode) {
+                        if state.profile.plexMode { await PushCenter.shared.start() }
+                    }
             }
         }
         .task { await model.start() }

@@ -121,6 +121,8 @@ private struct SeasonPickerSheet: View {
     let seasons: [SeasonEntry]
     let onSubmit: ([Int]?) -> Void
 
+    @Environment(WatchlistModel.self) private var watchlist
+
     @Environment(\.dismiss) private var dismiss
     @State private var whole: Bool
     @State private var chosen: Set<Int>
@@ -160,14 +162,15 @@ private struct SeasonPickerSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(HeyBackground())
-            .navigationTitle("watchlist.chooseSeasons")
+            // « Demander » pour un compte associé, « Ajouter » pour un compte libre.
+            .navigationTitle(watchlist.plexMode ? "watchlist.chooseSeasons" : "watchlist.chooseSeasons.personal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("watchlist.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("watchlist.request") { onSubmit(whole ? nil : chosen.sorted()) }
+                    Button(watchlist.plexMode ? "watchlist.request" : "watchlist.add.short") { onSubmit(whole ? nil : chosen.sorted()) }
                         .disabled(!whole && chosen.isEmpty)
                 }
             }

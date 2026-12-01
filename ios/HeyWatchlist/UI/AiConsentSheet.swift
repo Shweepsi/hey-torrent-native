@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Demande d'accord pour « Choisi pour toi », ouverte d'elle-même une fois que
-/// l'administrateur a relié le compte à Plex et tant que la personne n'a pas
-/// répondu. « Activer » ou « Non merci » sont gardés par le serveur ; fermer
+/// Demande d'accord pour « Choisi pour toi », ouverte d'elle-même tant que la
+/// personne n'a pas répondu. « Activer » ou « Non merci » sont gardés par le serveur ; fermer
 /// la feuille remet la question à plus tard. Réglages permet de changer d'avis.
 struct AiConsentSheet: View {
+    /// Compte relié à Plex : l'historique Plex part aussi chez l'IA.
+    let plexLinked: Bool
     let busy: Bool
     let onAnswer: (Bool) -> Void
 
@@ -12,7 +13,7 @@ struct AiConsentSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("settings.ai.title")
                 .font(.title2.bold())
-            Text("consent.ai.body")
+            Text(plexLinked ? "consent.ai.body" : "consent.ai.body.watchlist")
                 .foregroundStyle(.secondary)
             Button {
                 onAnswer(true)

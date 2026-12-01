@@ -15,11 +15,12 @@ struct SettingsView: View {
                     GlassEffectContainer(spacing: 12) {
                         VStack(alignment: .leading, spacing: 16) {
                             accountCard
-                            // Même ordre qu'Android : « Choisi pour toi » avant les notifications.
-                            if state.profile.plexLinked {
-                                assistantCard
+                            // Même ordre qu'Android : « Choisi pour toi » avant les notifications,
+                            // qui ne parlent que des demandes (comptes associés seulement).
+                            assistantCard
+                            if state.profile.plexMode {
+                                NotificationsCard()
                             }
-                            NotificationsCard()
                             if let failure = state.failure {
                                 Text(failure.message)
                                     .foregroundStyle(HeyTheme.error)

@@ -11,7 +11,7 @@ enum RequestState: Equatable, Sendable {
     case refused
 }
 
-/// Un titre de la watchlist et l'état de sa demande.
+/// Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
 struct WatchlistEntry: Identifiable, Equatable, Sendable {
     let ref: TitleRef
     let name: String
@@ -20,7 +20,8 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     /// Série : saisons demandées ; `nil` : film ou série entière.
     let seasons: [Int]?
     let addedAt: Date
-    let state: RequestState
+    /// `nil` : pas de demande (watchlist personnelle d'un compte libre).
+    let state: RequestState?
     /// Motif d'un refus, écrit par l'administrateur.
     let refusalReason: String?
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.

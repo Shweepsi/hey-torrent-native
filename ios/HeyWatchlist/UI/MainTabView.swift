@@ -64,12 +64,14 @@ struct MainTabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
-        // Accord pour « Choisi pour toi » : demandé de lui-même une fois le compte relié à Plex.
+        // Le mode du compte change les textes de la watchlist.
+        .task(id: state.profile.plexMode) { watchlist.plexMode = state.profile.plexMode }
+        // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse.
         .sheet(isPresented: Binding(
-            get: { state.profile.plexLinked && !state.profile.aiConsentAnswered && !consentLater },
+            get: { !state.profile.aiConsentAnswered && !consentLater },
             set: { shown in if !shown { consentLater = true } }
         )) {
-            AiConsentSheet(busy: state.busy) { granted in
+            AiConsentSheet(plexLinked: state.profile.plexLinked, busy: state.busy) { granted in
                 Task { await model.setAiConsent(granted) }
             }
             .presentationDetents([.medium])

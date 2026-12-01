@@ -29,7 +29,7 @@ struct WelcomeView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             FeatureRow(systemImage: "safari", text: "welcome.feature.discover")
                             FeatureRow(systemImage: "plus", text: "welcome.feature.request")
-                            FeatureRow(systemImage: "bell", text: "welcome.feature.notify")
+                            FeatureRow(systemImage: "sparkles", text: "welcome.feature.notify")
                             Text("welcome.accessNote")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)

@@ -1,11 +1,11 @@
 import Foundation
 
-/// Accès à l'app, décidé par l'administrateur.
+/// Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le bloquer.
 enum Access: Equatable, Sendable {
     case active
-    /// Nouveau compte en attente de validation : écran d'attente.
+    /// État inconnu d'une version future du serveur : écran d'attente.
     case pending
-    /// Accès refusé ou retiré.
+    /// Compte bloqué par l'administrateur.
     case refused
 }
 
@@ -16,9 +16,12 @@ struct Profile: Equatable, Sendable {
     /// Compte rattaché à Apple : la suppression demande une nouvelle autorisation Apple.
     let hasApple: Bool
     var access: Access = .active
+    /// Compte associé par l'administrateur (mode Plex) : watchlist = demandes,
+    /// « Sur Plex », notifications. Faux : compte libre, rien de Plex.
+    var plexMode = true
     /// L'administrateur a relié ce compte à un compte Plex.
     var plexLinked = false
-    /// Accord pour confier l'historique Plex à l'assistant.
+    /// Accord pour confier la watchlist (et l'historique Plex) à l'assistant.
     var aiConsent = false
     /// Déjà répondu (oui ou non) à la demande d'accord : elle ne s'ouvre plus d'elle-même.
     var aiConsentAnswered = false

@@ -131,6 +131,7 @@ private extension UserProfile {
             isAdmin: role == .admin,
             hasApple: hasApple,
             access: access,
+            plexMode: plexMode,
             plexLinked: plexLinked,
             aiConsent: aiConsent,
             aiConsentAnswered: aiConsentAnswered,

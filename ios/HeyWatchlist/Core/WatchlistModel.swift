@@ -16,6 +16,9 @@ final class WatchlistModel {
     private(set) var busy: Set<TitleRef> = []
     /// Échec à montrer une fois, puis remis à `nil` par la vue.
     var message: WatchlistFailure?
+    /// Compte associé (mode Plex), lu dans le profil : la watchlist fait des
+    /// demandes. Faux : compte libre, les textes parlent d'ajout et non de demande.
+    var plexMode = true
 
     private let client: any WatchlistClient
 
