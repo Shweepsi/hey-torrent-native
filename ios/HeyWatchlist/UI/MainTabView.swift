@@ -22,6 +22,8 @@ struct MainTabView: View {
     @State private var watchlist: WatchlistModel
     /// Demande d'accord fermée sans réponse : reposée au prochain lancement.
     @State private var consentLater = false
+    /// Vrai quand on remonte : la barre reste déployée jusqu'au prochain défilement vers le bas.
+    @State private var tabBarExpanded = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(model: AccountModel, state: AccountModel.SignedIn, catalog: any CatalogClient, watchlist: any WatchlistClient) {
@@ -48,8 +50,13 @@ struct MainTabView: View {
                 SearchView(model: search, catalog: catalog)
             }
         }
-        // La barre se réduit quand on fait défiler vers le bas.
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // La barre se réduit quand on fait défiler vers le bas et revient dès
+        // qu'on remonte un peu (`revealsTabBarOnScrollUp`), pas seulement en haut.
+        .tabBarMinimizeBehavior(tabBarExpanded ? .never : .onScrollDown)
+        .environment(\.tabBarReveal, TabBarReveal { expanded in
+            if tabBarExpanded != expanded { tabBarExpanded = expanded }
+        })
+        .onChange(of: selection) { tabBarExpanded = false }
         .environment(watchlist)
         // À chaque arrivée sur les onglets : copie locale, puis synchronisation.
         .task { await watchlist.open() }

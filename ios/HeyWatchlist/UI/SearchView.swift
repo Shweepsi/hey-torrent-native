@@ -84,6 +84,7 @@ struct SearchView: View {
             .padding(.vertical, 12)
         }
         .scrollIndicators(.hidden)
+        .revealsTabBarOnScrollUp()
         .scrollDismissesKeyboard(.interactively)
     }
 }
