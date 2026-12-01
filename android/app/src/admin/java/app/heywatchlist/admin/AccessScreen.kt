@@ -372,7 +372,6 @@ private fun AllowEmailCard(adding: Boolean, approved: Int?, onAdd: (String) -> U
     }
     AdminCard {
         HeyText(text = stringResource(R.string.admin_access_emails_title), style = HeyTheme.typography.title)
-        HeyText(text = stringResource(R.string.admin_access_emails_body), color = HeyTheme.colors.onBackgroundMuted)
         HeyTextField(
             value = email,
             onValueChange = { email = it.take(254) },

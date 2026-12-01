@@ -79,6 +79,11 @@ lancés avec les captures d'écran de la CI Android.
   une affiche (avec vibration) : feuille du bas « Ajouter à ma watchlist »
   (film pas sur Plex) ou « Retirer de ma watchlist » ; la politique de
   confidentialité s'ouvre dans un onglet Custom Tabs posé sur l'app.
+- **Ajouts de la v0.19.0** (demandés par le propriétaire) : pastilles « Sur
+  Plex » et « En attente » sur le carrousel, en haut à gauche, comme sur les
+  affiches ; « En attente » vaut pour tout titre attendu par le cercle ;
+  pendant la première lecture de « Pour toi », sa rangée est réservée
+  (affiches en pulsation, nom masqué).
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

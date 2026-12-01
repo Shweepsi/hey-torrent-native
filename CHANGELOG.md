@@ -5,6 +5,29 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.19.0] - 2026-12-01
+
+### Ajouté
+
+- Pastille « En attente » partagée avec tout le cercle : un titre demandé par
+  n'importe qui (demande ni disponible ni refusée) la porte chez tout le monde.
+  Le Worker l'ajoute à `GET /v1/library` (`waiting`, titres seulement, jamais
+  qui les a demandés) ; le cœur marque `waiting` sur chaque titre.
+- Pastilles « Sur Plex » et « En attente » aussi sur le carrousel de
+  Découvrir (Android et iPhone).
+
+### Corrigé
+
+- « Choisi pour toi » faisait sauter Découvrir à l'ouverture : les autres
+  rangées s'affichent depuis l'appareil, puis elle s'insérait au-dessus. Sa
+  place est maintenant réservée (affiches et nom en attente) jusqu'à sa
+  première lecture.
+
+### Modifié
+
+- Espace admin, Accès : plus de texte d'explication sous « Accepter une
+  adresse d'avance ».
+
 ## [0.18.4] - 2026-12-01
 
 ### Modifié

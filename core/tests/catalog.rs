@@ -1553,6 +1553,41 @@ async fn titles_present_on_plex_are_marked_with_one_library_read() {
 }
 
 #[tokio::test]
+async fn titles_awaited_by_the_circle_are_marked_waiting_unless_on_plex() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(
+            r#"{"movie": [2], "tv": [], "waiting": {"movie": [1, 2], "tv": [1]}}"#,
+        ))
+        .mount(&server)
+        .await;
+    route("trending/all/week")
+        .respond_with(ok(&json!({ "page": 1, "total_pages": 1, "results": [
+            listed(1, "movie"), listed(2, "movie"), listed(1, "tv"), listed(3, "tv")
+        ]})
+        .to_string()))
+        .mount(&server)
+        .await;
+
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    let marks: Vec<(u64, bool, bool)> = page
+        .items
+        .iter()
+        .map(|item| (item.id, item.on_plex, item.waiting))
+        .collect();
+    // Déjà sur Plex : jamais « En attente », même si la demande n'est pas close.
+    assert_eq!(
+        marks,
+        vec![
+            (1, false, true),
+            (2, true, false),
+            (1, false, true),
+            (3, false, false)
+        ]
+    );
+}
+
+#[tokio::test]
 async fn an_unreadable_library_marks_nothing_and_never_fails() {
     for reply in [
         ok("pas du json"),

@@ -22,6 +22,10 @@ final class DiscoverModel {
     private(set) var personal: [PersonalRow: [Title]] = [:]
     /// La rangée « Pour toi » vient de l'assistant : elle change de titre.
     private(set) var chosenByAssistant = false
+    /// Première lecture de « Pour toi » (jamais gardée sur l'appareil) en
+    /// cours : sa place est réservée, sinon elle s'insérerait après coup
+    /// au-dessus des rangées déjà affichées depuis l'appareil, qui sauteraient.
+    private(set) var forYouPending = true
     private(set) var genres: Loadable<[TitleGenre]> = .loading
 
     private let client: any CatalogClient
@@ -95,10 +99,12 @@ final class DiscoverModel {
             personal[row] = kept.items
         }
         // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
-        if let list = try? await client.personal(row) {
+        let list = try? await client.personal(row)
+        if let list {
             personal[row] = list.items
             if row == .forYou { chosenByAssistant = list.byAssistant }
         }
+        if row == .forYou { forYouPending = false }
     }
 
     private func load(_ shelf: DiscoverShelf) async {

@@ -208,7 +208,6 @@
     <string name="admin_access_remove_body">La personne ne pourra plus rien voir ni demander. Sa watchlist est gardée : tu peux lui redonner l’accès plus tard.</string>
     <string name="admin_access_remove_confirm">Retirer l’accès</string>
     <string name="admin_access_emails_title">Accepter une adresse d’avance</string>
-    <string name="admin_access_emails_body">Le compte qui se connectera avec cette adresse Apple ou Google aura accès tout de suite, sans validation. Pratique pour un proche prévenu, ou pour le compte de démonstration demandé par Apple.</string>
     <string name="admin_access_email_label">Adresse e-mail</string>
     <string name="admin_access_email_placeholder">prenom@example.com</string>
     <string name="admin_access_email_add">Accepter cette adresse</string>

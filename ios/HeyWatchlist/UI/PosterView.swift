@@ -104,6 +104,17 @@ struct PosterView: View {
     }
 }
 
+extension Title {
+    /// Demandé par quelqu'un du cercle, ou par soi (ou en cours de
+    /// téléchargement) avant que le serveur ne le sache : pas encore sur Plex.
+    func isWaiting(in watchlist: WatchlistModel?) -> Bool {
+        guard !onPlex else { return false }
+        if waiting { return true }
+        guard let state = watchlist?.entry(for: ref)?.state else { return false }
+        return state == .requested || state == .inProgress
+    }
+}
+
 /// Pastille « Sur Plex » posée sur une affiche. Fond uni, pas de verre : elle
 /// se répète dans des listes qui défilent.
 struct OnPlexBadge: View {
@@ -150,11 +161,7 @@ struct PosterCard: View {
 
     @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
 
-    /// Demandé (ou en cours de téléchargement), pas encore sur Plex.
-    private var waiting: Bool {
-        guard !title.onPlex, let state = watchlist?.entry(for: title.ref)?.state else { return false }
-        return state == .requested || state == .inProgress
-    }
+    private var waiting: Bool { title.isWaiting(in: watchlist) }
 
     var body: some View {
         let route = TitleRoute(title, in: context)

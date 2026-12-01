@@ -88,16 +88,30 @@ function summaryOf(root: Record<string, unknown>, mediaType: MediaType, tmdbId: 
   };
 }
 
-/** `GET /v1/library` : `{"movie": [id…], "tv": [id…]}`, identifiants croissants. */
+/**
+ * `GET /v1/library` : `{"movie": [id…], "tv": [id…], "waiting": {"movie": […], "tv": […]}}`,
+ * identifiants croissants. `waiting` : titres demandés par au moins une
+ * personne du cercle (demande ni disponible ni refusée, suivie par une
+ * watchlist), pour la pastille « En attente » chez tout le monde. Seuls les
+ * titres partent, jamais qui les a demandés.
+ */
 export async function library(request: Request, env: Env, now: number): Promise<Response> {
   await authenticateCatalog(request, env, now);
-  const { results } = await env.DB.prepare("SELECT media_type, tmdb_id FROM library ORDER BY tmdb_id").all<{
-    media_type: MediaType;
-    tmdb_id: number;
-  }>();
-  const ids: Record<MediaType, number[]> = { movie: [], tv: [] };
-  for (const row of results) ids[row.media_type]?.push(row.tmdb_id);
-  return json(ids);
+  const [present, waiting] = await env.DB.batch<{ media_type: MediaType; tmdb_id: number }>([
+    env.DB.prepare("SELECT media_type, tmdb_id FROM library ORDER BY tmdb_id"),
+    env.DB.prepare(
+      `SELECT r.media_type, r.tmdb_id FROM requests r
+       WHERE r.status IN ('requested', 'in_progress')
+         AND EXISTS (SELECT 1 FROM watchlist_items w WHERE w.request_id = r.id AND w.deleted_at IS NULL)
+       ORDER BY r.tmdb_id`,
+    ),
+  ]);
+  const byType = (rows: { media_type: MediaType; tmdb_id: number }[]) => {
+    const ids: Record<MediaType, number[]> = { movie: [], tv: [] };
+    for (const row of rows) ids[row.media_type]?.push(row.tmdb_id);
+    return ids;
+  };
+  return json({ ...byType(present?.results ?? []), waiting: byType(waiting?.results ?? []) });
 }
 
 /**

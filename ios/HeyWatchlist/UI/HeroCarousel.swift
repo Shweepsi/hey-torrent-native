@@ -58,6 +58,8 @@ private struct HeroCard: View {
     let title: Title
     let zoom: Namespace.ID
 
+    @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
+
     private let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
 
@@ -69,6 +71,8 @@ private struct HeroCard: View {
                 .overlay { RemoteImage(url: title.backdropURL) }
                 .overlay { scrim }
                 .overlay(alignment: .bottom) { caption }
+                // Mêmes pastilles que sur les affiches.
+                .overlay(alignment: .topLeading) { badge }
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
                 .matchedTransitionSource(id: route.source, in: zoom)
@@ -96,6 +100,15 @@ private struct HeroCard: View {
         .foregroundStyle(HeyTheme.onScrim)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if title.onPlex {
+            OnPlexBadge().padding(12)
+        } else if title.isWaiting(in: watchlist) {
+            PosterBadge(text: "badge.waiting", systemImage: "clock").padding(12)
+        }
     }
 
     private var scrim: some View {

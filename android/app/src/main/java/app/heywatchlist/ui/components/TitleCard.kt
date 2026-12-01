@@ -71,7 +71,7 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
             val badge = Modifier.align(Alignment.TopStart).padding(6.dp)
             when {
                 title.onPlex -> OnPlexBadge(modifier = badge)
-                title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
+                title.waiting || title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
             }
         }
         // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
