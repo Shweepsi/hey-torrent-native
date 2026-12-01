@@ -220,7 +220,6 @@ impl WireTitle {
             vote_count: self.vote_count.unwrap_or(0),
             genre_ids: self.genre_ids.unwrap_or_default(),
             on_plex: false,
-            waiting: false,
         })
     }
 }
@@ -499,35 +498,17 @@ pub(crate) fn decode_collection(body: &[u8]) -> Option<Vec<TitleSummary>> {
 
 /// Titres présents sur Plex (`GET /v1/library` : `{"movie": [id…], "tv":
 /// [id…]}`). Un identifiant illisible est ignoré.
-pub(crate) fn decode_library(body: &[u8]) -> Option<LibraryMarks> {
+pub(crate) fn decode_library(body: &[u8]) -> Option<std::collections::HashSet<(MediaType, u64)>> {
     let root: Value = serde_json::from_slice(body).ok()?;
     root.as_object()?;
-    let mut marks = LibraryMarks::default();
+    let mut present = std::collections::HashSet::new();
     for media_type in [MediaType::Movie, MediaType::Tv] {
-        let wire = media_type.wire();
-        for id in array(&root, &format!("/{wire}"))
-            .iter()
-            .filter_map(Value::as_u64)
-        {
-            marks.present.insert((media_type, id));
-        }
-        // Absent (Worker plus ancien) ou illisible : simplement vide.
-        for id in array(&root, &format!("/waiting/{wire}"))
-            .iter()
-            .filter_map(Value::as_u64)
-        {
-            marks.waiting.insert((media_type, id));
+        let pointer = format!("/{}", media_type.wire());
+        for id in array(&root, &pointer).iter().filter_map(Value::as_u64) {
+            present.insert((media_type, id));
         }
     }
-    Some(marks)
-}
-
-/// Ce que le Worker dit des titres : présents sur Plex, ou demandés par
-/// quelqu'un du cercle et pas encore disponibles.
-#[derive(Debug, Default)]
-pub(crate) struct LibraryMarks {
-    pub(crate) present: std::collections::HashSet<(MediaType, u64)>,
-    pub(crate) waiting: std::collections::HashSet<(MediaType, u64)>,
+    Some(present)
 }
 
 /// Fiche d'un film ou d'une série, avec `append_to_response` (casting,
@@ -1132,25 +1113,14 @@ mod tests {
 
     #[test]
     fn the_library_keeps_readable_identifiers_by_type() {
-        let marks = decode_library(
-            br#"{"movie": [603, "x", -1, 11], "tv": [1399], "autre": [5], "waiting": {"movie": [12, "y"], "tv": [7]}}"#,
-        )
-        .unwrap();
-        assert_eq!(marks.present.len(), 3);
-        assert!(marks.present.contains(&(MediaType::Movie, 603)));
-        assert!(marks.present.contains(&(MediaType::Tv, 1399)));
-        assert!(!marks.present.contains(&(MediaType::Tv, 603)));
-        assert_eq!(marks.waiting.len(), 2);
-        assert!(marks.waiting.contains(&(MediaType::Movie, 12)));
-        assert!(marks.waiting.contains(&(MediaType::Tv, 7)));
-        let empty = decode_library(b"{}").unwrap();
-        assert!(empty.present.is_empty() && empty.waiting.is_empty());
-        assert!(
-            decode_library(br#"{"movie": [1], "waiting": "non"}"#)
-                .unwrap()
-                .waiting
-                .is_empty()
-        );
+        let present =
+            decode_library(br#"{"movie": [603, "x", -1, 11], "tv": [1399], "autre": [5]}"#)
+                .unwrap();
+        assert_eq!(present.len(), 3);
+        assert!(present.contains(&(MediaType::Movie, 603)));
+        assert!(present.contains(&(MediaType::Tv, 1399)));
+        assert!(!present.contains(&(MediaType::Tv, 603)));
+        assert!(decode_library(b"{}").unwrap().is_empty());
         assert!(decode_library(b"[]").is_none());
         assert!(decode_library(b"nope").is_none());
     }

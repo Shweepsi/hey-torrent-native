@@ -6,6 +6,7 @@
 //! décodées avec tolérance (voir `tmdb`) et gardées dans un cache SQLite pour
 //! le hors ligne (voir `cache`).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use tokio::sync::{Mutex, OnceCell};
@@ -13,7 +14,7 @@ use tokio::sync::{Mutex, OnceCell};
 use crate::account::Account;
 use crate::api::ApiFailure;
 use crate::cache::{Cache, unix_now};
-use crate::tmdb::{self, LibraryMarks, Origin};
+use crate::tmdb::{self, Origin};
 
 /// Dernière page acceptée par le Worker (et par TMDB).
 const MAX_PAGE: u32 = 500;
@@ -102,9 +103,6 @@ pub struct TitleSummary {
     /// Déjà présent sur Plex (une série : dès son premier épisode). Toujours
     /// `false` quand la bibliothèque n'a pas pu être lue.
     pub on_plex: bool,
-    /// Demandé par quelqu'un du cercle (soi compris), pas encore sur Plex :
-    /// pastille « En attente ». Jamais vrai avec `on_plex`.
-    pub waiting: bool,
 }
 
 /// Une page de titres. `stale` : lue dans le cache faute de réseau.
@@ -340,7 +338,7 @@ pub struct Catalog {
 
 /// Titres présents sur Plex, et l'heure (secondes Unix) où les relire.
 struct Library {
-    marks: Arc<LibraryMarks>,
+    present: Arc<HashSet<(MediaType, u64)>>,
     expires_at: i64,
 }
 
@@ -624,27 +622,27 @@ impl Catalog {
 
     /// Titres présents sur Plex. Jamais d'échec : sans réponse lisible, un
     /// ensemble vide (aucun badge), relu un peu plus tard.
-    async fn library(&self) -> Arc<LibraryMarks> {
+    async fn library(&self) -> Arc<HashSet<(MediaType, u64)>> {
         let mut slot = self.library.lock().await;
         let now = unix_now();
         if let Some(library) = slot.as_ref()
             && library.expires_at > now
         {
-            return library.marks.clone();
+            return library.present.clone();
         }
         let read = self
             .fetch(LIBRARY_TARGET.to_owned(), true, tmdb::decode_library)
             .await;
-        let (marks, ttl) = match read {
-            Ok((marks, _)) => (marks, LIBRARY_TTL),
-            Err(_) => (LibraryMarks::default(), LIBRARY_RETRY),
+        let (present, ttl) = match read {
+            Ok((present, _)) => (present, LIBRARY_TTL),
+            Err(_) => (HashSet::new(), LIBRARY_RETRY),
         };
-        let marks = Arc::new(marks);
+        let present = Arc::new(present);
         *slot = Some(Library {
-            marks: marks.clone(),
+            present: present.clone(),
             expires_at: now.saturating_add(ttl),
         });
-        marks
+        present
     }
 
     /// Valeur gardée sur l'appareil pour `target`, quel que soit son âge, sans
@@ -688,9 +686,9 @@ impl Catalog {
             .library
             .try_lock()
             .ok()
-            .and_then(|slot| slot.as_ref().map(|library| library.marks.clone()));
+            .and_then(|slot| slot.as_ref().map(|library| library.present.clone()));
         let library = match known {
-            Some(marks) => Some(marks),
+            Some(present) => Some(present),
             None => self
                 .kept(LIBRARY_TARGET, tmdb::decode_library)
                 .await
@@ -840,12 +838,10 @@ fn tv_genre(movie_genre_id: u32) -> Option<u32> {
     }
 }
 
-/// Marque les titres présents sur Plex, et ceux attendus par le cercle.
-fn mark(library: &LibraryMarks, titles: &mut [TitleSummary]) {
+/// Marque les titres présents sur Plex.
+fn mark(library: &HashSet<(MediaType, u64)>, titles: &mut [TitleSummary]) {
     for title in titles {
-        let key = (title.media_type, title.id);
-        title.on_plex = library.present.contains(&key);
-        title.waiting = !title.on_plex && library.waiting.contains(&key);
+        title.on_plex = library.contains(&(title.media_type, title.id));
     }
 }
 

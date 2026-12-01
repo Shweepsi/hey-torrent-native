@@ -37,8 +37,6 @@ data class Title(
     val genreIds: List<Int>,
     /** Présent sur Plex : badge « Sur Plex ». */
     val onPlex: Boolean = false,
-    /** Demandé par quelqu'un du cercle, pas encore sur Plex : badge « En attente ». */
-    val waiting: Boolean = false,
 ) {
     /** Clé stable et unique d'un titre dans une liste (un film et une série peuvent partager un numéro). */
     val key: String get() = "${kind.name}-$id"
