@@ -55,7 +55,7 @@ fun AppRoot(
     var crashReport by remember { mutableStateOf(runCatching { CrashReport.pending(context) }.getOrNull()) }
     // Notifications « disponible » : seulement pour un compte associé (mode
     // Plex) ; un compte libre n'a rien à recevoir. Hors du fondu : une seule fois.
-    if (state is AccountUiState.SignedIn && state.profile.plexMode) PushRegistrationEffect()
+    if ((state as? AccountUiState.SignedIn)?.profile?.plexMode == true) PushRegistrationEffect()
     AppBackdrop {
         val report = crashReport
         if (report != null) {
