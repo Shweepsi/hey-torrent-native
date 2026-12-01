@@ -37,10 +37,11 @@ import app.heywatchlist.ui.components.HeyTextField
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
- * Accueil : ce qu'est l'app (elle se connecte aux serveurs personnels d'un
- * proche) et connexion Google. Un nouveau compte attend ensuite d'être
- * accepté ([WaitingScreen]). Un lien discret ouvre le compte de démonstration
- * des relecteurs d'Apple et de Google, avec le code des notes de revue.
+ * Accueil : ce qu'est l'app (réservée aux invités ; ni Plex ni demandes,
+ * choix du propriétaire) et connexion Google. Un nouveau compte attend
+ * ensuite d'être accepté ([WaitingScreen]). Un lien discret ouvre le compte
+ * de démonstration des relecteurs d'Apple et de Google, avec le code des
+ * notes de revue.
  */
 @Composable
 fun WelcomeScreen(state: AccountUiState.SignedOut, viewModel: AccountViewModel) {

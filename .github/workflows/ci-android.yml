@@ -177,6 +177,14 @@ jobs:
 
       - uses: ./.github/actions/setup-android
 
+      - name: Vraies affiches des captures pour les stores (lancement à la main)
+        # Seule exception à « jamais TMDB depuis la CI » (CLAUDE.md) : une
+        # vingtaine d'images, jamais versionnées ; sinon, affiches inventées.
+        if: github.event_name == 'workflow_dispatch' && hashFiles('.github/scripts/store-posters.sh') != ''
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: bash .github/scripts/store-posters.sh android/app/src/test/resources/store
+
       - name: Rendre les captures
         working-directory: android
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest -Pscreenshots --stacktrace
@@ -196,7 +204,12 @@ jobs:
           }
           for f in android/app/build/captures/*.png; do
             name="$(basename "$f" .png)"
-            convert "$f" -resize 50% -quality 82 "$RUNNER_TEMP/$name.jpg"
+            # Captures des stores (store-*) en pleine taille ; les autres réduites.
+            if [[ "$name" == store-* ]]; then
+              convert "$f" -quality 92 "$RUNNER_TEMP/$name.jpg"
+            else
+              convert "$f" -resize 50% -quality 82 "$RUNNER_TEMP/$name.jpg"
+            fi
             echo "=== capture $name ==="
             # Une ligne par capture : le journal reste court en nombre de lignes.
             base64 -w 0 "$RUNNER_TEMP/$name.jpg"

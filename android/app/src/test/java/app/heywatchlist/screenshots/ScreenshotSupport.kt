@@ -1,6 +1,7 @@
 package app.heywatchlist.screenshots
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -32,14 +33,22 @@ object Screenshots {
     /** Qualificatifs Robolectric : un téléphone courant, 412 × 915 dp. */
     const val PHONE = "w412dp-h915dp-xxhdpi"
 
+    /** Captures des fiches Google Play : 1242 × 2484 px, au plus deux fois plus hautes que larges. */
+    const val STORE_PHONE = "w414dp-h828dp-xxhdpi"
+
     private val dir: File
         get() = File(System.getProperty("heywatchlist.captures.dir") ?: "build/captures")
 
     /** Remplace Coil par un chargeur qui dessine une image factice pour chaque adresse `fake://`. */
-    fun installFakeImages() {
+    fun installFakeImages() = install(FakeImages)
+
+    /** Images des captures pour les stores : affiches inventées (`tools/store-images`), sinon dégradés. */
+    fun installStoreImages() = install(StoreImages)
+
+    private fun install(images: Interceptor) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val loader = ImageLoader.Builder(context)
-            .components { add(FakeImages) }
+            .components { add(images) }
             .coroutineContext(Dispatchers.Unconfined)
             .build()
         SingletonImageLoader.setUnsafe(loader)
@@ -69,6 +78,23 @@ object Screenshots {
     }
 
     private const val FADE_WAIT_MILLIS = 1_500L
+}
+
+/**
+ * Affiches, fonds et portraits dessinés par `tools/store-images/generate.py`,
+ * lus dans les ressources de test (`store/poster-3.jpg` pour `fake://poster/3`).
+ * Les identifiants au-delà de 10 reprennent les affiches de 1 à 10, comme les
+ * titres de [SampleData].
+ */
+private object StoreImages : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val parts = chain.request.data.toString().removePrefix("fake://").split('/')
+        val id = parts.getOrNull(1)?.let { raw -> raw.toIntOrNull()?.let { ((it - 1) % 10 + 1).toString() } ?: raw }
+        val stream = javaClass.classLoader?.getResourceAsStream("store/${parts.firstOrNull()}-$id.jpg")
+            ?: return FakeImages.intercept(chain)
+        val bitmap = stream.use { BitmapFactory.decodeStream(it) }
+        return SuccessResult(image = bitmap.asImage(), request = chain.request, dataSource = DataSource.MEMORY)
+    }
 }
 
 /** Affiche factice : un dégradé dont les teintes dépendent de l'adresse. */

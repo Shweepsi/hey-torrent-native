@@ -1760,7 +1760,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HeyWatchlist se connecte au serveur personnel d’un proche, qui vous a invité. À votre première connexion, il valide votre accès."
+            "value" : "Découvrez des films et séries, gardez dans votre watchlist ceux qui vous tentent et soyez prévenu quand ils sont disponibles. HeyWatchlist est réservé aux personnes invitées : à votre première connexion, votre accès est validé."
           }
         }
       }
@@ -1844,7 +1844,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recevez une notification dès qu’il est disponible."
+            "value" : "Soyez prévenu quand un titre de votre watchlist est disponible."
           }
         }
       }
@@ -1856,7 +1856,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoutez un titre à votre watchlist : c’est une demande envoyée à votre proche."
+            "value" : "Gardez dans votre watchlist les titres qui vous tentent."
           }
         }
       }
@@ -1892,7 +1892,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos films et séries, demandés en un geste."
+            "value" : "Vos films et séries, au même endroit."
           }
         }
       }
