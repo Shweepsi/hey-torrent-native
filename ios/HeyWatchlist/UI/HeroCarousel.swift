@@ -42,9 +42,11 @@ struct HeroCarousel: View {
 
             HStack(spacing: 6) {
                 ForEach(titles) { title in
-                    Circle()
-                        .fill(Color.primary.opacity(title.ref == (current ?? titles.first?.ref) ? 0.95 : 0.3))
-                        .frame(width: 7, height: 7)
+                    let active = title.ref == (current ?? titles.first?.ref)
+                    // Le point de la page affichée s'allonge, comme sur Android.
+                    Capsule()
+                        .fill(Color.primary.opacity(active ? 0.95 : 0.3))
+                        .frame(width: active ? 18 : 7, height: 7)
                 }
             }
             .accessibilityHidden(true)
@@ -96,9 +98,12 @@ private struct HeroCard: View {
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(verbatim: title.caption)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Text(verbatim: title.caption)
+                        .foregroundStyle(.secondary)
+                    RatingLabel(title: title, font: .subheadline)
+                }
+                .font(.subheadline)
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 18)

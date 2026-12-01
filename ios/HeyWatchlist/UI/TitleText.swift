@@ -43,6 +43,17 @@ extension Title {
         return parts.joined(separator: " · ")
     }
 
+    /// Légende d'une rangée de Découvrir, comme Android : date de sortie pour
+    /// « À venir », type et année quand la rangée mêle films et séries, année
+    /// seule ailleurs.
+    func caption(in shelf: DiscoverShelf) -> String {
+        switch shelf {
+        case .upcoming: releaseDate.flatMap(Formatting.date) ?? year.map(String.init) ?? ""
+        case .trending: caption
+        default: year.map(String.init) ?? ""
+        }
+    }
+
     /// Note affichable : rien tant que personne n'a voté.
     var ratingText: String? {
         voteCount > 0 && rating > 0 ? Formatting.rating(rating) : nil

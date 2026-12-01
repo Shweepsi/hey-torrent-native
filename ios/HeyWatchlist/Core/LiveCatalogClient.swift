@@ -199,7 +199,8 @@ extension Title {
             backdropURL: core.backdropUrl.flatMap { URL(string: $0) },
             rating: core.rating,
             voteCount: Int(core.voteCount),
-            onPlex: core.onPlex
+            onPlex: core.onPlex,
+            releaseDate: core.releaseDate
         )
     }
 }

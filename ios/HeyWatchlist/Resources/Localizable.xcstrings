@@ -577,18 +577,6 @@
         }
       }
     },
-    "discover.shelf.empty" : {
-      "comment" : "Rangée sans titre.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien à afficher pour le moment."
-          }
-        }
-      }
-    },
     "discover.shelf.forYou" : {
       "comment" : "Rangée de Découvrir : recommandations tirées de la watchlist.",
       "extractionState" : "manual",
@@ -969,6 +957,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans version convenable depuis 3 semaines : %@ demande(s)."
+          }
+        }
+      }
+    },
+    "rating.outOfTen %@" : {
+      "comment" : "Note sur 10 (« 7,5 / 10 »).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / 10"
           }
         }
       }

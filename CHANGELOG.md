@@ -13,6 +13,12 @@ récentes sont en tête.
   avec les mêmes couleurs (jetons de `HeyTheme.kt` repris en couleurs
   dynamiques) et le même fond à deux halos. Le bouton Apple passe en noir en
   thème clair. Avant, l'iPhone restait toujours en sombre.
+- iPhone, Découvrir, Recherche et fiche alignés sur Android : une rangée
+  vide disparaît, le carrousel montre la note et allonge le point de la page
+  affichée, les légendes suivent Android (date de sortie pour « À venir »,
+  type et année pour les tendances, année ailleurs). La recherche affiche une
+  liste (affiche, nom, note, début du synopsis) au lieu d'une grille. La fiche
+  prend l'affiche très floutée en fond, et le fond d'écran du titre s'y efface.
 
 ## [0.18.1] - 2026-12-01
 
