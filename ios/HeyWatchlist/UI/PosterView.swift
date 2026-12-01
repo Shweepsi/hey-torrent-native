@@ -107,6 +107,7 @@ struct PosterView: View {
 extension Title {
     /// Demandé par quelqu'un du cercle, ou par soi (ou en cours de
     /// téléchargement) avant que le serveur ne le sache : pas encore sur Plex.
+    @MainActor
     func isWaiting(in watchlist: WatchlistModel?) -> Bool {
         guard !onPlex else { return false }
         if waiting { return true }
