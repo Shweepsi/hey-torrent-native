@@ -36,10 +36,13 @@ struct WelcomeView: View {
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                // Posé en bas, à portée du pouce : le mur d'affiches reste visible au-dessus.
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .bottom)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .background { PosterWall(posters: model.welcomePosters) }
+        .task { await model.loadWelcomePosters() }
         .sheet(isPresented: $enteringDemoCode) {
             DemoCodeSheet(model: model, state: state)
                 .presentationDetents([.medium])

@@ -84,4 +84,6 @@ protocol AccountClient: Sendable {
     func deleteAccount(appleAuthorizationCode: String?) async throws
     /// Donne ou retire l'accord pour les choix de l'assistant.
     func setAiConsent(_ granted: Bool) async throws -> Profile
+    /// Affiches en tendance pour le décor de l'accueil, sans compte.
+    func welcomePosters() async throws -> [URL]
 }

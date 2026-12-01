@@ -9,6 +9,8 @@ enum HeyTheme {
     static let primary = Color(hex: 0x4F9CF7)
     /// Fond sombre de l'app (aussi `Background` du catalogue, pour le lancement).
     static let background = Color(hex: 0x0C0C0F)
+    /// Violet d'appoint, pour les halos du décor de l'accueil.
+    static let accent = Color(hex: 0x7C5CFF)
 }
 
 extension Color {

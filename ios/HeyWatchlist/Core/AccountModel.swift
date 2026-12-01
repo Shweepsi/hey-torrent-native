@@ -30,6 +30,10 @@ final class AccountModel {
     private(set) var state: State = .starting
     /// Nonce prêt pour le prochain « Se connecter avec Apple » (demande synchrone).
     private(set) var appleNonce: AppleNonce?
+    /// Affiches du décor de l'accueil et de l'attente ; vide tant qu'elles ne
+    /// sont pas lues (le mur est alors dessiné).
+    private(set) var welcomePosters: [URL] = []
+    private var postersRequested = false
 
     private let client: any AccountClient
 
@@ -88,6 +92,18 @@ final class AccountModel {
     func sessionExpired() async {
         guard case .signedIn = state else { return }
         await prepareSignedOut(SignedOut(failure: .signedOut))
+    }
+
+    /// Lit une fois les affiches du décor. Un échec est sans conséquence : le
+    /// mur dessiné reste, et la lecture sera retentée au prochain affichage.
+    func loadWelcomePosters() async {
+        guard !postersRequested, welcomePosters.isEmpty else { return }
+        postersRequested = true
+        do {
+            welcomePosters = try await client.welcomePosters()
+        } catch {
+            postersRequested = false
+        }
     }
 
     private func prepareSignedOut(_ signedOut: SignedOut) async {

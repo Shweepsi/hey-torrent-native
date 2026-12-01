@@ -113,6 +113,10 @@ actor LiveAccountClient: AccountClient {
     func setAiConsent(_ granted: Bool) async throws -> Profile {
         try await call { try await $0.setAiConsent(granted: granted).profile }
     }
+
+    func welcomePosters() async throws -> [URL] {
+        try await call { try await $0.welcomePosters() }.compactMap(URL.init(string:))
+    }
 }
 
 private extension UserProfile {
