@@ -150,6 +150,8 @@ fun MainScreen(
     }
 
     if (stack.isNotEmpty()) BackHandler { navigator.back() }
+    // Convention Android : depuis un autre onglet, retour revient à Découvrir avant de quitter l'app.
+    if (stack.isEmpty() && tab != Tab.Discover) BackHandler { tab = Tab.Discover }
     val animations = rememberAnimationsEnabled()
     CompositionLocalProvider(LocalWaitingTitles provides waiting) {
         AnimatedContent(

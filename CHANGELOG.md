@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.4] - 2026-12-01
+
+### Modifié
+
+- Android, conventions du système (sans changement visible) : le geste ou le
+  bouton retour depuis Watchlist ou Réglages revient à Découvrir avant de
+  quitter l'app ; retour haptique quand un titre entre dans la watchlist
+  (confirmation) ou en sort.
+
 ## [0.18.3] - 2026-12-01
 
 ### Corrigé
