@@ -440,9 +440,9 @@ Plan « HeyWatchlist ouverte à tous », réponses du propriétaire :
   la watchlist devient des demandes ; à la dissociation, elle redevient
   personnelle (demandes des autres intactes) et le lien Plex est retiré.
 - L'IA pour tous, **sans plafond** de dépense.
-- Garde-fous : 5 inscriptions au plus par adresse IP et par 24 h (empreinte
-  SHA-256 seulement), bouton **Bloquer**. « Vider les demandes » n'efface pas
-  les watchlists personnelles.
+- Garde-fou : le bouton **Bloquer**. Pas de limite d'inscriptions : aucune
+  adresse IP n'est récoltée, même en condensé (choix du propriétaire).
+  « Vider les demandes » n'efface pas les watchlists personnelles.
 - La migration `0013` associe tous les comptes actifs et active les comptes en
   attente ; l'état « en attente » ne sert plus.
 - Le code de démonstration reste (la connexion reste obligatoire) ; le compte

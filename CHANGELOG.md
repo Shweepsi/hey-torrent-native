@@ -15,7 +15,6 @@ récentes sont en tête.
   les comptes de son cercle (mode Plex) depuis l'onglet Accès : leur
   watchlist devient des demandes, comme avant. Dissocier remet la watchlist
   en personnel.
-- Limite de 5 inscriptions par adresse IP et par 24 h (empreinte seulement).
 - Migration `0013_ouverte_a_tous.sql` : comptes actifs associés, comptes en
   attente activés, titres gardés dans la watchlist même sans demande.
 

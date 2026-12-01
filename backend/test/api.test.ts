@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_SIGN_UPS_PER_IP, networkOf } from "../src/accounts";
 import { verifyIdToken } from "../src/providers";
 import { REFRESH_GRACE_SECONDS } from "../src/sessions";
 import {
@@ -108,18 +107,6 @@ describe("amorçage de l'administrateur", () => {
 });
 
 describe("comptes ouverts à tous", () => {
-  async function signInFrom(ip: string, sub: string): Promise<Response> {
-    const nonce = freshNonce();
-    const token = await idToken("google", nonce, { subject: sub });
-    return send(
-      new Request("https://api.test/v1/auth/sign-in", {
-        method: "POST",
-        headers: { "content-type": "application/json", "cf-connecting-ip": ip },
-        body: JSON.stringify({ provider: "google", id_token: token, nonce }),
-      }),
-    );
-  }
-
   it("crée un compte libre, actif tout de suite, pour une identité inconnue", async () => {
     const before = await userCount();
     const response = await signIn("google", { subject: subject(), givenName: "Camille" });
@@ -135,32 +122,6 @@ describe("comptes ouverts à tous", () => {
     pushes.length = 0;
     await signIn("google", { subject: subject(), givenName: "Inès" });
     expect(pushes).toHaveLength(0);
-  });
-
-  it(`limite à ${MAX_SIGN_UPS_PER_IP} créations de compte par adresse IP et par jour`, async () => {
-    const subjects = Array.from({ length: MAX_SIGN_UPS_PER_IP + 1 }, () => subject());
-    for (const sub of subjects.slice(0, MAX_SIGN_UPS_PER_IP)) {
-      expect((await signInFrom("203.0.113.7", sub)).status).toBe(200);
-    }
-    const last = subjects[MAX_SIGN_UPS_PER_IP] ?? "";
-    expect(await error(await signInFrom("203.0.113.7", last))).toBe("rate_limited");
-    // Un compte existant se reconnecte toujours ; une autre adresse crée encore.
-    expect((await signInFrom("203.0.113.7", subjects[0] ?? "")).status).toBe(200);
-    expect((await signInFrom("198.51.100.4", last)).status).toBe(200);
-    // Le lendemain, la limite repart.
-    setNow(NOW + 86_401);
-    expect((await signInFrom("203.0.113.7", subject())).status).toBe(200);
-    setNow(NOW);
-    const kept = await env.DB.prepare("SELECT ip_hash FROM sign_ups").all<{ ip_hash: string }>();
-    expect(kept.results.every((row) => /^[0-9a-f]{64}$/.test(row.ip_hash))).toBe(true);
-  });
-
-  it("compte une connexion IPv6 par son préfixe /64", () => {
-    expect(networkOf("203.0.113.7")).toBe("203.0.113.7");
-    expect(networkOf("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2");
-    expect(networkOf("2001:0DB8:0001:0002::1")).toBe("2001:db8:1:2");
-    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
-    expect(networkOf("::1")).toBe("0:0:0:0");
   });
 
   it("ignore un ancien code d'invitation envoyé par une ancienne app", async () => {

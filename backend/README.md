@@ -13,9 +13,8 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
   nonce ne sert qu'une fois). Une personne inconnue obtient un **compte libre**,
   actif tout de suite (`plex_mode: false`) : Découvrir, l'IA et une watchlist
   personnelle. La même adresse e-mail **vérifiée** retrouve le même compte,
-  qu'elle vienne d'Apple ou de Google. Cinq comptes au plus sont créés par
-  adresse IP et par 24 h (`rate_limited`) ; seul un condensé de l'adresse est
-  gardé (`sign_ups`).
+  qu'elle vienne d'Apple ou de Google. Aucune adresse IP n'est gardée ; l'administrateur
+  peut bloquer un compte.
 - **Mode Plex** : l'administrateur associe lui-même un compte (`plex_mode:
   true`) ; sa watchlist entière devient alors des demandes, et il voit « Sur
   Plex », « Arrivé récemment » et reçoit les notifications. Un compte libre ne
@@ -99,7 +98,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /suppression-du-compte` | libre | Comment supprimer son compte (HTML), demandé par Google Play |
 | `GET /v1/config` | libre | Identifiants publics des clients Google (`google_web_client_id`, `google_ios_client_id`, ou `null`) |
 | `GET /v1/posters` | libre | Chemins des affiches en tendance de la semaine (`{"posters": ["/abc.jpg", …]}`, 24 au plus), pour le décor de l’écran de connexion ; même cache d’une heure que le relais TMDB |
-| `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : compte libre, `plex_mode: false`) ; trop de créations depuis la même adresse IP : `429 rate_limited` |
+| `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : compte libre, `plex_mode: false`) |
 | `GET /v1/auth/bootstrap` | jeton d'accès, tout état | `{claimable}` : vrai tant qu'aucun administrateur n'existe (l'APK admin n'affiche le code qu'alors) |
 | `POST /v1/auth/bootstrap` | jeton d'accès, tout état | `{code}` : premier administrateur, tant qu'il n'y en a aucun → `{user}` ; sinon `403 forbidden` |
 | `POST /v1/auth/refresh` | jeton de rafraîchissement | Nouveaux jetons |
@@ -240,8 +239,7 @@ l'administrateur. Le jalon 6 (`0004_notifications.sql`) ajoute `devices`
 crée `allowed_emails` et supprime `invitations`. L'ouverture à tous
 (`0013_ouverte_a_tous.sql`) ajoute `users.plex_mode` (les comptes actifs
 existants passent en mode Plex, ceux en attente deviennent des comptes
-libres), le titre, l'affiche et l'année sur `watchlist_items`, et
-`sign_ups`. Les tables des jalons suivants arriveront avec leur jalon,
+libres), et le titre, l'affiche et l'année sur `watchlist_items`. Les tables des jalons suivants arriveront avec leur jalon,
 dans de nouvelles migrations, rattachées à `users` par `ON DELETE CASCADE`.
 
 ## Secrets du Worker

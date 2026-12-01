@@ -310,11 +310,6 @@ L'app iPhone n'embarque pas Crashlytics : rien à déclarer en « Diagnostics »
 Le jeton de notification sert au seul envoi des notifications (comptes
 associés seulement).
 
-Adresse IP (v0.22.0) : à l'inscription, le Worker garde 24 h une empreinte
-(SHA-256) de l'adresse IP, pour limiter les créations de comptes en rafale ;
-jamais l'adresse elle-même. À vérifier par le propriétaire : la déclarer ou
-non (« Prévention des fraudes, sécurité » chez Google).
-
 ### Google, « Sécurité des données » (app publique)
 
 Données chiffrées en transit : **oui**. Suppression sur demande : **oui**

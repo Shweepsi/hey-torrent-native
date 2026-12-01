@@ -85,9 +85,6 @@ l’adresse e-mail d’un proche pour associer son compte dès sa création.</li
 pour un compte associé, l’état de chaque demande.</li>
 <li><strong>Notifications</strong> (comptes associés) : le jeton de notification de votre appareil
 (Apple ou Google), pour vous prévenir qu’un titre demandé est arrivé.</li>
-<li><strong>Adresse IP</strong> : à la création d’un compte, un condensé de votre adresse IP (jamais
-l’adresse elle-même) est gardé 24 heures, pour limiter le nombre de comptes créés depuis une même
-connexion.</li>
 <li><strong>Historique Plex</strong> (comptes associés) : si l’administrateur a relié votre compte à votre
 compte sur son serveur Plex, la liste des films et des séries que vous y avez regardés ou commencés, avec la date. Elle
 sert à ne pas vous proposer ce que vous avez déjà vu et à calculer vos suggestions.</li>

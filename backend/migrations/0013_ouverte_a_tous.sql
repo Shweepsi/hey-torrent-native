@@ -26,11 +26,3 @@ UPDATE watchlist_items SET
   poster_path = (SELECT r.poster_path FROM requests r WHERE r.id = watchlist_items.request_id),
   year = (SELECT r.year FROM requests r WHERE r.id = watchlist_items.request_id)
   WHERE request_id IS NOT NULL;
-
--- Créations de compte par adresse IP, pour la limite par jour. Seul le
--- condensé SHA-256 de l'adresse est gardé, 24 h au plus.
-CREATE TABLE sign_ups (
-  ip_hash TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-CREATE INDEX sign_ups_by_ip ON sign_ups(ip_hash, created_at);

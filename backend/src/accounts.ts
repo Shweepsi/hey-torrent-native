@@ -150,15 +150,13 @@ async function createAccount(env: Env, identity: VerifiedIdentity, displayName: 
 
 /**
  * Compte de cette identité : déjà connu, rattaché par l'adresse e-mail
- * vérifiée, ou créé. `mayCreate` est appelé juste avant une création (limite
- * par adresse IP) : faux, la connexion est refusée (`rate_limited`).
+ * vérifiée, ou créé.
  */
 export async function resolveAccount(
   env: Env,
   identity: VerifiedIdentity,
   givenName: string | undefined,
   now: number,
-  mayCreate: () => Promise<boolean>,
 ): Promise<User> {
   const displayName = (givenName ?? identity.givenName)?.slice(0, 60);
 
@@ -167,10 +165,7 @@ export async function resolveAccount(
     user = await userByEmail(env, identity.email);
     if (user) await identityInsert(env, identity, user.id, now).run();
   }
-  if (!user) {
-    if (!(await mayCreate())) throw new ApiError("rate_limited");
-    return createAccount(env, identity, displayName, now);
-  }
+  if (!user) return createAccount(env, identity, displayName, now);
 
   // Apple ne donne le prénom qu'à la toute première connexion : on le garde.
   if (user.display_name === null && displayName) {
@@ -212,48 +207,6 @@ export async function hasAdmin(env: Env): Promise<boolean> {
 export async function adminIds(env: Env): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin'").all<{ id: string }>();
   return rows.results.map((row) => row.id);
-}
-
-/** Comptes créés au plus par adresse IP en 24 h glissantes. */
-export const MAX_SIGN_UPS_PER_IP = 5;
-const DAY = 86_400;
-
-/**
- * Ce qui désigne une connexion internet : l'adresse IPv4 entière, ou le
- * préfixe /64 d'une adresse IPv6 (un abonné dispose de tout le /64 et y
- * change d'adresse à volonté).
- */
-export function networkOf(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  const [head = "", tail] = ip.toLowerCase().split("::");
-  const left = head === "" ? [] : head.split(":");
-  const right = tail === undefined || tail === "" ? [] : tail.split(":");
-  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
-  return groups
-    .slice(0, 4)
-    .map((group) => group.replace(/^0+(?=.)/, ""))
-    .join(":");
-}
-
-/**
- * Réserve une création de compte pour cette adresse IP (`CF-Connecting-IP`) ;
- * faux au-delà de `MAX_SIGN_UPS_PER_IP` par jour. Seul le condensé de
- * l'adresse (du préfixe /64 en IPv6) est gardé. Sans adresse (hors de
- * Cloudflare), pas de limite.
- */
-export async function reserveSignUp(env: Env, ip: string | null, now: number): Promise<boolean> {
-  if (!ip) return true;
-  const hash = await sha256Hex(`sign-up:${networkOf(ip)}`);
-  await env.DB.prepare("DELETE FROM sign_ups WHERE created_at <= ?").bind(now - DAY).run();
-  // Compter et réserver en une seule requête : deux créations simultanées ne
-  // dépassent pas la limite.
-  const result = await env.DB.prepare(
-    `INSERT INTO sign_ups (ip_hash, created_at)
-     SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM sign_ups WHERE ip_hash = ?1) < ?3`,
-  )
-    .bind(hash, now, MAX_SIGN_UPS_PER_IP)
-    .run();
-  return result.meta.changes === 1;
 }
 
 /**

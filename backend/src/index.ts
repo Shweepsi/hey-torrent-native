@@ -12,7 +12,6 @@ import {
   hasAdmin,
   hasAppleIdentity,
   publicUser,
-  reserveSignUp,
   resolveAccount,
 } from "./accounts";
 import { revokeAppleAuthorization, type FetchLike } from "./apple";
@@ -59,9 +58,7 @@ async function signIn(request: Request, env: Env, deps: Deps): Promise<Response>
 
   const identity = await verifyIdToken(deps.keySets, env, which, idToken, nonce, now);
   if (!(await consumeNonce(env, nonce, identity.expiresAt, now))) throw new ApiError("invalid_token");
-  const user = await resolveAccount(env, identity, givenName, now, () =>
-    reserveSignUp(env, request.headers.get("cf-connecting-ip"), now),
-  );
+  const user = await resolveAccount(env, identity, givenName, now);
 
   const tokens = await openSession(env, user.id, user.role, now);
   return json({ ...tokens, user: await publicUser(env, user) });
