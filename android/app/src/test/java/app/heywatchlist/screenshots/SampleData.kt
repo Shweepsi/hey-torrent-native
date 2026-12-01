@@ -26,6 +26,20 @@ object SampleData {
         "Le Jardin des machines" to MediaKind.Movie,
     )
 
+    /** Synopsis inventés, dans l'ordre de [names]. */
+    private val overviews = listOf(
+        "Deux gardiens de phare isolés par la tempête découvrent qu'un navire fantôme appelle à l'aide chaque nuit.",
+        "Un hiver inattendu recouvre Valparaíso de neige ; une famille dispersée se retrouve coincée sous le même toit.",
+        "À la frontière, une douanière découvre que son frère dirige le réseau qu'elle traque depuis trois ans.",
+        "Un été caniculaire dans la Beauce : un orage révèle un secret que tout un village voulait oublier.",
+        "Le dernier train de la nuit, deux inconnus et une valise qui n'appartient à personne.",
+        "À bord d'une station en orbite, l'équipage perd le contact avec la Terre. Puis quelqu'un frappe à la porte.",
+        "Une pianiste qui perd la mémoire réapprend sa vie grâce aux lettres qu'elle s'est écrites.",
+        "Trois cartographes partent dresser la carte d'une île qui n'apparaît sur aucun relevé.",
+        "Une nuit à Tanger, un musicien croise la femme qu'il cherche depuis vingt ans.",
+        "Dans un jardin abandonné, une enfant répare des automates qui semblent se souvenir de tout.",
+    )
+
     fun title(index: Int, offset: Int = 0): Title {
         val (name, kind) = names[(index + offset) % names.size]
         val id = (index + offset + 1).toLong()
@@ -35,7 +49,7 @@ object SampleData {
             title = name,
             year = 2018 + (id % 8).toInt(),
             releaseDate = "2026-0${1 + id % 9}-1${id % 9}",
-            overview = "Une histoire inventée pour les captures d'écran : une famille, un secret, et un été qui change tout.",
+            overview = overviews[(index + offset) % overviews.size],
             posterUrl = "fake://poster/$id",
             backdropUrl = "fake://backdrop/$id",
             rating = 6.2 + (id % 7) * 0.4,

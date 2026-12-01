@@ -24,6 +24,26 @@ récentes sont en tête.
   « Choisi pour toi », recherche avec l'IA) et note la date d'arrivée sur
   Plex des demandes (migration `0012`).
 
+## [0.20.3] - 2026-11-30
+
+### Modifié
+
+- Accueil (Android et iPhone) : les textes ne parlent plus de Plex, de
+  serveur ni de demandes ; l'app y est présentée comme réservée aux
+  personnes invitées.
+
+### Ajouté
+
+- Captures des fiches Google Play et App Store : Découvrir avec « Choisi
+  pour toi » par l'IA, fiche d'une série, recherche avec l'IA, et accueil
+  sur Android. Rien de Plex, aucun état de
+  demande, aucun écran admin : `StoreScreenshots` (Android, 1242 × 2484,
+  thème clair) et `StoreScreenshotTests` (iPhone 6,9 pouces, sans barre
+  d'état), lancées à la main par la CI, qui les écrit en pleine taille dans
+  le journal. Vrais titres ; la CI télécharge leurs affiches par l'API TMDB
+  (secret `TMDB_API_KEY`, envoyé par hey-kit ; titres dans
+  `tools/store-images/tmdb.txt`), sinon affiches inventées.
+
 ## [0.20.2] - 2026-12-01
 
 ### Modifié
