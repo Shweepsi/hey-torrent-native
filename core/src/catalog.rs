@@ -379,7 +379,7 @@ impl Catalog {
 
     /// Première page d'une liste telle qu'elle est gardée sur l'appareil,
     /// quel que soit son âge et sans appel réseau : l'écran l'affiche tout de
-    /// suite, puis la remplace par [`Catalog::shelf`]. `None` : rien de gardé
+    /// suite ; [`Catalog::shelf`] met la copie à jour pour la prochaine fois. `None` : rien de gardé
     /// (ou rien de lisible), l'écran attend alors la lecture.
     pub async fn cached_shelf(&self, shelf: Shelf) -> Option<TitlePage> {
         let (path, context) = shelf.route();
@@ -486,7 +486,7 @@ impl Catalog {
 
     /// Dernier « Pour toi » (ou « Choisi pour toi ») lu pour le compte
     /// connecté, quel que soit son âge et sans appel réseau : l'écran
-    /// l'affiche tout de suite, puis le remplace par [`Catalog::for_you`].
+    /// l'affiche tout de suite ; [`Catalog::for_you`] met la copie à jour.
     /// `None` : aucun compte, rien de gardé pour lui, ou une rangée vide.
     pub async fn cached_for_you(&self) -> Option<ForYou> {
         let key = self.for_you_key().await?;

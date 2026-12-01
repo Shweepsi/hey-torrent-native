@@ -275,7 +275,7 @@ class DiscoverViewModelTest {
     }
 
     @Test
-    fun whatTheDeviceKeptIsShownAtOnceThenReplacedByTheRead() = runTest(main.dispatcher) {
+    fun whatTheDeviceKeptIsShownAtOnceAndStaysOnScreen() = runTest(main.dispatcher) {
         catalog.keptShelves = mapOf(Shelf.TrendingWeek to pageOf(titleOf(1), titleOf(1), titleOf(2)))
         catalog.keptGenres = listOf(Genre(28, "Action"))
         catalog.keptRecentlyAdded = pageOf(titleOf(3))
@@ -305,13 +305,25 @@ class DiscoverViewModelTest {
         // Une rangée sans copie gardée attend sa lecture.
         assertEquals(ShelfState.Loading, state.shelf(Shelf.PopularMovies))
 
+        // La lecture est faite (elle met à jour la copie de l'appareil) sans rien changer à l'écran.
         gate.complete(Unit)
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(1), titleOf(2)), loaded(state, Shelf.TrendingWeek).titles)
+        assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
+        assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
+        assertEquals(DiscoverShelves.size, catalog.shelfCalls.size)
+        assertEquals(1, catalog.recentlyAddedCalls)
+        // Sans copie gardée, la lecture s'affiche.
+        assertEquals(listOf(titleOf(10 + Shelf.PopularMovies.ordinal.toLong())), loaded(state, Shelf.PopularMovies).titles)
+
+        // Tirer pour rafraîchir affiche la lecture.
+        viewModel.refresh()
         advanceUntilIdle()
         state = viewModel.uiState.value
         assertEquals(listOf(titleOf(10 + Shelf.TrendingWeek.ordinal.toLong())), loaded(state, Shelf.TrendingWeek).titles)
         assertEquals(GenresState.Loaded(listOf(Genre(35, "Comédie"))), state.genres)
         assertEquals(listOf(titleOf(4)), state.personal[PersonalRow.RecentlyOnPlex])
-        assertEquals(DiscoverShelves.size, catalog.shelfCalls.size)
     }
 
     @Test
@@ -335,7 +347,7 @@ class DiscoverViewModelTest {
     }
 
     @Test
-    fun theKeptChosenForYouRowIsShownAtOnceThenReplacedByTheRead() = runTest(main.dispatcher) {
+    fun theKeptChosenForYouRowIsShownAtOnceAndStaysOnScreen() = runTest(main.dispatcher) {
         catalog.keptForYou = ForYou(pageOf(titleOf(5), titleOf(5), titleOf(6)), byAssistant = true)
         val gate = CompletableDeferred<Unit>()
         catalog.onForYou = {
@@ -355,8 +367,17 @@ class DiscoverViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         state = viewModel.uiState.value
-        assertEquals(listOf(titleOf(7)), state.personal[PersonalRow.ForYou])
+        assertEquals(1, catalog.forYouCalls)
+        assertEquals(listOf(titleOf(5), titleOf(6)), state.personal[PersonalRow.ForYou])
         assertFalse(state.forYouPending)
+
+        // Tirer pour rafraîchir affiche la lecture.
+        catalog.forYouByAssistant = false
+        viewModel.refresh()
+        advanceUntilIdle()
+        state = viewModel.uiState.value
+        assertEquals(listOf(titleOf(7)), state.personal[PersonalRow.ForYou])
+        assertFalse(state.chosenByAssistant)
     }
 
     @Test

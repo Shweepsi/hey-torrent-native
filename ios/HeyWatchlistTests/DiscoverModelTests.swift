@@ -162,7 +162,7 @@ struct DiscoverModelTests {
         #expect(model.isStale)
     }
 
-    @Test func whatTheDeviceKeptShowsAtOnceThenIsReplacedByTheRead() async {
+    @Test func whatTheDeviceKeptShowsAtOnceAndStaysOnScreen() async {
         let client = FakeCatalogClient()
         let gate = Gate()
         await client.set(kept: .sample([1, 2]), for: .trending)
@@ -189,8 +189,18 @@ struct DiscoverModelTests {
         // Une rangée sans copie gardée attend sa lecture.
         #expect(model.state(of: .popularMovies) == .loading)
 
+        // La lecture est faite (elle met à jour la copie de l'appareil) sans rien changer à l'écran.
         await gate.open()
         await loading.value
+        #expect(model.state(of: .trending).value?.ids == [1, 2])
+        #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [3])
+        #expect(model.genres.value?.map(\.name) == ["Drame"])
+        #expect(await client.shelfCalls.count == DiscoverShelf.allCases.count)
+        // Sans copie gardée, la lecture s'affiche.
+        #expect(model.state(of: .popularMovies).value?.ids == [9])
+
+        // Tirer pour rafraîchir affiche la lecture.
+        await model.refresh()
         #expect(model.state(of: .trending).value?.ids == [9])
         #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [4])
         #expect(model.genres.value?.map(\.name) == ["Action", "Comédie"])
@@ -210,7 +220,7 @@ struct DiscoverModelTests {
         #expect(model.state(of: .upcoming) == .failed(.server))
     }
 
-    @Test func theKeptChosenForYouRowShowsAtOnceThenIsReplacedByTheRead() async {
+    @Test func theKeptChosenForYouRowShowsAtOnceAndStaysOnScreen() async {
         let client = FakeCatalogClient()
         let gate = Gate()
         var kept = TitleList.sample([5, 6])
@@ -234,8 +244,13 @@ struct DiscoverModelTests {
 
         await gate.open()
         await loading.value
-        #expect(model.personal[.forYou]?.map(\.ref.id) == [7])
+        #expect(await client.personalCalls.contains(.forYou))
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [5, 6])
         #expect(!model.forYouPending)
+
+        // Tirer pour rafraîchir affiche la lecture.
+        await model.refresh()
+        #expect(model.personal[.forYou]?.map(\.ref.id) == [7])
     }
 
     @Test func theKeptForYouRowStaysWhenTheReadFails() async {

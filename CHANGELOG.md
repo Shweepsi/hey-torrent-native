@@ -11,8 +11,11 @@ récentes sont en tête.
 
 - « Choisi pour toi » (ou « Pour toi ») s'affiche tout de suite à l'ouverture
   de Découvrir, comme les autres rangées : le cœur garde la dernière lue sur
-  l'appareil, au nom du compte connecté (`Catalog::cached_for_you`), puis
-  l'app la remplace par la lecture du serveur. Android et iPhone.
+  l'appareil, au nom du compte connecté (`Catalog::cached_for_you`). Android
+  et iPhone.
+- Découvrir ne remplace plus sous les yeux ce qui vient de l'appareil : la
+  copie gardée reste affichée, la lecture du serveur la met à jour pour la
+  prochaine ouverture. Tirer pour rafraîchir affiche la lecture.
 
 ## [0.19.0] - 2026-12-01
 

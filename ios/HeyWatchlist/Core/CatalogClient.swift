@@ -151,7 +151,8 @@ protocol CatalogClient: Sendable {
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList
     func genres(of kind: TitleKind) async throws -> [TitleGenre]
     /// Première page d'une rangée telle qu'elle est gardée sur l'appareil, sans
-    /// réseau : affichée tout de suite, puis remplacée par `shelf(_:page:)`.
+    /// réseau : affichée tout de suite ; `shelf(_:page:)` la met à jour pour la
+    /// prochaine ouverture.
     /// `nil` : rien de gardé. Jamais d'échec.
     func keptShelf(_ shelf: DiscoverShelf) async -> TitleList?
     /// Comme `keptShelf`, pour les genres.

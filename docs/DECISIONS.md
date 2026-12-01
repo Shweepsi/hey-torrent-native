@@ -405,10 +405,13 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
   pas tant que l'historique de l'invité n'a pas été lu une première fois.
 - « Pour toi » (et « Choisi pour toi ») est propre au compte : le cœur garde
   la dernière lue sur l'appareil sous une clé qui porte l'identifiant du
-  compte (jamais lue par un autre compte, ni sans compte connecté). Découvrir
-  l'affiche tout de suite à l'ouverture, puis la remplace par la lecture,
-  toujours faite sur le réseau (accord, watchlist et choix du jour changent).
-  Pas de lecture hors ligne en repli : un échec garde ce qui est affiché.
+  compte (jamais lue par un autre compte, ni sans compte connecté). Elle est
+  toujours relue sur le réseau (accord, watchlist et choix du jour changent).
+- Découvrir (toutes les rangées, genres compris) : ce que l'appareil a gardé
+  s'affiche à l'ouverture et **reste à l'écran** ; la lecture du serveur ne
+  fait que mettre la copie à jour pour la prochaine ouverture, pour que rien
+  ne change sous les yeux (demande du propriétaire, 2026-12-01). Une rangée
+  sans copie affiche sa lecture ; tirer pour rafraîchir affiche la lecture.
 - **Non vérifié sur un vrai serveur** : la liste des comptes (`/accounts`) et
   l'historique (`/status/sessions/history/all`) de Plex ne sont pas documentés
   officiellement ; les noms de champs viennent d'usages connus et le décodage
