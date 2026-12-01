@@ -153,7 +153,7 @@ interface CatalogGateway {
 
     /**
      * Première page d'une liste telle qu'elle est gardée sur l'appareil, sans
-     * appel réseau : affichée tout de suite, puis remplacée par [shelf].
+     * appel réseau : affichée tout de suite ; [shelf] la met à jour pour la prochaine ouverture.
      * `null` : rien de gardé. Jamais d'échec.
      */
     suspend fun cachedShelf(shelf: Shelf): TitlePage?
@@ -163,6 +163,9 @@ interface CatalogGateway {
 
     /** Comme [cachedShelf], pour [recentlyAdded]. */
     suspend fun cachedRecentlyAdded(): TitlePage?
+
+    /** Comme [cachedShelf], pour [forYou] : le dernier lu pour le compte connecté. */
+    suspend fun cachedForYou(): ForYou?
 
     /** Titres d'un genre, du plus populaire au moins populaire. */
     suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage

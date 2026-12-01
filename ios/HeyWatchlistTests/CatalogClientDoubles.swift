@@ -120,7 +120,7 @@ actor FakeCatalogClient: CatalogClient {
     /// Copies gardées sur l'appareil ; rien par défaut.
     private var keptShelves: [DiscoverShelf: TitleList] = [:]
     private var keptGenreList: [TitleGenre]?
-    private var keptRecent: TitleList?
+    private var keptRows: [PersonalRow: TitleList] = [:]
 
     private(set) var shelfCalls: [DiscoverShelf] = []
     private(set) var genreCalls: [TitleKind] = []
@@ -142,11 +142,11 @@ actor FakeCatalogClient: CatalogClient {
     func set(plexLink: URL?, for ref: TitleRef) { plexLinks[ref] = plexLink }
     func set(kept: TitleList?, for shelf: DiscoverShelf) { keptShelves[shelf] = kept }
     func set(keptGenres: [TitleGenre]?) { keptGenreList = keptGenres }
-    func set(keptRecentlyOnPlex: TitleList?) { keptRecent = keptRecentlyOnPlex }
+    func set(kept: TitleList?, for row: PersonalRow) { keptRows[row] = kept }
 
     func keptShelf(_ shelf: DiscoverShelf) async -> TitleList? { keptShelves[shelf] }
     func keptGenres(of kind: TitleKind) async -> [TitleGenre]? { keptGenreList }
-    func keptRecentlyOnPlex() async -> TitleList? { keptRecent }
+    func keptPersonal(_ row: PersonalRow) async -> TitleList? { keptRows[row] }
 
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList {
         shelfCalls.append(shelf)

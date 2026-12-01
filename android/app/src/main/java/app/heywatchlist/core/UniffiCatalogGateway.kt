@@ -45,6 +45,9 @@ class UniffiCatalogGateway(
 
     override suspend fun cachedRecentlyAdded(): TitlePage? = kept { core -> core.cachedRecentlyAdded()?.toPage() }
 
+    override suspend fun cachedForYou(): ForYou? =
+        kept { core -> core.cachedForYou()?.let { ForYou(titles = it.page.toPage(), byAssistant = it.byAssistant) } }
+
     override suspend fun byGenre(kind: MediaKind, genreId: Int, page: Int): TitlePage =
         call { core -> core.byGenre(kind.toCore(), genreId.coerceAtLeast(0).toUInt(), page.toCorePage()).toPage() }
 

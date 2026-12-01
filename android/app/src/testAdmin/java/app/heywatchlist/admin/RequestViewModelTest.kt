@@ -5,6 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,6 +61,10 @@ class RequestViewModelTest {
         assertEquals(RequestAction.Sent, state.action)
         assertEquals(RequestStatus.IN_PROGRESS, state.request.status)
         assertNull(state.confirming)
+        // Confirmation bien visible, fermée d'un appui.
+        assertTrue(state.sentNotice)
+        model.dismissSentNotice()
+        assertFalse(model.uiState.value.sentNotice)
     }
 
     @Test
@@ -74,6 +79,8 @@ class RequestViewModelTest {
         model.send()
         advanceUntilIdle()
         assertEquals(RequestAction.NotSaved("x1"), model.uiState.value.action)
+        // Pas de « Envoyé » tant que la demande n'est pas marquée.
+        assertFalse(model.uiState.value.sentNotice)
 
         model.retryStatus()
         advanceUntilIdle()
@@ -83,6 +90,7 @@ class RequestViewModelTest {
         model.retryStatus()
         advanceUntilIdle()
         assertEquals(RequestAction.Sent, model.uiState.value.action)
+        assertTrue(model.uiState.value.sentNotice)
         assertEquals(listOf("categories", "send:r1:x1:films", "confirm:r1:x1", "confirm:r1:x1"), gateway.calls)
     }
 

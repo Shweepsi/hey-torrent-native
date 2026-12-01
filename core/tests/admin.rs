@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use heywatchlist_core::{
     AccessStatus, Account, AdminError, AdminSpace, AssistantStatus, AudioLanguage, DownloadState,
-    IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings,
-    Release, RequestFilter, RequestStatus, SearchObserver, SearchQuery, ServerSettings,
-    SessionStore, SignInRequest, SourceFailure, SourceReport, TorznabSource,
+    IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, PushPlatform, QbitAuth,
+    QbitSettings, Release, RequestFilter, RequestStatus, SearchObserver, SearchQuery,
+    ServerSettings, SessionStore, SignInRequest, SourceFailure, SourceReport, TorznabSource,
 };
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
@@ -980,7 +980,11 @@ async fn members_are_listed_approved_and_refused() {
             ResponseTemplate::new(200).set_body_json(json!({ "members": [
                 { "id": MEMBER_ID, "role": "member", "display_name": "Lina", "status": "pending",
                   "email": "lina@example.com", "created_at": 10, "status_changed_at": null,
-                  "plex_account_id": 7, "plex_account_name": "lina-plex" },
+                  "plex_account_id": 7, "plex_account_name": "lina-plex",
+                  "providers": ["google", "facebook", "apple"], "last_seen_at": 20,
+                  "platforms": ["android", 3, "ios"], "watchlist_count": 5,
+                  "available_count": 2, "waiting_count": null, "ai_consent": true,
+                  "picks_at": 15 },
                 { "id": "admin", "role": "admin", "display_name": "Loïc", "status": "active",
                   "email": null, "created_at": 1, "status_changed_at": 1 },
                 { "id": "x", "status": "banni" }
@@ -1015,6 +1019,34 @@ async fn members_are_listed_approved_and_refused() {
     );
     // Serveur d'avant l'historique Plex : pas de lien.
     assert_eq!(members[1].plex_account, None);
+    // Activité pour la fiche ; une valeur inconnue ou illisible est ignorée.
+    let lina = &members[0];
+    assert_eq!(
+        lina.providers,
+        vec![IdentityProvider::Google, IdentityProvider::Apple]
+    );
+    assert_eq!(
+        lina.platforms,
+        vec![PushPlatform::Android, PushPlatform::Ios]
+    );
+    assert_eq!(
+        (lina.last_seen_at, lina.picks_at, lina.ai_consent),
+        (Some(20), Some(15), true)
+    );
+    assert_eq!(
+        (
+            lina.watchlist_count,
+            lina.available_count,
+            lina.waiting_count
+        ),
+        (5, 2, 0)
+    );
+    // Serveur d'avant la fiche détaillée : rien.
+    assert!(members[1].providers.is_empty() && members[1].platforms.is_empty());
+    assert_eq!(
+        (members[1].last_seen_at, members[1].ai_consent),
+        (None, false)
+    );
 
     space.approve_member(MEMBER_ID.into()).await.unwrap();
     assert!(matches!(

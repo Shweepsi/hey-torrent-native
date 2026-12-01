@@ -86,11 +86,18 @@ actor LiveCatalogClient: CatalogClient {
         return genres.map(TitleGenre.init(core:))
     }
 
-    func keptRecentlyOnPlex() async -> TitleList? {
-        guard let catalog = try? await core(),
-              let page = await catalog.cachedRecentlyAdded()
-        else { return nil }
-        return TitleList(core: page)
+    func keptPersonal(_ row: PersonalRow) async -> TitleList? {
+        guard let catalog = try? await core() else { return nil }
+        switch row {
+        case .forYou:
+            guard let forYou = await catalog.cachedForYou() else { return nil }
+            var list = TitleList(core: forYou.page)
+            list.byAssistant = forYou.byAssistant
+            return list
+        case .recentlyOnPlex:
+            guard let page = await catalog.cachedRecentlyAdded() else { return nil }
+            return TitleList(core: page)
+        }
     }
 
     func titles(of kind: TitleKind, genre: Int, page: Int) async throws -> TitleList {

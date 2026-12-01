@@ -5,6 +5,34 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.20.0] - 2026-12-01
+
+### Ajouté
+
+- Espace admin, Accès : la fiche d'un compte dit aussi avec quoi la personne
+  se connecte (Apple, Google), sa dernière visite, ses appareils inscrits aux
+  notifications, sa watchlist (titres, sur Plex, en attente) et l'état de
+  « Choisi pour toi ». Le Worker l'ajoute à `GET /v1/admin/members` (des
+  nombres et des dates, jamais les titres) ; le cœur le lit avec tolérance.
+- Espace admin : une fenêtre « Envoyé à qBittorrent » confirme l'envoi d'une
+  release (la carte d'action, en haut de la fiche, était souvent hors écran).
+- Icône rouge pour l'app HeyWatchlist Admin (même dessin).
+
+### Modifié
+
+- « Choisi pour toi » (ou « Pour toi ») s'affiche tout de suite à l'ouverture
+  de Découvrir, comme les autres rangées : le cœur garde la dernière lue sur
+  l'appareil, au nom du compte connecté (`Catalog::cached_for_you`). Android
+  et iPhone.
+- Découvrir ne remplace plus sous les yeux ce qui vient de l'appareil : la
+  copie gardée reste affichée, la lecture du serveur la met à jour pour la
+  prochaine ouverture. Tirer pour rafraîchir affiche la lecture.
+- Espace admin, Suivi : deux sections, « En cours » (les erreurs et blocages
+  d'abord) et « Terminés » ; une ligne d'état avec le pourcentage, des
+  détails courts, et pour un téléchargement fini seulement « Supprimer ».
+- Réglages (app Admin) : l'entrée de l'espace admin n'est plus qu'un bouton,
+  sans titre ni description.
+
 ## [0.19.0] - 2026-12-01
 
 ### Ajouté
