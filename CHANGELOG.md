@@ -14,6 +14,15 @@ récentes sont en tête.
   d'ajouter le titre à sa watchlist, et donc d'être prévenu de son arrivée
   sur Plex. `GET /v1/library` ne rend plus `waiting`, le cœur ne marque plus
   les titres attendus. Les pastilles du carrousel restent.
+## [0.20.1] - 2026-12-01
+
+### Modifié
+
+- iPhone : la barre d'onglets, réduite en faisant défiler vers le bas, se
+  redéploie dès qu'on remonte un peu (Découvrir, Watchlist, Réglages,
+  Recherche, genres), au lieu d'attendre le haut de la liste. On reste sur la
+  barre du système (`tabBarMinimizeBehavior`). Android n'a pas changé : sa
+  barre d'onglets ne se masque pas.
 
 ## [0.20.0] - 2026-12-01
 

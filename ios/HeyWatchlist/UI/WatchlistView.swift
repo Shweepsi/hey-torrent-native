@@ -23,6 +23,7 @@ struct WatchlistView: View {
                     .padding(.vertical, 12)
                 }
                 .scrollIndicators(.hidden)
+                .revealsTabBarOnScrollUp()
             }
             .navigationTitle("tab.watchlist")
             .refreshable { await watchlist.refresh() }

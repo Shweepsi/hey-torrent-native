@@ -31,6 +31,7 @@ struct GenreView: View {
                 .padding(.vertical, 12)
             }
             .scrollIndicators(.hidden)
+            .revealsTabBarOnScrollUp()
         }
         .navigationTitle(Text(verbatim: model.genre.name))
         .navigationBarTitleDisplayMode(.inline)

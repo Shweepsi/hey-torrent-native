@@ -174,8 +174,9 @@ Android, jamais dans les apps publiques (voir `docs/DECISIONS.md`).
 
 - Les matériaux d'Apple, **jamais un flou recréé à la main** : `.glassEffect`,
   `GlassEffectContainer` pour regrouper les surfaces voisines.
-- Barre d'onglets flottante qui se rétracte au défilement
-  (`tabBarMinimizeBehavior`) ; **recherche dans une bulle séparée** à droite
+- Barre d'onglets flottante qui se rétracte en descendant
+  (`tabBarMinimizeBehavior`) et se redéploie dès qu'on remonte d'environ 24 pt
+  (`revealsTabBarOnScrollUp`, demande du propriétaire, 0.20.1) ; **recherche dans une bulle séparée** à droite
   des onglets (`Tab` avec le rôle `.search`).
 - Fiches en plein écran, l'affiche s'agrandit depuis la liste.
 - Human Interface Guidelines : cibles tactiles d'au moins 44 pt, retour

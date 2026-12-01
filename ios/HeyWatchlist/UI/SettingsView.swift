@@ -56,6 +56,7 @@ struct SettingsView: View {
                     }
                     .padding(24)
                 }
+                .revealsTabBarOnScrollUp()
             }
             .navigationTitle("tab.settings")
             .refreshable { await model.refresh() }
