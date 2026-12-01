@@ -14,6 +14,10 @@ récentes sont en tête.
   n'avait jamais été fait sur iPhone). Sans réseau, le mur est dessiné ; avec
   « Réduire les animations », il reste fixe. Le contenu est posé en bas de
   l'écran, comme sur Android. Android ne change pas.
+- iPhone : l'accueil reprend le contenu d'Android (accroche, trois atouts, note
+  sur l'accès) et l'attente sa pastille horloge qui respire et ses trois
+  étapes. Android devient la référence de l'iPhone, avec les composants natifs
+  d'iOS (bouton Apple, Liquid Glass).
 
 ## [0.18.0] - 2026-12-01
 

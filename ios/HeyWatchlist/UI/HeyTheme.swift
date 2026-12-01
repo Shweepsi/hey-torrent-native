@@ -11,6 +11,10 @@ enum HeyTheme {
     static let background = Color(hex: 0x0C0C0F)
     /// Violet d'appoint, pour les halos du décor de l'accueil.
     static let accent = Color(hex: 0x7C5CFF)
+    /// État « terminé » ou « disponible ».
+    static let success = Color(hex: 0x5FD49A)
+    /// Texte d'erreur.
+    static let error = Color(hex: 0xFF8A80)
 }
 
 extension Color {
