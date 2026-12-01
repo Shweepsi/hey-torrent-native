@@ -67,18 +67,42 @@ struct MainTabView: View {
             }
             .presentationDetents([.medium])
         }
-        .alert(
-            Text("watchlist.error.title"),
-            isPresented: Binding(
-                // La session expirée ramène déjà à l'accueil : pas d'alerte en plus.
-                get: { watchlist.message != nil && watchlist.message != .signedOut },
-                set: { shown in if !shown { watchlist.message = nil } }
-            ),
-            presenting: watchlist.message
-        ) { _ in
-            Button("common.ok") { watchlist.message = nil }
-        } message: { failure in
+        // Échec de la watchlist : un message bref qui disparaît seul, comme sur
+        // Android, plutôt qu'une alerte à fermer. La session expirée ramène déjà
+        // à l'accueil : rien en plus.
+        .overlay(alignment: .top) {
+            if let failure = watchlist.message, failure != .signedOut {
+                WatchlistToast(failure: failure) { watchlist.message = nil }
+                    .id(failure)
+            }
+        }
+        .animation(.snappy, value: watchlist.message)
+    }
+}
+
+/// Message bref en haut de l'écran, lu par VoiceOver, effacé après quelques secondes.
+private struct WatchlistToast: View {
+    let failure: WatchlistFailure
+    let dismiss: () -> Void
+
+    var body: some View {
+        Label {
             Text(failure.message)
+        } icon: {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(HeyTheme.error)
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .onTapGesture(perform: dismiss)
+        .task {
+            AccessibilityNotification.Announcement(String(localized: failure.message)).post()
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { dismiss() }
         }
     }
 }

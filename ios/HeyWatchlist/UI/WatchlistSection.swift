@@ -79,7 +79,7 @@ struct WatchlistSection: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("watchlist.inList").font(.headline)
-                    entry.stateText.font(.subheadline).foregroundStyle(entry.stateColor)
+                    StatePill(entry: entry)
                     if let seasons = entry.seasonsText {
                         seasons.font(.footnote).foregroundStyle(.secondary)
                     }

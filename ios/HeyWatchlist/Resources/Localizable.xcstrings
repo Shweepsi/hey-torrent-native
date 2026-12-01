@@ -193,18 +193,6 @@
         }
       }
     },
-    "common.ok" : {
-      "comment" : "Bouton qui ferme une alerte.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        }
-      }
-    },
     "common.retry" : {
       "comment" : "Bouton qui relance un chargement échoué.",
       "extractionState" : "manual",
@@ -1557,18 +1545,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce titre ne peut pas être demandé."
-          }
-        }
-      }
-    },
-    "watchlist.error.title" : {
-      "comment" : "Titre de l’alerte d’échec de la watchlist.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Watchlist"
           }
         }
       }

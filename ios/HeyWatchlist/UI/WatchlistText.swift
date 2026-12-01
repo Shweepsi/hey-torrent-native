@@ -16,13 +16,26 @@ extension WatchlistEntry {
         }
     }
 
-    /// Couleur de l'état : un repère en plus du texte, jamais seule.
+    /// Teinte de l'état, comme Android : un repère en plus du texte et de
+    /// l'icône, jamais seule.
     var stateColor: Color {
         if pending { return .secondary }
         switch state {
-        case .available: return HeyTheme.primary
-        case .refused: return .red
-        case .requested, .inProgress: return .primary
+        case .requested: return HeyTheme.primary
+        case .inProgress: return HeyTheme.warning
+        case .available: return HeyTheme.success
+        case .refused: return HeyTheme.error
+        }
+    }
+
+    /// Icône de l'état, comme Android.
+    var stateSymbol: String {
+        if pending { return "clock" }
+        switch state {
+        case .requested: return "clock"
+        case .inProgress: return "arrow.down"
+        case .available: return "checkmark"
+        case .refused: return "xmark"
         }
     }
 
@@ -39,6 +52,37 @@ extension WatchlistEntry {
         case (false, false): return Text("watchlist.seasons.many \(list)")
         case (true, true): return Text("watchlist.season.one.specials \(list)")
         case (false, true): return Text("watchlist.seasons.many.specials \(list)")
+        }
+    }
+}
+
+/// Pastille de l'état d'une demande (comme `StatePill` d'Android) : icône,
+/// texte et teinte. Fond uni, pas de verre : elle se répète dans une liste.
+struct StatePill: View {
+    let entry: WatchlistEntry
+
+    var body: some View {
+        let tint = entry.stateColor
+        Label {
+            entry.stateText.lineLimit(2)
+        } icon: {
+            Image(systemName: entry.stateSymbol).font(.caption2.weight(.bold))
+        }
+        .labelStyle(StatePillLabelStyle())
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(tint.opacity(0.14), in: Capsule())
+        .overlay { Capsule().strokeBorder(tint.opacity(0.35), lineWidth: 1) }
+    }
+}
+
+private struct StatePillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
         }
     }
 }

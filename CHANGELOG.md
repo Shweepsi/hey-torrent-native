@@ -19,6 +19,11 @@ récentes sont en tête.
   type et année pour les tendances, année ailleurs). La recherche affiche une
   liste (affiche, nom, note, début du synopsis) au lieu d'une grille. La fiche
   prend l'affiche très floutée en fond, et le fond d'écran du titre s'y efface.
+- iPhone, Watchlist et Réglages alignés sur Android : l'état d'une demande est
+  une pastille avec icône et teinte (demandée, en cours, disponible, refusée),
+  la watchlist vide montre une icône, un échec s'affiche en message bref au
+  lieu d'une alerte, Réglages montre la pastille à l'initiale et place « Choisi
+  pour toi » avant les notifications.
 
 ## [0.18.1] - 2026-12-01
 
