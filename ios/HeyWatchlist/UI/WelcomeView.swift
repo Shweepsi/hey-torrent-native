@@ -18,9 +18,7 @@ struct WelcomeView: View {
             ScrollView {
                 GlassEffectContainer(spacing: 12) {
                     VStack(alignment: .leading, spacing: 24) {
-                        Text("app.name")
-                            .font(.largeTitle.bold())
-                            .accessibilityAddTraits(.isHeader)
+                        Wordmark()
                         VStack(alignment: .leading, spacing: 16) {
                             signInButtons
                             if let failure = state.failure {
@@ -144,5 +142,35 @@ private struct DemoCodeSheet: View {
     private func submit() {
         guard !state.busy, !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task { await model.signIn(demoCode: code) }
+    }
+}
+
+/// Titre de l'accueil : l'icône de l'app puis son nom, « Hey » dans le bleu de
+/// l'icône et la suite dans la couleur du texte (comme sur Android). Police
+/// Plus Jakarta Sans ExtraBold (licence OFL, `Resources/Fonts`).
+private struct Wordmark: View {
+    private static let prefix = "Hey"
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image("BrandMark")
+                .resizable()
+                .frame(width: 44, height: 44)
+                .clipShape(.rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.custom("PlusJakartaSans-ExtraBold", size: 34, relativeTo: .largeTitle))
+                .tracking(-0.7)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var name: AttributedString {
+        var text = AttributedString(localized: "app.name")
+        if let range = text.range(of: Self.prefix), range.lowerBound == text.startIndex {
+            text[range].foregroundColor = HeyTheme.primary
+        }
+        return text
     }
 }
