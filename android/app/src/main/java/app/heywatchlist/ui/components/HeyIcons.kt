@@ -288,6 +288,20 @@ object HeyIcons {
         }
     }
 
+    /** Admin : les statistiques. */
+    val Chart: ImageVector by lazy {
+        stroked("Chart") {
+            moveTo(4f, 20f)
+            lineTo(20f, 20f)
+            moveTo(7f, 16.5f)
+            lineTo(7f, 12f)
+            moveTo(12f, 16.5f)
+            lineTo(12f, 6f)
+            moveTo(17f, 16.5f)
+            lineTo(17f, 9.5f)
+        }
+    }
+
     /** Cercle complet de centre ([cx], [cy]) et de rayon [r], en deux demi-arcs. */
     private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
         moveTo(cx + r, cy)

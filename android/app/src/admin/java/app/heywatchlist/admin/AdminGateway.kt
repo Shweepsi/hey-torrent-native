@@ -3,6 +3,7 @@ package app.heywatchlist.admin
 import androidx.annotation.StringRes
 import app.heywatchlist.R
 import uniffi.heywatchlist_core.AdminRequest
+import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.AutomationStatus
 import uniffi.heywatchlist_core.ClearedRequests
@@ -17,6 +18,7 @@ import uniffi.heywatchlist_core.RequestFilter
 import uniffi.heywatchlist_core.SearchOutcome
 import uniffi.heywatchlist_core.SearchQuery
 import uniffi.heywatchlist_core.ServerSettings
+import uniffi.heywatchlist_core.ServiceHealth
 import uniffi.heywatchlist_core.SourceFailure
 import uniffi.heywatchlist_core.SourceReport
 import uniffi.heywatchlist_core.TorznabSource
@@ -85,6 +87,12 @@ interface AdminGateway {
 
     /** Recherche automatique et lecture de Plex, vues du serveur. */
     suspend fun automationStatus(): AutomationStatus
+
+    /** Écran Statistiques : chiffres du serveur et état des services qu'il voit. */
+    suspend fun stats(): AdminStats
+
+    /** qBittorrent testé d'ici avec les réglages enregistrés ; jamais d'échec. */
+    suspend fun qbitHealth(): ServiceHealth
 
     /** Test de Plex depuis le serveur ; nombre de bibliothèques films et séries. */
     suspend fun testPlex(settings: PlexSettings): Int

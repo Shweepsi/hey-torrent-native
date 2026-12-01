@@ -961,6 +961,42 @@
         }
       }
     },
+    "push_service_assistant_down" : {
+      "comment" : "Corps d’une notification pour l’administrateur : un service est en panne ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude refuse la clé d’API : la recherche automatique est arrêtée. Vérifie la clé dans l’espace admin, onglet Serveurs."
+          }
+        }
+      }
+    },
+    "push_service_plex_down" : {
+      "comment" : "Corps d’une notification pour l’administrateur : un service est en panne ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plex ne répond plus depuis 2 heures. Détails dans l’espace admin, onglet Stats."
+          }
+        }
+      }
+    },
+    "push_service_sources_down" : {
+      "comment" : "Corps d’une notification pour l’administrateur : un service est en panne ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune source ne répond à la recherche automatique depuis 2 heures. Détails dans l’espace admin, onglet Stats."
+          }
+        }
+      }
+    },
     "rating.outOfTen %@" : {
       "comment" : "Note sur 10 (« 7,5 / 10 »).",
       "extractionState" : "manual",

@@ -6,6 +6,7 @@
  * Anthropic, avec la clé de l'administrateur ; elle n'est ni gardée ni
  * journalisée. Chaque compte a droit à `MAX_ASKS_PER_DAY` recherches par jour.
  */
+import { aiMeter } from "./aiusage";
 import { adminIds } from "./accounts";
 import { loadSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
@@ -69,7 +70,7 @@ export async function askSearch(request: Request, env: Env, fetcher: FetchLike, 
     .run();
   if (reserved.meta.changes !== 1) throw new ApiError("rate_limited");
 
-  const asked = await askTitles(settings.anthropicKey, query, fetcher);
+  const asked = await askTitles(settings.anthropicKey, query, fetcher, aiMeter(env, "ask", now));
   const found = await Promise.all(asked.map((title) => findOnTmdb(env, fetcher, title, now)));
   const seen = new Set<string>();
   const results = found.filter((title): title is Title => {

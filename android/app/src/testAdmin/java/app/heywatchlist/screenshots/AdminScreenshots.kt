@@ -20,8 +20,11 @@ import app.heywatchlist.admin.RequestsScreen
 import app.heywatchlist.admin.RequestsViewModel
 import app.heywatchlist.admin.ServersScreen
 import app.heywatchlist.admin.ServersViewModel
+import app.heywatchlist.admin.StatsScreen
+import app.heywatchlist.admin.StatsViewModel
 import app.heywatchlist.admin.release
 import app.heywatchlist.admin.request
+import app.heywatchlist.admin.sampleStats
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -114,6 +117,15 @@ class AdminScreenshots {
         val model = ServersViewModel(gateway)
         Screenshots.capture(rule, "22-admin-serveurs") {
             AdminTabs(AdminTab.Servers) { ServersScreen(viewModel = model) }
+        }
+    }
+
+    @Test
+    fun stats() {
+        gateway.statsResult = Result.success(sampleStats())
+        val model = StatsViewModel(gateway)
+        Screenshots.capture(rule, "24-admin-stats") {
+            AdminTabs(AdminTab.Stats) { StatsScreen(viewModel = model) }
         }
     }
 

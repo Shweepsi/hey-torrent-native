@@ -7,6 +7,7 @@
 //! - [`settings`] : réglages des serveurs ;
 //! - [`worker`] : routes d'administration du Worker (demandes, réglages
 //!   chiffrés, accès des comptes) ;
+//! - [`stats`] : statistiques et état des services ;
 //! - [`space`] : l'objet exposé à l'app, qui relie le tout.
 
 mod qbittorrent;
@@ -15,6 +16,7 @@ mod scoring;
 mod search;
 mod settings;
 mod space;
+mod stats;
 mod text;
 mod torznab;
 mod worker;

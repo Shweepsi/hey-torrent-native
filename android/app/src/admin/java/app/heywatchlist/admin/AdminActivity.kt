@@ -63,6 +63,7 @@ internal enum class AdminTab(@param:StringRes val labelRes: Int, val icon: Image
     Downloads(R.string.admin_tab_downloads, HeyIcons.Download),
     Servers(R.string.admin_tab_servers, HeyIcons.Server),
     Access(R.string.admin_tab_access, HeyIcons.People),
+    Stats(R.string.admin_tab_stats, HeyIcons.Chart),
 }
 
 @Composable
@@ -106,6 +107,9 @@ private fun AdminRoot(gateway: AdminGateway, onClose: () -> Unit) {
                         )
                         AdminTab.Access -> AccessScreen(
                             viewModel = viewModel(factory = remember(gateway) { AccessViewModel.factory(gateway) }),
+                        )
+                        AdminTab.Stats -> StatsScreen(
+                            viewModel = viewModel(factory = remember(gateway) { StatsViewModel.factory(gateway) }),
                         )
                     }
                 }

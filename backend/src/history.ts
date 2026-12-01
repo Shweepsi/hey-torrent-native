@@ -18,6 +18,7 @@
  *
  * Aucun titre ni nom de compte n'est journalisé.
  */
+import { aiMeter } from "./aiusage";
 import { findUser, publicUser } from "./accounts";
 import type { PlexConnection, WorkerSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
@@ -259,6 +260,7 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
             candidats: candidates.flatMap((title) => tasteTitle(title, title.media_type, title.id) ?? []),
           },
           fetcher,
+          aiMeter(env, "picks", now),
         );
   const titles = chosen.flatMap((id) => byId.get(id) ?? []).slice(0, MAX_PICKS);
   if (titles.length === 0) {

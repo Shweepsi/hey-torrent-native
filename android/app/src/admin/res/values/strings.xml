@@ -11,6 +11,7 @@
     <string name="admin_tab_downloads">Suivi</string>
     <string name="admin_tab_servers">Serveurs</string>
     <string name="admin_tab_access">Accès</string>
+    <string name="admin_tab_stats">Stats</string>
     <string name="admin_close">Fermer l’espace admin</string>
     <string name="admin_cancel">Annuler</string>
     <string name="admin_working">Un instant…</string>
@@ -344,4 +345,65 @@
     <string name="admin_candidate_found">Version trouvée automatiquement : %1$s</string>
     <string name="admin_candidate_badge">Version trouvée</string>
     <string name="admin_candidate_waiting">En attente d’une version</string>
+
+    <!-- Statistiques -->
+    <string name="admin_stats_title">Statistiques</string>
+    <string name="admin_stats_services">Services</string>
+    <string name="admin_stats_service_plex">Plex</string>
+    <string name="admin_stats_service_qbit">qBittorrent</string>
+    <string name="admin_stats_service_sources">Sources de la recherche automatique</string>
+    <string name="admin_stats_service_assistant">Claude</string>
+    <string name="admin_stats_service_tasks">Tâche horaire du serveur</string>
+    <string name="admin_stats_service_since">En panne depuis le %1$s</string>
+    <string name="admin_stats_service_checked">Vérifié le %1$s</string>
+    <string name="admin_stats_service_off_detail">Pas réglé dans Serveurs</string>
+    <string name="admin_stats_state_ok">OK</string>
+    <string name="admin_stats_state_warning">En partie</string>
+    <string name="admin_stats_state_down">En panne</string>
+    <string name="admin_stats_state_unknown">Pas encore vu</string>
+    <string name="admin_stats_state_off">Éteint</string>
+    <string name="admin_stats_period_30_days">30 jours</string>
+    <string name="admin_stats_period_all_time">Depuis le début</string>
+    <string name="admin_stats_requests">Demandes</string>
+    <string name="admin_stats_added">ajoutées</string>
+    <string name="admin_stats_available">arrivées sur Plex</string>
+    <string name="admin_stats_median_delay">délai médian</string>
+    <string name="admin_stats_movies">films</string>
+    <string name="admin_stats_series">séries</string>
+    <string name="admin_stats_refused">refusées</string>
+    <string name="admin_stats_none">–</string>
+    <string name="admin_stats_delay_under_hour">&lt; 1 h</string>
+    <string name="admin_stats_delay_hours">%1$d h</string>
+    <string name="admin_stats_delay_days">%1$d j</string>
+    <string name="admin_stats_top">Les plus suivis</string>
+    <string name="admin_stats_top_none">Aucun titre ajouté sur la période.</string>
+    <string name="admin_stats_title_year">%1$s (%2$d)</string>
+    <plurals name="admin_stats_followers">
+        <item quantity="one">%1$d pers.</item>
+        <item quantity="other">%1$d pers.</item>
+    </plurals>
+    <string name="admin_stats_queue">File d’attente</string>
+    <string name="admin_stats_waiting">en attente</string>
+    <string name="admin_stats_in_progress">en téléchargement</string>
+    <string name="admin_stats_waiting_long">depuis plus de 3 semaines</string>
+    <string name="admin_stats_without_release">sans version trouvée</string>
+    <string name="admin_stats_search_failed">recherche impossible</string>
+    <string name="admin_stats_circle">Cercle</string>
+    <string name="admin_stats_members">membres</string>
+    <string name="admin_stats_active_7_days">actifs sur 7 jours</string>
+    <string name="admin_stats_active_30_days">actifs sur 30 jours</string>
+    <string name="admin_stats_new_30_days">nouveaux sur 30 jours</string>
+    <string name="admin_stats_pending">accès en attente</string>
+    <string name="admin_stats_platforms">Android · iPhone</string>
+    <string name="admin_stats_platforms_value">%1$d · %2$d</string>
+    <string name="admin_stats_ai">Claude ce mois-ci</string>
+    <string name="admin_stats_cost">%1$s $</string>
+    <plurals name="admin_stats_ai_calls">
+        <item quantity="one">%1$d appel</item>
+        <item quantity="other">%1$d appels</item>
+    </plurals>
+    <string name="admin_stats_ai_recommend">Choix des versions</string>
+    <string name="admin_stats_ai_picks">« Choisi pour toi »</string>
+    <string name="admin_stats_ai_ask">Recherche avec l’IA</string>
+    <string name="admin_stats_ai_note">Estimation au tarif public de Claude, mois en temps universel. Le montant exact est sur la console Anthropic.</string>
 </resources>

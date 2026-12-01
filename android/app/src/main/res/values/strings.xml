@@ -202,6 +202,9 @@
     <string name="push_access_request">Nouvelle demande d’accès à valider.</string>
     <string name="push_access_request_named">%1$s demande l’accès à HeyWatchlist.</string>
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
+    <string name="push_service_plex_down">Plex ne répond plus depuis 2 heures. Détails dans l’espace admin, onglet Stats.</string>
+    <string name="push_service_sources_down">Aucune source ne répond à la recherche automatique depuis 2 heures. Détails dans l’espace admin, onglet Stats.</string>
+    <string name="push_service_assistant_down">Claude refuse la clé d’API : la recherche automatique est arrêtée. Vérifie la clé dans l’espace admin, onglet Serveurs.</string>
 
     <string name="settings_ai_title">Choisi pour toi</string>
     <string name="settings_ai_body">Chaque jour, l’IA vous propose des titres selon vos goûts.</string>
