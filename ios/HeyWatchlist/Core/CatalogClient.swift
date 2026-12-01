@@ -146,6 +146,14 @@ protocol CatalogClient: Sendable {
     /// Une page d'une rangée de Découvrir (pages à partir de 1).
     func shelf(_ shelf: DiscoverShelf, page: Int) async throws -> TitleList
     func genres(of kind: TitleKind) async throws -> [TitleGenre]
+    /// Première page d'une rangée telle qu'elle est gardée sur l'appareil, sans
+    /// réseau : affichée tout de suite, puis remplacée par `shelf(_:page:)`.
+    /// `nil` : rien de gardé. Jamais d'échec.
+    func keptShelf(_ shelf: DiscoverShelf) async -> TitleList?
+    /// Comme `keptShelf`, pour les genres.
+    func keptGenres(of kind: TitleKind) async -> [TitleGenre]?
+    /// Comme `keptShelf`, pour la rangée « Arrivé récemment sur Plex ».
+    func keptRecentlyOnPlex() async -> TitleList?
     /// Titres d'un genre, du plus populaire au moins populaire. `genre` est
     /// toujours un identifiant de genre de *film* (`genres(of: .movie)`) : pour
     /// les séries, le cœur le traduit, et un genre sans équivalent chez les

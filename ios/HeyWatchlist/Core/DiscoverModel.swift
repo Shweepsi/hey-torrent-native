@@ -6,6 +6,9 @@ import Observation
 /// autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
 /// Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Le modèle vit aussi longtemps que les onglets, donc les données
 /// survivent au changement d'onglet.
+///
+/// À l'ouverture, ce que l'appareil a gardé de la dernière fois s'affiche tout
+/// de suite ; la lecture du serveur le remplace ensuite, sans squelette.
 @MainActor
 @Observable
 final class DiscoverModel {
@@ -87,6 +90,10 @@ final class DiscoverModel {
     }
 
     private func load(_ row: PersonalRow) async {
+        if row == .recentlyOnPlex, personal[row] == nil,
+           let kept = await client.keptRecentlyOnPlex(), personal[row] == nil {
+            personal[row] = kept.items
+        }
         // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
         if let list = try? await client.personal(row) {
             personal[row] = list.items
@@ -95,6 +102,10 @@ final class DiscoverModel {
     }
 
     private func load(_ shelf: DiscoverShelf) async {
+        if shelves[shelf]?.value == nil,
+           let kept = await client.keptShelf(shelf), shelves[shelf]?.value == nil {
+            shelves[shelf] = .loaded(kept)
+        }
         do {
             shelves[shelf] = .loaded(try await client.shelf(shelf, page: 1))
         } catch {
@@ -106,6 +117,10 @@ final class DiscoverModel {
     }
 
     private func loadGenres() async {
+        if genres.value == nil,
+           let kept = await client.keptGenres(of: .movie), genres.value == nil {
+            genres = .loaded(kept)
+        }
         do {
             genres = .loaded(try await client.genres(of: .movie))
         } catch {

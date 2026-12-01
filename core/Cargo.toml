@@ -22,7 +22,9 @@ base64 = "0.23.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"], optional = true }
 getrandom = "0.4.3"
 # HTTPS par rustls ; pas de TLS du système (voir `api::http_client`).
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "form", "rustls"] }
+# `http2` : toutes les lectures d'un écran passent par une seule connexion ;
+# `gzip` et `brotli` : le Worker répond en JSON compressé.
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "form", "rustls", "http2", "gzip", "brotli"] }
 roxmltree = { version = "0.21.2", optional = true }
 # Cache hors ligne du catalogue. SQLite est compilé avec la bibliothèque
 # (`bundled`) : aucune dépendance au SQLite du système, identique sur iOS et Android.

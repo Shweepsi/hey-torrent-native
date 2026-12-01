@@ -5,6 +5,21 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.18.0] - 2026-12-01
+
+### Modifié
+
+- Découvrir s'ouvre tout de suite (iPhone et Android) : les rangées, les genres
+  et « Arrivé récemment sur Plex » s'affichent d'abord tels que l'appareil les
+  a gardés de la dernière fois, puis la lecture du serveur les met à jour, sans
+  squelette. Avant, l'app attendait le serveur dès que la copie avait plus de
+  5 minutes. « Pour toi » n'est jamais gardé sur l'appareil et arrive comme
+  avant. Tirer pour rafraîchir ne change pas.
+- Cœur : les réponses du serveur sont demandées compressées (gzip, brotli) et
+  toutes les lectures passent par une seule connexion (HTTP/2) au lieu d'une
+  connexion par lecture. Moins de données et un lancement plus rapide, sans
+  changement à l'écran.
+
 ## [0.17.7] - 2026-11-30
 
 ### Modifié

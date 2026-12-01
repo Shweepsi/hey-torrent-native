@@ -158,4 +158,52 @@ struct DiscoverModelTests {
         await model.refresh()
         #expect(model.isStale)
     }
+
+    @Test func whatTheDeviceKeptShowsAtOnceThenIsReplacedByTheRead() async {
+        let client = FakeCatalogClient()
+        let gate = Gate()
+        await client.set(kept: .sample([1, 2]), for: .trending)
+        await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
+        await client.set(keptRecentlyOnPlex: .sample([3]))
+        await client.set(shelf: { _, _ in
+            await gate.wait()
+            return .sample([9])
+        })
+        await client.set(personal: { _ in
+            await gate.wait()
+            return .sample([4])
+        })
+        let model = DiscoverModel(client: client)
+        let loading = Task { await model.start() }
+
+        // Le serveur n'a pas encore répondu : la copie gardée est déjà là.
+        while model.state(of: .trending).value == nil || model.personal[.recentlyOnPlex] == nil {
+            await Task.yield()
+        }
+        #expect(model.state(of: .trending).value?.ids == [1, 2])
+        #expect(!model.isStale)
+        #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [3])
+        // Une rangée sans copie gardée attend sa lecture.
+        #expect(model.state(of: .popularMovies) == .loading)
+
+        await gate.open()
+        await loading.value
+        #expect(model.state(of: .trending).value?.ids == [9])
+        #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [4])
+        #expect(model.genres.value?.map(\.name) == ["Action", "Comédie"])
+    }
+
+    @Test func whatTheDeviceKeptStaysWhenTheReadFails() async {
+        let client = FakeCatalogClient()
+        await client.set(kept: .sample([1]), for: .trending)
+        await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
+        await client.set(shelf: { _, _ in throw CatalogFailure.server })
+        await client.set(genres: .failure(.server))
+        let model = DiscoverModel(client: client)
+        await model.start()
+        #expect(model.state(of: .trending).value?.ids == [1])
+        #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
+        // Sans copie gardée, l'échec s'affiche comme avant.
+        #expect(model.state(of: .upcoming) == .failed(.server))
+    }
 }

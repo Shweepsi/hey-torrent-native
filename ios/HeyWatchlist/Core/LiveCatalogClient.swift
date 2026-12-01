@@ -72,6 +72,27 @@ actor LiveCatalogClient: CatalogClient {
         try await call { try await $0.genres(mediaType: kind.core).map(TitleGenre.init(core:)) }
     }
 
+    func keptShelf(_ shelf: DiscoverShelf) async -> TitleList? {
+        guard let catalog = try? await core(),
+              let page = await catalog.cachedShelf(shelf: shelf.core)
+        else { return nil }
+        return TitleList(core: page)
+    }
+
+    func keptGenres(of kind: TitleKind) async -> [TitleGenre]? {
+        guard let catalog = try? await core(),
+              let genres = await catalog.cachedGenres(mediaType: kind.core)
+        else { return nil }
+        return genres.map(TitleGenre.init(core:))
+    }
+
+    func keptRecentlyOnPlex() async -> TitleList? {
+        guard let catalog = try? await core(),
+              let page = await catalog.cachedRecentlyAdded()
+        else { return nil }
+        return TitleList(core: page)
+    }
+
     func titles(of kind: TitleKind, genre: Int, page: Int) async throws -> TitleList {
         try await call {
             try await TitleList(core: $0.byGenre(
