@@ -188,6 +188,28 @@ struct PosterCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Appui long, comme partout sur iOS : aperçu de l'affiche et raccourcis de la
+        // watchlist. Une série se demande depuis sa fiche (choix des saisons).
+        .contextMenu {
+            if let watchlist {
+                if watchlist.entry(for: title.ref) != nil {
+                    Button(role: .destructive) {
+                        Task { await watchlist.remove(title.ref) }
+                    } label: {
+                        Label("watchlist.remove", systemImage: "minus.circle")
+                    }
+                } else if title.kind == .movie && !title.onPlex {
+                    Button {
+                        Task { await watchlist.add(title, seasons: nil) }
+                    } label: {
+                        Label("watchlist.add", systemImage: "plus")
+                    }
+                }
+            }
+        } preview: {
+            PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting)
+                .frame(width: 240)
+        }
         // L'affiche est muette pour VoiceOver : la présence sur Plex se dit ici.
         .accessibilityValue(title.onPlex ? Text("badge.onPlex") : waiting ? Text("badge.waiting") : Text(verbatim: ""))
     }

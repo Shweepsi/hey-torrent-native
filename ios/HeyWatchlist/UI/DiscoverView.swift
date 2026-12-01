@@ -143,7 +143,7 @@ private struct GenrePills: View {
                         Text(verbatim: genre.name)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 20)
                             .frame(minHeight: 44)
                             .background(HeyTheme.fill, in: Capsule())
                             .overlay { Capsule().strokeBorder(HeyTheme.stroke, lineWidth: 1) }

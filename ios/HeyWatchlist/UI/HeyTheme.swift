@@ -19,11 +19,15 @@ enum HeyTheme {
     static let warning = Color(light: 0x8A5300, dark: 0xF2B65A)
     /// Texte d'erreur.
     static let error = Color(light: 0xB3261E, dark: 0xFF8A80)
-    /// Aplat discret (cartes, pastilles, image absente), sans verre : il se
-    /// répète dans des listes qui défilent.
-    static let fill = Color(light: 0x121317, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.08)
-    /// Filet autour d'une affiche ou d'une carte.
-    static let stroke = Color(light: 0x121317, lightAlpha: 0.12, dark: 0xFFFFFF, darkAlpha: 0.16)
+    /// Aplat des cartes et pastilles (`glassFill` d'Android, sans flou) : il
+    /// se répète dans des listes qui défilent.
+    static let fill = Color(light: 0xFFFFFF, lightAlpha: 0.55, dark: 0xFFFFFF, darkAlpha: 0.09)
+    /// Filet autour d'une affiche, d'une carte ou d'une pastille (`glassBorder`).
+    static let stroke = Color(light: 0x121317, lightAlpha: 0.12, dark: 0xFFFFFF, darkAlpha: 0.2)
+    /// Dégradé et texte posés sur une image : sombres dans les deux thèmes,
+    /// comme Android (`Scrim.kt`), pour que le texte reste lisible.
+    static let scrim = Color(hex: 0x0C0C0F)
+    static let onScrim = Color(hex: 0xF5F5F8)
 }
 
 extension Color {
