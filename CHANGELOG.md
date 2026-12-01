@@ -16,7 +16,8 @@ récentes sont en tête.
   le cercle (membres actifs sur 7 et 30 jours, Android et iPhone) et le coût
   estimé de Claude du mois, par usage. Le Worker le calcule à la demande
   (`GET /v1/admin/stats`) avec ce qu'il garde déjà ; le cœur le lit avec
-  tolérance et teste qBittorrent depuis le téléphone.
+  tolérance. qBittorrent est testé depuis le téléphone à part, pour qu'un
+  qBittorrent injoignable ne retarde pas le reste de l'écran.
 - Notification à l'administrateur quand Plex ou les sources ne répondent plus
   depuis 2 heures, ou quand Claude refuse la clé d'API : une seule par panne.
 - Le Worker compte les jetons de chaque réponse de Claude (recommandation,
@@ -32,6 +33,7 @@ récentes sont en tête.
   d'ajouter le titre à sa watchlist, et donc d'être prévenu de son arrivée
   sur Plex. `GET /v1/library` ne rend plus `waiting`, le cœur ne marque plus
   les titres attendus. Les pastilles du carrousel restent.
+
 ## [0.20.1] - 2026-12-01
 
 ### Modifié

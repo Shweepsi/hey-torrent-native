@@ -25,6 +25,7 @@ class StatsViewModelTest {
         assertFalse(state.loading)
         assertNull(state.failure)
         assertEquals(4u, state.periodStats?.added)
+        assertEquals(gateway.qbitHealth, state.qbit)
         model.selectPeriod(StatsPeriod.AllTime)
         assertEquals(42u, model.uiState.value.periodStats?.added)
     }

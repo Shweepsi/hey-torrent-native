@@ -25,6 +25,7 @@ import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPullToRefresh
 import app.heywatchlist.ui.components.HeySegmented
+import app.heywatchlist.ui.components.HeySpinner
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
@@ -67,7 +68,7 @@ fun StatsScreen(viewModel: StatsViewModel) {
                 }
                 if (stats != null) {
                     item { StatsSection(stringResource(R.string.admin_stats_services)) }
-                    item(key = "services") { Services(stats.services) }
+                    item(key = "services") { Services(stats.services, state.qbit) }
                     item(key = "period") {
                         HeySegmented(
                             options = listOf(
@@ -128,20 +129,24 @@ private fun Figures(vararg figures: Pair<String, String>) {
     }
 }
 
+/** Services du serveur, avec qBittorrent juste après Plex ; `qbit` nul : test en cours. */
 @Composable
-private fun Services(services: List<ServiceHealth>) {
+private fun Services(services: List<ServiceHealth>, qbit: ServiceHealth?) {
+    val afterPlex = services.indexOfFirst { it.service == MonitoredService.PLEX } + 1
+    val rows: List<ServiceHealth?> = services.take(afterPlex) + listOf(qbit) + services.drop(afterPlex)
     ServiceGroup {
-        services.forEachIndexed { index, health ->
+        rows.forEachIndexed { index, health ->
             if (index > 0) RowDivider()
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                IconBadge(serviceIcon(health.service))
+                val service = health?.service ?: MonitoredService.QBITTORRENT
+                IconBadge(serviceIcon(service))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    HeyText(text = serviceName(health.service), style = HeyTheme.typography.label, maxLines = 1)
-                    serviceDetail(health)?.let {
+                    HeyText(text = serviceName(service), style = HeyTheme.typography.label, maxLines = 1)
+                    health?.let { serviceDetail(it) }?.let {
                         HeyText(
                             text = it,
                             style = HeyTheme.typography.caption,
@@ -151,7 +156,7 @@ private fun Services(services: List<ServiceHealth>) {
                         )
                     }
                 }
-                ServicePill(health.state)
+                if (health == null) HeySpinner(description = stringResource(R.string.admin_testing)) else ServicePill(health.state)
             }
         }
     }

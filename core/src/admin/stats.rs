@@ -99,7 +99,7 @@ pub struct AiCost {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum MonitoredService {
     Plex,
-    /// Testé depuis le téléphone à la lecture des statistiques.
+    /// Testé depuis le téléphone (`AdminSpace::qbit_health`), jamais rendu par le Worker.
     Qbittorrent,
     /// Sources de la recherche automatique, vues depuis le Worker.
     Sources,
@@ -314,17 +314,6 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<AdminStats, AdminError> {
     })
 }
 
-/// Ajoute l'état de qBittorrent, testé depuis le téléphone, juste après Plex.
-pub(crate) fn with_qbittorrent(mut stats: AdminStats, qbit: ServiceHealth) -> AdminStats {
-    let at = stats
-        .services
-        .iter()
-        .position(|s| s.service == MonitoredService::Plex)
-        .map_or(0, |index| index + 1);
-    stats.services.insert(at, qbit);
-    stats
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,30 +370,5 @@ mod tests {
     fn a_body_without_date_is_unexpected() {
         assert!(matches!(parse(b"{}"), Err(AdminError::Unexpected)));
         assert!(matches!(parse(b"<html>"), Err(AdminError::Unexpected)));
-    }
-
-    #[test]
-    fn qbittorrent_goes_right_after_plex() {
-        let health = |service| ServiceHealth {
-            service,
-            state: ServiceState::Ok,
-            since: None,
-            checked_at: None,
-        };
-        let stats = parse(
-            br#"{"generated_at": 1, "services": [
-            {"service": "plex", "state": "ok"}, {"service": "tasks", "state": "ok"}]}"#,
-        )
-        .unwrap();
-        let stats = with_qbittorrent(stats, health(MonitoredService::Qbittorrent));
-        let order: Vec<_> = stats.services.iter().map(|s| s.service).collect();
-        assert_eq!(
-            order,
-            vec![
-                MonitoredService::Plex,
-                MonitoredService::Qbittorrent,
-                MonitoredService::Tasks
-            ]
-        );
     }
 }

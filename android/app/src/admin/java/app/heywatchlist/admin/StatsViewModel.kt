@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.PeriodStats
+import uniffi.heywatchlist_core.ServiceHealth
 
 /** Période des chiffres de demandes. */
 enum class StatsPeriod { Last30Days, AllTime }
@@ -21,6 +22,8 @@ data class StatsUiState(
     val loading: Boolean = true,
     val failure: AdminFailure? = null,
     val period: StatsPeriod = StatsPeriod.Last30Days,
+    /** qBittorrent, testé à part ; `null` pendant le test. */
+    val qbit: ServiceHealth? = null,
 ) {
     /** Demandes de la période choisie. */
     val periodStats: PeriodStats?
@@ -36,11 +39,15 @@ class StatsViewModel(private val gateway: AdminGateway) : ViewModel() {
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
 
     fun refresh() {
-        _uiState.update { it.copy(loading = true, failure = null) }
+        _uiState.update { it.copy(loading = true, failure = null, qbit = null) }
         viewModelScope.launch {
             attemptAdmin { gateway.stats() }
                 .onSuccess { stats -> _uiState.update { it.copy(stats = stats, loading = false) } }
                 .onFailure { error -> _uiState.update { it.copy(loading = false, failure = error.adminFailure) } }
+        }
+        // En parallèle : un qBittorrent injoignable ne retarde pas le reste de l'écran.
+        viewModelScope.launch {
+            attemptAdmin { gateway.qbitHealth() }.onSuccess { health -> _uiState.update { it.copy(qbit = health) } }
         }
     }
 
