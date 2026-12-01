@@ -57,8 +57,13 @@ le chat ni par un fichier du dépôt.
    clé **APNs** (guides du kit). Sans elles, la connexion Apple et les
    notifications ne marchent pas, et Apple refusera l'app.
 2. App Store Connect > HeyWatchlist > **TestFlight** > Test interne > **+** :
-   groupe « Moi », y ajouter son compte et le dernier build. Installer l'app
-   **TestFlight** sur l'iPhone, puis HeyWatchlist.
+   un groupe, ses testeurs et le dernier build. Installer l'app
+   **TestFlight** sur l'iPhone, puis HeyWatchlist. TestFlight n'existe pas sur
+   Windows : l'administrateur n'ayant pas d'iPhone, un proche teste à sa place,
+   invité d'abord comme utilisateur App Store Connect (Utilisateurs et accès,
+   rôle **Marketing**, le plus limité parmi ceux qui peuvent être testeurs
+   internes ; accès à HeyWatchlist seule). Pas de revue Apple pour les
+   testeurs internes.
 3. Essayer : connexion Apple et connexion Google (un nouveau compte attend
    ta validation dans l'onglet Accès de l'APK admin),
    Découvrir, ajout à la watchlist,
@@ -71,18 +76,33 @@ App Store Connect > HeyWatchlist > **Distribution** :
 - Textes : voir « Textes des fiches » plus bas. Catégorie : Divertissement.
 - URL de la politique de confidentialité : `…/confidentialite`.
 - **Confidentialité de l'app** : voir « Réponses de confidentialité ».
-- Classification par âge : répondre au questionnaire (affiches et
-  bandes-annonces de films, pas de contenu généré partagé entre utilisateurs,
-  pas de discussion, pas d'achat).
-- Prix : gratuit. Disponibilité : France (et les pays du cercle).
-- **Captures** : 3 à 10 captures iPhone au format 6,9 pouces (1320 × 2868) ou
-  6,5 pouces (1284 × 2778). Un iPhone « Pro Max » ou « Plus » les fait
-  directement ; avec un autre modèle, il faudra les produire autrement (à
-  préparer avec Claude).
-- Informations pour la revue : voir « Notes de revue ».
+- Classification par âge : répondre au questionnaire, puis **remplacer par
+  12+** (le calcul donne 4+, mais l'app montre affiches et bandes-annonces de
+  films pour adultes).
+- Prix : gratuit. Disponibilité : **France seulement** (et les pays du cercle) ;
+  la Chine continentale exige des dossiers (évaluation de sécurité, contenu
+  généré par IA) qui bloquent l'envoi en revue.
+- **Confidentialité de l'app** : après les réponses, cliquer sur **Publier**,
+  sinon l'envoi est refusé.
+- **Captures** : depuis fin 2026, la page demande l'« iPhone avec Dynamic Island
+  (écran moyen) », 6,1 / 6,3 pouces : 1206 × 2622 ou 1179 × 2556. Fichiers
+  prêts dans `store-captures/app-store-6.3/` (dossier du projet), réduits
+  depuis les 1320 × 2868. L'encadré « En-tête et résultats de recherche »
+  (paysage) est facultatif.
+- Version : le même numéro que le build (ex. `0.17.7`), sinon le build
+  n'apparaît pas. Chiffrement : aucun algorithme hors HTTPS standard.
+- Informations pour la revue : **décocher « Connexion requise »** (sinon
+  identifiant obligatoire), texte et code dans Notes : voir « Notes de revue ».
 - Build : celui vérifié sur TestFlight.
 
 ### 4. iPhone : revue puis distribution non répertoriée
+
+**Le 2026-12-01**, la 0.17.7 (build 160) a été envoyée en revue, publication
+manuelle. Le propriétaire a choisi de **tenter d'abord la publication
+publique** (répertoriée), sans demande « non répertoriée ». Si Apple refuse
+parce que l'app est réservée à un cercle : même build en non répertorié
+(étapes ci-dessous), et plus tard la version ouverte à tous (plan :
+<https://claude.ai/artifact/9tDb5cVMdZC87NnPUgKMKF>).
 
 1. **Ajouter à la revue** puis **Envoyer**. Choisir une publication
    **manuelle** (pas automatique), pour que l'app ne sorte pas publique.

@@ -181,9 +181,12 @@ Choix du 2026-11-27 : App Store non répertorié et test fermé Google Play.
 - [x] Textes des fiches, réponses « App Privacy » et « Data safety », notes de
       revue : `docs/PUBLICATION.md`, Firebase Crashlytics (Android) déclaré.
 - [ ] `PRIVACY_CONTACT` sur le Worker (hey-kit), puis relire les deux pages.
-- [ ] Clés Sign in with Apple et APNs, essai complet sur TestFlight interne.
-- [ ] Captures iPhone 6,9 ou 6,5 pouces, fiche App Store, envoi en revue,
-      demande de distribution non répertoriée.
+- [x] Clés Sign in with Apple et APNs (hey-kit, 2026-12-01).
+- [ ] Essai complet sur TestFlight interne (un proche testeur interne).
+- [x] Captures iPhone, fiche App Store, envoi en revue de la 0.17.7
+      (2026-12-01, publication manuelle, tentative en public).
+- [ ] Réponse d'Apple ; si refus pour public restreint, demande de
+      distribution non répertoriée ; puis publication et lien.
 - [x] Compte Google Play, fiche tout public, déclarations, premier AAB à la
       main (1700), test fermé « Alpha » publié le 2026-11-30, testeurs par
       groupe Google ; empreinte de la clé de signature Google (`F3:30:…:B3`)
