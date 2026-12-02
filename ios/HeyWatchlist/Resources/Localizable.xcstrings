@@ -1,6 +1,18 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "ai.mark" : {
+      "comment" : "Libellé de l'IA : deux lettres qui remplacent toute icône d'IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IA"
+          }
+        }
+      }
+    },
     "app.name" : {
       "comment" : "Nom de l’app, en titre de l’accueil.",
       "extractionState" : "manual",

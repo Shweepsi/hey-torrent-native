@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
 import app.heywatchlist.core.Title
+import app.heywatchlist.ui.components.AiButton
 import app.heywatchlist.ui.components.ErrorPanel
 import app.heywatchlist.ui.components.FloatingHeaderLayout
 import app.heywatchlist.ui.components.GlassBar
@@ -131,8 +132,7 @@ internal fun SearchContent(
                             focusRequester = focusRequester,
                         )
                         // Recherche avec l'IA : la phrase saisie part chez Claude.
-                        HeyIconButton(
-                            icon = HeyIcons.Brain,
+                        AiButton(
                             contentDescription = stringResource(R.string.search_ask),
                             onClick = onAsk,
                             breathing = state.asked && state.state is SearchState.Loading,

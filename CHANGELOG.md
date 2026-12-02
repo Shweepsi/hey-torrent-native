@@ -9,6 +9,13 @@ récentes sont en tête.
 
 ### Modifié
 
+- **Le libellé « IA » remplace le cerveau** (choix du propriétaire) : les deux
+  lettres, en Plus Jakarta Sans ExtraBold, marquent tout ce que fait l'IA,
+  pareil sur Android et iPhone : le bouton « Demander à l'IA » de la
+  recherche, la pastille « Conseillée par Claude » d'une demande, l'assistant
+  des Serveurs et des Statistiques (APK admin). Pendant la recherche avec l'IA,
+  le libellé s'éclaircit puis se rallume, sans autre mouvement (rien sous
+  « Réduire les animations »). Plus aucune icône d'IA.
 - **Un titre déjà vu n'a plus que « Retirer »** sur sa fiche (Android et
   iPhone) : le bouton « Remettre à voir » doublait « Retirer ». Pour le remettre
   à voir, on le retire puis on le rajoute.

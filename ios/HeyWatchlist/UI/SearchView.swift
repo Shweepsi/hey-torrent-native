@@ -23,14 +23,30 @@ struct SearchView: View {
                     Button {
                         model.askAssistant()
                     } label: {
-                        // Le cerveau « respire » seulement pendant que l'IA cherche, et pas sous « Réduire les animations ».
-                        Label("search.ask", systemImage: "brain")
-                            .symbolEffect(.breathe, isActive: model.asked && model.pager.phase == .loading && !reduceMotion)
+                        aiLabel
                     }
+                    .accessibilityLabel("search.ask")
                     .disabled(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .titleDestination(client: catalog, zoom: zoom)
+        }
+    }
+
+    /// Le libellé « IA » du bouton. Il s'éclaircit et se rallume seulement pendant
+    /// que l'IA cherche, et pas sous « Réduire les animations ».
+    @ViewBuilder
+    private var aiLabel: some View {
+        let mark = Text("ai.mark")
+            .font(.custom("PlusJakartaSans-ExtraBold", size: 16, relativeTo: .body))
+        if model.asked && model.pager.phase == .loading && !reduceMotion {
+            mark.phaseAnimator([1.0, 0.55]) { view, opacity in
+                view.opacity(opacity)
+            } animation: { _ in
+                .easeInOut(duration: 1)
+            }
+        } else {
+            mark
         }
     }
 
@@ -77,7 +93,7 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if model.asked {
-                    Label("search.ask.caption", systemImage: "brain")
+                    Text("search.ask.caption")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)

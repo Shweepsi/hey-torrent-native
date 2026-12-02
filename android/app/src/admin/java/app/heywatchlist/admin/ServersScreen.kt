@@ -39,8 +39,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
+import app.heywatchlist.ui.components.AiMark
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
@@ -187,7 +189,7 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
                     ServiceRow(
                         title = stringResource(R.string.admin_assistant_title),
                         subtitle = assistantSummary(form, state.automation),
-                        badge = { IconBadge(HeyIcons.Brain) },
+                        badge = { AiBadge() },
                         status = { AssistantPill(form, state.automation) },
                         onClick = { editingKey = Editing.Assistant.key },
                     )
@@ -342,12 +344,25 @@ internal fun ServiceRow(
 
 @Composable
 internal fun IconBadge(icon: ImageVector) {
-    val colors = HeyTheme.colors
+    BadgeTile { HeyIcon(icon = icon, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 20.dp) }
+}
+
+/** La pastille de l'assistant : le libellé « IA » à la place d'une icône. */
+@Composable
+internal fun AiBadge() {
+    BadgeTile { AiMark(size = 15.sp) }
+}
+
+@Composable
+private fun BadgeTile(content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(colors.primary.copy(alpha = 0.14f)),
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(HeyTheme.colors.primary.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
-        HeyIcon(icon = icon, contentDescription = null, tint = colors.primary, iconSize = 20.dp)
+        content()
     }
 }
 

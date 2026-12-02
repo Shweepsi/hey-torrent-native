@@ -59,8 +59,8 @@ fun Modifier.pressScale(press: Press): Modifier = graphicsLayer {
 }
 
 /**
- * Le « souffle » d'une icône pendant que l'IA répond : elle gonfle et s'éclaircit
- * à peine, puis revient. Rien ne bouge quand [active] est faux ni quand les
+ * Le « souffle » du libellé « IA » pendant que l'IA répond : il s'éclaircit puis
+ * revient, sans rien d'autre. Rien ne bouge quand [active] est faux ni quand les
  * animations sont supprimées dans l'accessibilité d'Android.
  */
 @Composable
@@ -76,15 +76,9 @@ fun Modifier.breathing(active: Boolean): Modifier {
         label = "breath",
     )
     // La valeur n'est lue qu'au dessin : le souffle ne recompose rien.
-    return graphicsLayer {
-        val scale = 1f + BREATH_GROWTH * breath.value
-        scaleX = scale
-        scaleY = scale
-        alpha = 1f - BREATH_FADE * breath.value
-    }
+    return graphicsLayer { alpha = 1f - BREATH_FADE * breath.value }
 }
 
 private const val PRESSED_SCALE = 0.97f
 private const val BREATH_MILLIS = 1000
-private const val BREATH_GROWTH = 0.07f
 private const val BREATH_FADE = 0.45f

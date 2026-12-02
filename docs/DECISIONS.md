@@ -559,11 +559,12 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
 - **Notifications** (Réglages) : la carte dit si le téléphone les autorise et
   ouvre les réglages du système quand elles sont refusées. Pas de notification
   d'essai.
-- **Icône de l'IA** : le **cerveau** (choix du propriétaire, le 2026-12-02), en
-  vraie icône du système : « neurology » (Material Symbols) sur Android,
-  « brain » (SF Symbols) sur iPhone. Il « respire » seulement pendant la
-  recherche avec l'IA. Écartés : la bulle de discussion, la puce « IA » et un
-  cerveau dessiné par nous (« peu convaincant », propriétaire).
+- **Marque de l'IA** : le **libellé « IA »** (choix du propriétaire, le
+  2026-12-02), en Plus Jakarta Sans ExtraBold, identique sur Android et
+  iPhone, sans icône. Il s'éclaircit puis se rallume seulement pendant la
+  recherche avec l'IA. Écartés : l'étoile, la bulle de discussion, un cerveau
+  dessiné par nous (« peu convaincant ») et le cerveau système (« pas beau »,
+  v0.26.0, propriétaire).
 
 ## Par défaut, à confirmer par le propriétaire
 

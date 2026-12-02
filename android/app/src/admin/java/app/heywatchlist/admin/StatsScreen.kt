@@ -143,7 +143,7 @@ private fun Services(services: List<ServiceHealth>, qbit: ServiceHealth?) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val service = health?.service ?: MonitoredService.QBITTORRENT
-                IconBadge(serviceIcon(service))
+                serviceIcon(service)?.let { IconBadge(it) } ?: AiBadge()
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     HeyText(text = serviceName(service), style = HeyTheme.typography.label, maxLines = 1)
                     health?.let { serviceDetail(it) }?.let {
@@ -166,7 +166,7 @@ private fun serviceIcon(service: MonitoredService) = when (service) {
     MonitoredService.PLEX -> HeyIcons.Film
     MonitoredService.QBITTORRENT -> HeyIcons.Download
     MonitoredService.SOURCES -> HeyIcons.Search
-    MonitoredService.ASSISTANT -> HeyIcons.Brain
+    MonitoredService.ASSISTANT -> null // le libellé « IA », pas une icône
     MonitoredService.TASKS -> HeyIcons.Clock
 }
 

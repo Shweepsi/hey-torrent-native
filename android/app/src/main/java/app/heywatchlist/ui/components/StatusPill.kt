@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.heywatchlist.ui.theme.HeyTheme
 
 /** Teinte d'une [StatusPill]. */
@@ -37,7 +38,7 @@ fun StatusTone.color(): Color {
  * dans des listes.
  */
 @Composable
-fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, icon: ImageVector? = null, maxLines: Int = 1) {
+fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, icon: ImageVector? = null, maxLines: Int = 1, aiMark: Boolean = false) {
     val color = tone.color()
     val shape = HeyTheme.shapes.pill
     Row(
@@ -50,6 +51,7 @@ fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, ic
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) HeyIcon(icon = icon, contentDescription = null, tint = color, iconSize = 14.dp)
+        if (aiMark) AiMark(size = 12.sp, color = color)
         HeyText(text = text, style = HeyTheme.typography.caption, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }
