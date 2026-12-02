@@ -174,6 +174,27 @@ pub struct SeasonSummary {
     pub poster_url: Option<String>,
 }
 
+/// Plateforme où regarder un titre en France (données de JustWatch, par TMDB).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct WatchProvider {
+    pub id: u32,
+    pub name: String,
+    pub logo_url: Option<String>,
+}
+
+/// « Où regarder » un titre en France, par type d'offre ; chaque liste dans
+/// l'ordre de TMDB, sans doublon. Toutes vides : aucune offre connue en France.
+/// L'interface cite JustWatch, la source de TMDB.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct WatchOptions {
+    /// Inclus dans un abonnement.
+    pub subscription: Vec<WatchProvider>,
+    /// Gratuit, avec ou sans publicité.
+    pub free: Vec<WatchProvider>,
+    /// À louer ou à acheter.
+    pub rent_or_buy: Vec<WatchProvider>,
+}
+
 /// Fiche complète d'un film ou d'une série.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct TitleDetail {
@@ -198,6 +219,10 @@ pub struct TitleDetail {
     /// Film d'une saga : les autres films de la saga, dans l'ordre de sortie.
     /// Vide pour une série, un film hors saga ou une saga illisible.
     pub collection: Vec<TitleSummary>,
+    /// « Où regarder », pour un compte libre seulement : un compte associé
+    /// regarde sur Plex. `None` : pas de section (compte associé, ou fiche
+    /// gardée sur l'appareil d'avant les plateformes).
+    pub watch: Option<WatchOptions>,
     pub stale: bool,
 }
 
@@ -336,8 +361,10 @@ pub struct Catalog {
     library: Mutex<Option<Library>>,
 }
 
-/// Titres présents sur Plex, et l'heure (secondes Unix) où les relire.
+/// Titres présents sur Plex lus pour le compte `owner`, et l'heure (secondes
+/// Unix) où les relire.
 struct Library {
+    owner: String,
     present: Arc<HashSet<(MediaType, u64)>>,
     expires_at: i64,
 }
@@ -393,9 +420,12 @@ impl Catalog {
             .filter(|genres| !genres.is_empty())
     }
 
-    /// Comme [`Catalog::cached_shelf`], pour « Arrivé récemment ».
+    /// Comme [`Catalog::cached_shelf`], pour « Arrivé récemment » : la copie
+    /// du compte connecté, s'il est en mode Plex ; `None` sinon.
     pub async fn cached_recently_added(&self) -> Option<TitlePage> {
-        self.kept_page(RECENT_TARGET, None, Origin::Any).await
+        let owner = self.plex_owner().await?;
+        self.kept_page(&account_key(RECENT_TARGET, &owner), None, Origin::Any)
+            .await
     }
 
     /// Genres de films ou de séries, en français.
@@ -471,9 +501,10 @@ impl Catalog {
     pub async fn for_you(&self) -> Result<ForYou, CatalogError> {
         let body = self.account.get_bytes(FOR_YOU_TARGET).await?;
         let mut for_you = tmdb::decode_for_you(&body).ok_or(CatalogError::Unexpected)?;
-        if let Some(key) = self.for_you_key().await
+        if let Some(user_id) = self.account.user_id().await
             && let Some(cache) = self.cache().await
         {
+            let key = account_key(FOR_YOU_TARGET, &user_id);
             cache.put(&key, &body, unix_now());
         }
         if !for_you.page.items.is_empty() {
@@ -487,7 +518,7 @@ impl Catalog {
     /// l'affiche tout de suite ; [`Catalog::for_you`] met la copie à jour.
     /// `None` : aucun compte, rien de gardé pour lui, ou une rangée vide.
     pub async fn cached_for_you(&self) -> Option<ForYou> {
-        let key = self.for_you_key().await?;
+        let key = account_key(FOR_YOU_TARGET, &self.account.user_id().await?);
         let mut for_you = self
             .kept(&key, tmdb::decode_for_you)
             .await
@@ -528,8 +559,8 @@ impl Catalog {
     }
 
     /// Liens qui ouvrent un titre présent sur Plex. `None` si le titre n'y
-    /// est pas, si le serveur ne connaît pas encore le lien, ou en cas
-    /// d'échec : la fiche se passe alors du bouton.
+    /// est pas, si le serveur ne connaît pas encore le lien, en cas d'échec,
+    /// ou pour un compte libre (sans appel) : la fiche se passe alors du bouton.
     pub async fn plex_link(&self, media_type: MediaType, id: u64) -> Option<PlexLink> {
         #[derive(serde::Deserialize)]
         struct Wire {
@@ -540,6 +571,7 @@ impl Catalog {
         if !(1..=MAX_ID).contains(&id) {
             return None;
         }
+        self.plex_owner().await?;
         let target = format!("/v1/library/link?media_type={}&id={id}", media_type.wire());
         let bytes = self.account.get_bytes(&target).await.ok()?;
         let wire: Wire = serde_json::from_slice(&bytes).ok()?;
@@ -555,12 +587,22 @@ impl Catalog {
     }
 
     /// Derniers titres ajoutés à Plex, du plus récent au plus ancien. Une
-    /// seule page ; vide tant que la bibliothèque n'a pas été lue.
+    /// seule page ; vide tant que la bibliothèque n'a pas été lue, et toujours
+    /// vide (sans appel) pour un compte libre.
     pub async fn recently_added(&self) -> Result<TitlePage, CatalogError> {
-        self.single_page(RECENT_TARGET, Origin::Any).await
+        let Some(owner) = self.plex_owner().await else {
+            return Ok(empty_page(1, 0));
+        };
+        self.single_page(
+            RECENT_TARGET,
+            &account_key(RECENT_TARGET, &owner),
+            Origin::Any,
+        )
+        .await
     }
 
-    /// Fiche complète : casting, vidéos, titres proches, saga.
+    /// Fiche complète : casting, vidéos, titres proches, saga et, pour un
+    /// compte libre, « Où regarder ».
     pub async fn detail(
         &self,
         media_type: MediaType,
@@ -577,6 +619,10 @@ impl Catalog {
         detail.stale = stale;
         if let Some(collection_id) = decoded.collection_id {
             detail.collection = self.collection(collection_id, detail.summary.id).await;
+        }
+        if self.plex_owner().await.is_some() {
+            // Un compte associé regarde sur Plex.
+            detail.watch = None;
         }
         let library = self.library().await;
         mark(&library, std::slice::from_mut(&mut detail.summary));
@@ -620,18 +666,33 @@ impl Catalog {
             .as_ref()
     }
 
-    /// Titres présents sur Plex. Jamais d'échec : sans réponse lisible, un
-    /// ensemble vide (aucun badge), relu un peu plus tard.
+    /// Identifiant du compte connecté s'il est en mode Plex. `None` : compte
+    /// libre ou aucun compte, et alors rien de Plex (ni badge, ni « Arrivé
+    /// récemment », ni lien).
+    async fn plex_owner(&self) -> Option<String> {
+        let profile = self.account.current_user().await?;
+        profile.plex_mode.then_some(profile.id)
+    }
+
+    /// Titres présents sur Plex, pour un compte en mode Plex (sinon, sans
+    /// appel, un ensemble vide). Jamais d'échec : sans réponse lisible, un
+    /// ensemble vide (aucun badge), relu un peu plus tard. La copie gardée
+    /// sur l'appareil est propre au compte.
     async fn library(&self) -> Arc<HashSet<(MediaType, u64)>> {
+        let Some(owner) = self.plex_owner().await else {
+            return Arc::default();
+        };
         let mut slot = self.library.lock().await;
         let now = unix_now();
         if let Some(library) = slot.as_ref()
+            && library.owner == owner
             && library.expires_at > now
         {
             return library.present.clone();
         }
+        let key = account_key(LIBRARY_TARGET, &owner);
         let read = self
-            .fetch(LIBRARY_TARGET.to_owned(), true, tmdb::decode_library)
+            .fetch_keyed(LIBRARY_TARGET, Some(&key), tmdb::decode_library)
             .await;
         let (present, ttl) = match read {
             Ok((present, _)) => (present, LIBRARY_TTL),
@@ -639,6 +700,7 @@ impl Catalog {
         };
         let present = Arc::new(present);
         *slot = Some(Library {
+            owner,
             present: present.clone(),
             expires_at: now.saturating_add(ttl),
         });
@@ -669,28 +731,24 @@ impl Catalog {
         Some(page)
     }
 
-    /// Clé du « Pour toi » gardé : propre au compte, pour qu'un autre compte
-    /// connecté ensuite sur l'appareil ne voie jamais celui du précédent.
-    /// Jamais envoyée au Worker. `None` sans compte connecté.
-    async fn for_you_key(&self) -> Option<String> {
-        let user_id = self.account.user_id().await?;
-        Some(format!("{FOR_YOU_TARGET}#{user_id}"))
-    }
-
-    /// Badges « Sur Plex » d'après la bibliothèque déjà connue (en mémoire,
-    /// sinon gardée sur l'appareil), sans appel réseau.
+    /// Badges « Sur Plex » d'après la bibliothèque déjà connue du compte
+    /// connecté (en mémoire, sinon gardée sur l'appareil), sans appel réseau ;
+    /// aucun pour un compte libre.
     async fn mark_known(&self, items: &mut [TitleSummary]) {
+        let Some(owner) = self.plex_owner().await else {
+            return;
+        };
         // Sans attendre le verrou : une lecture de la bibliothèque en cours le
         // tient le temps de son appel réseau.
-        let known = self
-            .library
-            .try_lock()
-            .ok()
-            .and_then(|slot| slot.as_ref().map(|library| library.present.clone()));
+        let known = self.library.try_lock().ok().and_then(|slot| {
+            slot.as_ref()
+                .filter(|library| library.owner == owner)
+                .map(|library| library.present.clone())
+        });
         let library = match known {
             Some(present) => Some(present),
             None => self
-                .kept(LIBRARY_TARGET, tmdb::decode_library)
+                .kept(&account_key(LIBRARY_TARGET, &owner), tmdb::decode_library)
                 .await
                 .map(Arc::new),
         };
@@ -700,10 +758,15 @@ impl Catalog {
     }
 
     /// Liste d'une seule page servie par le Worker hors du relais TMDB
-    /// (« Arrivé récemment »), au format d'une page TMDB.
-    async fn single_page(&self, target: &str, origin: Origin) -> Result<TitlePage, CatalogError> {
+    /// (« Arrivé récemment »), au format d'une page TMDB, gardée sous `key`.
+    async fn single_page(
+        &self,
+        target: &str,
+        key: &str,
+        origin: Origin,
+    ) -> Result<TitlePage, CatalogError> {
         let (mut titles, stale) = self
-            .fetch(target.to_owned(), true, |body| {
+            .fetch_keyed(target, Some(key), |body| {
                 tmdb::decode_page(body, None, 1, origin)
             })
             .await?;
@@ -785,19 +848,34 @@ impl Catalog {
         cacheable: bool,
         decode: impl Fn(&[u8]) -> Option<T>,
     ) -> Result<(T, bool), CatalogError> {
-        let cache = if cacheable { self.cache().await } else { None };
-        let cached = cache.and_then(|cache| cache.get(&target));
+        let key = cacheable.then_some(target.as_str());
+        self.fetch_keyed(&target, key, decode).await
+    }
+
+    /// Comme [`Catalog::fetch`], la réponse étant gardée sous `key` (`None` :
+    /// jamais gardée) : une clé propre au compte pour ce qui en dépend.
+    async fn fetch_keyed<T>(
+        &self,
+        target: &str,
+        key: Option<&str>,
+        decode: impl Fn(&[u8]) -> Option<T>,
+    ) -> Result<(T, bool), CatalogError> {
+        let cache = match key {
+            Some(key) => self.cache().await.map(|cache| (cache, key)),
+            None => None,
+        };
+        let cached = cache.and_then(|(cache, key)| cache.get(key));
         if let Some(entry) = &cached
             && entry.is_fresh(unix_now())
             && let Some(value) = decode(&entry.body)
         {
             return Ok((value, false));
         }
-        match self.account.get_bytes(&target).await {
+        match self.account.get_bytes(target).await {
             Ok(body) => {
                 let value = decode(&body).ok_or(CatalogError::Unexpected)?;
-                if let Some(cache) = cache {
-                    cache.put(&target, &body, unix_now());
+                if let Some((cache, key)) = cache {
+                    cache.put(key, &body, unix_now());
                 }
                 Ok((value, false))
             }
@@ -836,6 +914,13 @@ fn tv_genre(movie_genre_id: u32) -> Option<u32> {
         16 | 35 | 80 | 99 | 18 | 10751 | 9648 | 37 => Some(movie_genre_id),
         _ => None,
     }
+}
+
+/// Clé de cache d'une réponse propre au compte : un autre compte connecté
+/// ensuite sur l'appareil ne lit jamais celle du précédent. Jamais envoyée au
+/// Worker.
+fn account_key(target: &str, user_id: &str) -> String {
+    format!("{target}#{user_id}")
 }
 
 /// Marque les titres présents sur Plex.

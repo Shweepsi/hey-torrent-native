@@ -13,13 +13,13 @@ sealed interface AccountUiState {
         @param:StringRes val errorRes: Int? = null,
     ) : AccountUiState
 
-    /** Connecté ; tant que `profile.access` n'est pas actif, l'app montre l'écran d'attente. */
+    /** Connecté ; tant que `profile.access` n'est pas actif, l'app montre l'écran « compte suspendu ». */
     data class SignedIn(
         val profile: Profile,
         val coreVersion: String,
         val busy: Boolean = false,
         val confirmingDeletion: Boolean = false,
-        /** Écran d'attente : relecture de l'accès demandée par la personne. */
+        /** Compte suspendu : relecture de l'accès demandée par la personne. */
         val checking: Boolean = false,
         @param:StringRes val errorRes: Int? = null,
     ) : AccountUiState

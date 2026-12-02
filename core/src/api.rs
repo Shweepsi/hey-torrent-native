@@ -240,13 +240,14 @@ pub(crate) struct WireUser {
     /// Fournisseurs rattachés (`apple`, `google`) ; absent d'un vieux serveur.
     #[serde(default)]
     pub providers: Vec<String>,
-    /// `active`, `pending` ou `refused` ; absent d'un serveur d'avant la
-    /// validation des comptes, où tout compte était actif.
+    /// `active` ou `refused` ; absent d'un serveur d'avant la validation des
+    /// comptes, où tout compte était actif.
     #[serde(default)]
     pub status: Option<String>,
-    /// Absent d'un serveur d'avant l'ouverture à tous, où tout compte actif
-    /// était du cercle : mode Plex.
-    #[serde(default = "plex_mode_by_default")]
+    /// Absent (session gardée par une version d'avant l'ouverture à tous) :
+    /// compte libre, jusqu'à la relecture du profil. Mieux vaut un instant
+    /// sans Plex chez un proche que du Plex chez un inconnu.
+    #[serde(default)]
     pub plex_mode: bool,
     /// Absents d'un serveur d'avant l'historique Plex : ni lien ni accord.
     #[serde(default)]
@@ -261,10 +262,6 @@ pub(crate) struct WireUser {
     pub email: Option<String>,
     #[serde(default)]
     pub plex_account_name: Option<String>,
-}
-
-fn plex_mode_by_default() -> bool {
-    true
 }
 
 /// Texte non vide, sans espaces autour.
@@ -293,9 +290,8 @@ impl WireUser {
                 .filter(|_| self.plex_linked),
             access: match self.status.as_deref() {
                 None | Some("active") => AccessStatus::Active,
-                Some("refused") => AccessStatus::Refused,
-                // État inconnu (version future du serveur) : pas d'accès.
-                Some(_) => AccessStatus::Pending,
+                // Bloqué, ou état inconnu (version future du serveur) : pas d'accès.
+                Some(_) => AccessStatus::Refused,
             },
             // Rôle inconnu (version future du serveur) : le moins de droits.
             role: if self.role == "admin" {
@@ -330,6 +326,13 @@ pub(crate) struct MeResponse {
 pub(crate) struct ConfigResponse {
     pub google_web_client_id: Option<String>,
     pub google_ios_client_id: Option<String>,
+    /// Plus ancienne version de l'app que le serveur accepte (`0.23.0`) ;
+    /// absente d'un vieux serveur : toutes.
+    #[serde(default)]
+    pub min_app_version: Option<String>,
+    /// Adresse de contact du service ; absente : aucune.
+    #[serde(default)]
+    pub contact_email: Option<String>,
 }
 
 /// `GET /v1/posters` : chemins TMDB des affiches en tendance. Gardés bruts pour
@@ -521,13 +524,13 @@ mod tests {
         assert_eq!(profile.email.as_deref(), Some("zoe@example.com"));
         assert_eq!(profile.plex_account_name.as_deref(), Some("Zoé"));
         assert_eq!(with("active").profile().access, AccessStatus::Active);
-        assert_eq!(with("pending").profile().access, AccessStatus::Pending);
         assert_eq!(with("refused").profile().access, AccessStatus::Refused);
-        assert_eq!(with("suspended").profile().access, AccessStatus::Pending);
+        assert_eq!(with("pending").profile().access, AccessStatus::Refused);
+        assert_eq!(with("suspended").profile().access, AccessStatus::Refused);
     }
 
     #[test]
-    fn plex_mode_is_read_and_absent_means_the_circle() {
+    fn plex_mode_is_read_and_absent_means_a_free_account() {
         let read = |body: &str| {
             serde_json::from_str::<WireUser>(body)
                 .unwrap()
@@ -540,7 +543,7 @@ mod tests {
         assert!(read(
             r#"{"id":"u","role":"member","display_name":null,"plex_mode":true}"#
         ));
-        // Serveur d'avant l'ouverture à tous : tout compte actif était du cercle.
-        assert!(read(r#"{"id":"u","role":"member","display_name":null}"#));
+        // Session gardée d'avant l'ouverture à tous : compte libre jusqu'à la relecture.
+        assert!(!read(r#"{"id":"u","role":"member","display_name":null}"#));
     }
 }

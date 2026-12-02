@@ -986,10 +986,22 @@ async fn members_are_listed_approved_and_refused() {
                   "available_count": 2, "waiting_count": null, "ai_consent": true,
                   "picks_at": 15 },
                 { "id": "admin", "role": "admin", "display_name": "Loïc", "status": "active",
-                  "email": null, "created_at": 1, "status_changed_at": 1 },
+                  "plex_mode": true, "email": null, "created_at": 1, "status_changed_at": 1 },
                 { "id": "x", "status": "banni" }
             ]})),
         )
+        .mount(&worker)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/admin/members"))
+        .and(query_param("q", "zoé & co"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "members": [
+                { "id": "z", "role": "member", "status": "pending", "email": "zoe@example.com" }
+            ]})),
+        )
+        .with_priority(1)
+        .expect(1)
         .mount(&worker)
         .await;
     Mock::given(method("POST"))
@@ -1005,12 +1017,20 @@ async fn members_are_listed_approved_and_refused() {
         .await;
     let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
 
-    let members = space.members().await.unwrap();
+    let members = space.members("  ".into()).await.unwrap();
     assert_eq!(members.len(), 2);
     assert_eq!(members[0].access, AccessStatus::Active);
     assert!(!members[0].plex_mode);
-    // Serveur d'avant l'ouverture à tous : tout compte était du cercle.
     assert!(members[1].plex_mode);
+    // Recherche ; l'ancien état « en attente » se lit comme un blocage.
+    let found = space.members(" zoé & co ".into()).await.unwrap();
+    assert_eq!(
+        found
+            .iter()
+            .map(|m| (m.id.as_str(), m.access, m.plex_mode))
+            .collect::<Vec<_>>(),
+        vec![("z", AccessStatus::Refused, false)]
+    );
     assert_eq!(members[0].email.as_deref(), Some("lina@example.com"));
     assert!(members[1].is_admin);
     assert_eq!(

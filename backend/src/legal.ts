@@ -26,11 +26,17 @@ function escape(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
+/** Adresse e-mail de `PRIVACY_CONTACT`, si c'en est une : les apps la proposent. */
+export function contactEmail(env: Env): string | null {
+  const value = env.PRIVACY_CONTACT?.trim();
+  return value && /^[^\s@]+@[^\s@]+$/.test(value) ? value : null;
+}
+
 function contact(env: Env): string {
   const value = env.PRIVACY_CONTACT?.trim();
   if (!value) return "l’administrateur du service";
   const safe = escape(value);
-  return value.includes("@") && !value.includes(" ") ? `<a href="mailto:${safe}">${safe}</a>` : safe;
+  return contactEmail(env) ? `<a href="mailto:${safe}">${safe}</a>` : safe;
 }
 
 function page(title: string, body: string): Response {

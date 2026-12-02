@@ -70,6 +70,8 @@ import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.Video
+import app.heywatchlist.core.WatchOptions
+import app.heywatchlist.core.WatchProvider
 import app.heywatchlist.ui.components.BottomFade
 import app.heywatchlist.ui.components.BottomFadeHeight
 import app.heywatchlist.ui.components.ErrorPanel
@@ -324,6 +326,10 @@ private fun LazyListScope.loadedSections(
         item(key = "stale") { StaleBanner(Modifier.screenPadding().padding(top = SectionGap)) }
     }
     item(key = "overview") { OverviewSection(detail, Modifier.padding(top = SectionGap)) }
+    // Compte libre seulement : un compte en mode Plex n'a pas la section (le cœur ne la donne pas).
+    detail.watch?.let { watch ->
+        item(key = "watch") { WatchSection(watch, Modifier.padding(top = SectionGap)) }
+    }
 
     val seasons = detail.seasons.distinctBy { it.number }
     if (detail.summary.kind == MediaKind.Tv && seasons.isNotEmpty()) {
@@ -577,6 +583,75 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
                 style = HeyTheme.typography.caption,
                 color = colors.onBackgroundMuted,
             )
+        }
+    }
+}
+
+/**
+ * « Où regarder » en France : abonnement, gratuit, location ou achat. Simple
+ * affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
+ */
+@Composable
+private fun WatchSection(watch: WatchOptions, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle(text = stringResource(R.string.detail_watch_title), modifier = Modifier.screenPadding())
+        if (watch.isEmpty) {
+            HeyText(
+                text = stringResource(R.string.detail_watch_none),
+                color = HeyTheme.colors.onBackgroundMuted,
+                modifier = Modifier.screenPadding(),
+            )
+        } else {
+            WatchGroup(R.string.detail_watch_subscription, watch.subscription)
+            WatchGroup(R.string.detail_watch_free, watch.free)
+            WatchGroup(R.string.detail_watch_rent_or_buy, watch.rentOrBuy)
+        }
+        HeyText(
+            text = stringResource(R.string.detail_watch_credit),
+            style = HeyTheme.typography.caption,
+            color = HeyTheme.colors.onBackgroundMuted,
+            modifier = Modifier.screenPadding(),
+        )
+    }
+}
+
+@Composable
+private fun WatchGroup(@StringRes label: Int, providers: List<WatchProvider>) {
+    if (providers.isEmpty()) return
+    // Hauteur de légende fixe : la rangée ne saute pas selon les noms sur une ou deux lignes.
+    val line = with(LocalDensity.current) { HeyTheme.typography.caption.lineHeight.toDp() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeyText(
+            text = stringResource(label),
+            style = HeyTheme.typography.caption,
+            color = HeyTheme.colors.onBackgroundMuted,
+            modifier = Modifier.screenPadding(),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(providers, key = { it.id }) { provider ->
+                Column(
+                    modifier = Modifier.width(72.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    HeyPoster(
+                        url = provider.logoUrl,
+                        modifier = Modifier.size(52.dp),
+                        shape = HeyTheme.shapes.button,
+                    )
+                    HeyText(
+                        text = provider.name,
+                        style = HeyTheme.typography.caption,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.height(line * 2 + 2.dp),
+                    )
+                }
+            }
         }
     }
 }

@@ -79,8 +79,8 @@ class AdminScreenshots {
             },
         )
         membersResult = listOf(
-            member("m1", "Inès", AccessStatus.PENDING),
-            member("m2", "Yanis", AccessStatus.PENDING),
+            member("m1", "Inès", AccessStatus.ACTIVE, plexMode = false),
+            member("m2", "Yanis", AccessStatus.ACTIVE, plexMode = false),
             member("m3", "Sam", AccessStatus.ACTIVE, admin = true),
             member("m4", "Léa", AccessStatus.ACTIVE),
             member("m5", "Hugo", AccessStatus.ACTIVE),
@@ -161,13 +161,14 @@ class AdminScreenshots {
         }
     }
 
-    private fun member(id: String, name: String, access: AccessStatus, admin: Boolean = false) = Member(
+    private fun member(id: String, name: String, access: AccessStatus, admin: Boolean = false, plexMode: Boolean = true) = Member(
         id = id,
         displayName = name,
         email = "${name.lowercase()}@example.com",
         access = access,
         isAdmin = admin,
         createdAt = 1_790_000_000L,
-        statusChangedAt = if (access == AccessStatus.PENDING) null else 1_790_500_000L,
+        statusChangedAt = if (access == AccessStatus.REFUSED) 1_790_500_000L else null,
+        plexMode = plexMode,
     )
 }

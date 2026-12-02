@@ -94,7 +94,7 @@ describe("statistiques", () => {
     await follow(member.user.id, "ancien", NOW - 85 * DAY);
 
     const body = await stats();
-    expect(body.circle).toMatchObject({ members: 2, pending: 0, active_7_days: 2, active_30_days: 2, android: 1, ios: 0 });
+    expect(body.circle).toMatchObject({ members: 2, associated: 2, free: 0, active_7_days: 2, active_30_days: 2, android: 1, ios: 0 });
     expect(body.queue).toMatchObject({ waiting: 1, in_progress: 0, waiting_long: 1 });
     expect(body.periods.last_30_days).toMatchObject({
       added: 4,

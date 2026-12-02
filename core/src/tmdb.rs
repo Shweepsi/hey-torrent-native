@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::catalog::{
     CastMember, Episode, ForYou, Genre, MediaType, SeasonDetail, SeasonSummary, TitleDetail,
-    TitlePage, TitleSummary, Video, VideoKind,
+    TitlePage, TitleSummary, Video, VideoKind, WatchOptions, WatchProvider,
 };
 
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p/";
@@ -471,6 +471,68 @@ fn related(root: &Value, media_type: MediaType, own_id: u64) -> Vec<TitleSummary
     kept
 }
 
+/// Région des plateformes : l'app n'est publiée qu'en France.
+const WATCH_REGION: &str = "FR";
+const LOGO_SIZE: &str = "w154";
+/// Plateformes gardées au plus par type d'offre.
+const MAX_PROVIDERS: usize = 20;
+
+#[derive(Deserialize)]
+struct WireProvider {
+    provider_id: u32,
+    provider_name: Option<String>,
+    logo_path: Option<String>,
+    /// Rang d'affichage de TMDB ; un type inattendu vaut « inconnu ».
+    #[serde(default)]
+    display_priority: Value,
+}
+
+/// Plateformes en France des offres `categories` de `watch/providers`, par
+/// rang de TMDB (l'ordre des offres départage), sans doublon : une plateforme
+/// qui loue et vend n'apparaît qu'une fois.
+fn providers(root: &Value, categories: &[&str]) -> Vec<WatchProvider> {
+    let mut ranked: Vec<(i64, WatchProvider)> = Vec::new();
+    for category in categories {
+        // La barre du nom de clé `watch/providers` s'écrit `~1` dans un pointeur.
+        let pointer = format!("/watch~1providers/results/{WATCH_REGION}/{category}");
+        for wire in lenient::<WireProvider>(array(root, &pointer)) {
+            let Some(name) = text(wire.provider_name.as_deref()) else {
+                continue;
+            };
+            let rank = wire.display_priority.as_i64().unwrap_or(i64::MAX);
+            ranked.push((
+                rank,
+                WatchProvider {
+                    id: wire.provider_id,
+                    name,
+                    logo_url: image_url(wire.logo_path.as_deref(), LOGO_SIZE),
+                },
+            ));
+        }
+    }
+    // Tri stable : à rang égal, l'ordre des offres puis celui de TMDB.
+    ranked.sort_by_key(|(rank, _)| *rank);
+    let mut seen = std::collections::HashSet::new();
+    ranked
+        .into_iter()
+        .map(|(_, provider)| provider)
+        .filter(|provider| seen.insert(provider.id))
+        .take(MAX_PROVIDERS)
+        .collect()
+}
+
+/// « Où regarder » en France. `None` si la fiche n'a pas de `watch/providers`
+/// (gardée d'avant les plateformes) : on ne sait rien, plutôt que « aucune
+/// offre ».
+fn watch_options(root: &Value) -> Option<WatchOptions> {
+    root.get("watch/providers")?;
+    Some(WatchOptions {
+        subscription: providers(root, &["flatrate"]),
+        free: providers(root, &["free", "ads"]),
+        rent_or_buy: providers(root, &["rent", "buy"]),
+    })
+}
+
 /// Une fiche décodée et, pour un film d'une saga, l'identifiant TMDB de la
 /// saga (`belongs_to_collection`), que le catalogue lit ensuite.
 pub(crate) struct DecodedDetail {
@@ -512,8 +574,8 @@ pub(crate) fn decode_library(body: &[u8]) -> Option<std::collections::HashSet<(M
 }
 
 /// Fiche d'un film ou d'une série, avec `append_to_response` (casting,
-/// vidéos, recommandations, similaires). Une fiche sans titre est illisible ;
-/// une partie illisible (casting, vidéos…) est simplement vide.
+/// vidéos, plateformes, recommandations, similaires). Une fiche sans titre est
+/// illisible ; une partie illisible (casting, vidéos…) est simplement vide.
 pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<DecodedDetail> {
     let root: Value = serde_json::from_slice(body).ok()?;
     let wire = WireTitle::deserialize(&root).ok()?;
@@ -560,6 +622,7 @@ pub(crate) fn decode_detail(body: &[u8], media_type: MediaType) -> Option<Decode
         videos: videos(&root),
         similar,
         collection: Vec::new(),
+        watch: watch_options(&root),
         stale: false,
     };
     Some(DecodedDetail {
@@ -866,6 +929,88 @@ mod tests {
         assert!(detail.cast.is_empty() && detail.directors.is_empty());
         assert!(detail.videos.is_empty() && detail.similar.is_empty());
         assert_eq!(detail.runtime_minutes, None);
+    }
+
+    fn provider(id: u32, name: &str, rank: i64) -> Value {
+        json!({ "provider_id": id, "provider_name": name, "logo_path": format!("/l{id}.jpg"), "display_priority": rank })
+    }
+
+    fn names(providers: &[WatchProvider]) -> Vec<&str> {
+        providers.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    #[test]
+    fn watch_options_come_from_france_grouped_by_offer() {
+        let mut root = movie_root();
+        root["watch/providers"] = json!({ "results": {
+            "US": { "flatrate": [provider(1, "Américaine", 0)] },
+            "FR": {
+                "link": "https://example.com/fr",
+                "flatrate": [provider(8, "Abonnement B", 5), provider(9, "Abonnement A", 1)],
+                "free": [provider(20, "Gratuite", 3)],
+                "ads": [provider(21, "Avec pub", 2), provider(20, "Gratuite", 3)],
+                "rent": [provider(30, "Loue et vend", 4), provider(31, "Loue", 9)],
+                "buy": [provider(30, "Loue et vend", 4), provider(32, "Vend", 6)]
+            }
+        }});
+        let watch = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail
+            .watch
+            .unwrap();
+        assert_eq!(
+            names(&watch.subscription),
+            vec!["Abonnement A", "Abonnement B"]
+        );
+        assert_eq!(names(&watch.free), vec!["Avec pub", "Gratuite"]);
+        assert_eq!(
+            names(&watch.rent_or_buy),
+            vec!["Loue et vend", "Vend", "Loue"]
+        );
+        assert_eq!(
+            watch.subscription.first().unwrap().logo_url.as_deref(),
+            Some("https://image.tmdb.org/t/p/w154/l9.jpg")
+        );
+    }
+
+    #[test]
+    fn unreadable_providers_are_skipped_and_france_may_have_nothing() {
+        let mut root = movie_root();
+        root["watch/providers"] = json!({ "results": { "FR": { "flatrate": [
+            { "provider_id": 8, "provider_name": "Sans logo" },
+            { "provider_id": 9 },
+            { "provider_name": "Sans id" },
+            { "provider_id": 10, "provider_name": "  ", "display_priority": "haut" },
+            "cassé"
+        ]}}});
+        let watch = decode_detail(&bytes(&root), MediaType::Movie)
+            .unwrap()
+            .detail
+            .watch
+            .unwrap();
+        assert_eq!(names(&watch.subscription), vec!["Sans logo"]);
+        assert_eq!(watch.subscription.first().unwrap().logo_url, None);
+        assert!(watch.free.is_empty() && watch.rent_or_buy.is_empty());
+
+        // Rien pour la France, ou une partie illisible : aucune offre connue.
+        for providers in [json!({ "results": { "US": {} } }), json!([])] {
+            root["watch/providers"] = providers;
+            let watch = decode_detail(&bytes(&root), MediaType::Movie)
+                .unwrap()
+                .detail
+                .watch
+                .unwrap();
+            assert!(watch.subscription.is_empty() && watch.free.is_empty());
+            assert!(watch.rent_or_buy.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_detail_without_watch_providers_says_nothing_about_them() {
+        let detail = decode_detail(&bytes(&movie_root()), MediaType::Movie)
+            .unwrap()
+            .detail;
+        assert_eq!(detail.watch, None);
     }
 
     #[test]

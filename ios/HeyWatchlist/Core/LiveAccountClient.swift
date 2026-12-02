@@ -117,13 +117,18 @@ actor LiveAccountClient: AccountClient {
     func welcomePosters() async throws -> [URL] {
         try await call { try await $0.welcomePosters() }.compactMap(URL.init(string:))
     }
+
+    func serviceInfo() async -> ServiceInfo {
+        guard let account = try? await source.account() else { return ServiceInfo() }
+        let info = await account.serviceInfo()
+        return ServiceInfo(updateRequired: info.updateRequired, contactEmail: info.contactEmail)
+    }
 }
 
 private extension UserProfile {
     var profile: Profile {
         let access: Access = switch self.access {
         case .active: .active
-        case .pending: .pending
         case .refused: .refused
         }
         return Profile(
@@ -136,7 +141,8 @@ private extension UserProfile {
             aiConsent: aiConsent,
             aiConsentAnswered: aiConsentAnswered,
             email: email,
-            plexAccountName: plexAccountName
+            plexAccountName: plexAccountName,
+            id: id
         )
     }
 }

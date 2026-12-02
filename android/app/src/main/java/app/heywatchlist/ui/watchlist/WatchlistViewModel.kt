@@ -32,7 +32,7 @@ data class WatchlistUiState(
     val offline: Boolean = false,
     val busy: Set<String> = emptySet(),
     val message: WatchlistFailure? = null,
-    val plexMode: Boolean = true,
+    val plexMode: Boolean = false,
 ) {
     fun entryFor(kind: MediaKind, id: Long): WatchlistEntry? = entries.firstOrNull { it.kind == kind && it.id == id }
 }

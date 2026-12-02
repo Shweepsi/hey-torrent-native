@@ -43,13 +43,15 @@ class WatchlistViewModelTest {
     fun aPersonalEntryHasNoRequestAndTheModeFollowsTheProfile() = runTest(main.dispatcher) {
         gateway.stored += entryOf(603, state = null)
         val viewModel = WatchlistViewModel(gateway)
-        assertTrue(viewModel.uiState.value.plexMode)
-        viewModel.setPlexMode(false)
+        // Avant la lecture du profil : compte libre, jamais « chaque ajout est une demande ».
+        assertFalse(viewModel.uiState.value.plexMode)
         viewModel.open()
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertFalse(state.plexMode)
         assertNull(state.entryFor(MediaKind.Movie, 603)?.state)
+        viewModel.setPlexMode(true)
+        assertTrue(viewModel.uiState.value.plexMode)
     }
 
     @Test

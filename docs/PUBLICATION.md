@@ -226,7 +226,9 @@ démonstration** :
 2. Sur l'accueil de l'app, « J'ai un code de démonstration » ouvre une feuille ;
    le code y ouvre le compte **Démo**, associé d'emblée, sans Apple ni Google.
    L'essayer une fois (iPhone ou Android) et ajouter un ou deux titres à sa
-   watchlist, pour que le relecteur voie des demandes.
+   watchlist, pour que le relecteur voie des demandes. La remise à zéro de la
+   v0.23.0 efface ce compte : il est recréé à la connexion suivante, l'essai
+   est donc à refaire après sa mise en ligne.
 3. Coller le code **directement** dans les formulaires des stores, jamais dans
    un chat ni le dépôt : Apple, Informations pour la vérification de l'app >
    décocher « Connexion requise », texte et code dans **Notes** ; Google,

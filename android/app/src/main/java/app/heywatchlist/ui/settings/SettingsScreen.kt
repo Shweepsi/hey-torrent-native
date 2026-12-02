@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,11 +34,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.BuildConfig
 import app.heywatchlist.EditionContent
 import app.heywatchlist.R
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.account.AccountViewModel
+import app.heywatchlist.ui.components.ContactButton
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.GlassSurface
 import app.heywatchlist.ui.components.HeyButton
@@ -53,14 +56,19 @@ import app.heywatchlist.ui.components.underBars
 import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.privacyPolicyUrl
 
-/** Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, mentions. */
+/**
+ * Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression
+ * du compte, version, confidentialité, contact, mentions.
+ */
 @Composable
 fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) {
     // Adresse construite par le cœur ; absente si le serveur n'est pas réglé.
     val privacyUrl = remember { privacyPolicyUrl(BuildConfig.API_BASE_URL) }
+    val service by viewModel.service.collectAsStateWithLifecycle()
     SettingsContent(
         state = state,
         privacyUrl = privacyUrl,
+        contactEmail = service.contactEmail,
         onSignOut = viewModel::signOut,
         onDelete = viewModel::requestDeletion,
         onConfirmDelete = viewModel::confirmDeletion,
@@ -69,7 +77,11 @@ fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) 
             AssistantPicksCard(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
             // Les notifications ne parlent que des demandes : comptes associés seulement.
             if (state.profile.plexMode) NotificationsCard()
-            EditionContent.SettingsExtras(gateway = viewModel.gateway, isAdmin = state.profile.isAdmin)
+            EditionContent.SettingsExtras(
+                gateway = viewModel.gateway,
+                isAdmin = state.profile.isAdmin,
+                onProfileChanged = viewModel::profileChanged,
+            )
         },
     )
 }
@@ -78,6 +90,7 @@ fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) 
 internal fun SettingsContent(
     state: AccountUiState.SignedIn,
     privacyUrl: String?,
+    contactEmail: String?,
     onSignOut: () -> Unit,
     onDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
@@ -87,7 +100,7 @@ internal fun SettingsContent(
     val scroll = rememberScrollState()
     // Bord à bord : la page passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
-        SettingsPage(state, privacyUrl, scroll, onSignOut, onDelete, extras)
+        SettingsPage(state, privacyUrl, contactEmail, scroll, onSignOut, onDelete, extras)
         FloatingTopBar(revealed = { scroll.scrolledFraction() })
     }
     if (state.confirmingDeletion) {
@@ -99,6 +112,7 @@ internal fun SettingsContent(
 private fun SettingsPage(
     state: AccountUiState.SignedIn,
     privacyUrl: String?,
+    contactEmail: String?,
     scroll: ScrollState,
     onSignOut: () -> Unit,
     onDelete: () -> Unit,
@@ -176,6 +190,14 @@ private fun SettingsPage(
             )
         }
         privacyUrl?.let { url -> PrivacyButton(url) }
+        contactEmail?.let { email ->
+            ContactButton(
+                email = email,
+                subject = stringResource(R.string.contact_subject),
+                text = stringResource(R.string.settings_contact),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         HeyText(
             text = stringResource(R.string.settings_tmdb_notice),
             style = HeyTheme.typography.caption,

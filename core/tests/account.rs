@@ -126,13 +126,13 @@ async fn sign_in_sends_the_token_and_keeps_the_session() {
 }
 
 #[tokio::test]
-async fn a_new_account_waits_for_approval_then_gets_access() {
+async fn a_suspended_account_gets_access_back_once_unblocked() {
     let server = MockServer::start().await;
-    let mut pending = session_body("acces-1", "refresh-1", 900);
-    pending["user"]["status"] = json!("pending");
+    let mut suspended = session_body("acces-1", "refresh-1", 900);
+    suspended["user"]["status"] = json!("refused");
     Mock::given(method("POST"))
         .and(path("/v1/auth/sign-in"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(pending))
+        .respond_with(ResponseTemplate::new(200).set_body_json(suspended))
         .mount(&server)
         .await;
     let mut active = user(Some("Camille"));
@@ -146,14 +146,14 @@ async fn a_new_account_waits_for_approval_then_gets_access() {
     let account = Account::new(server.uri(), store.clone()).unwrap();
 
     let profile = account.sign_in(request()).await.unwrap();
-    assert_eq!(profile.access, AccessStatus::Pending);
-    // L'attente survit à un redémarrage de l'app.
+    assert_eq!(profile.access, AccessStatus::Refused);
+    // La suspension survit à un redémarrage de l'app.
     let relaunched = Account::new(server.uri(), store).unwrap();
     assert_eq!(
         relaunched.current_user().await.map(|p| p.access),
-        Some(AccessStatus::Pending)
+        Some(AccessStatus::Refused)
     );
-    // L'administrateur a accepté : le profil relu le dit, et le garde.
+    // L'administrateur a débloqué le compte : le profil relu le dit, et le garde.
     assert_eq!(
         account.refresh_profile().await.unwrap().access,
         AccessStatus::Active
@@ -513,6 +513,62 @@ async fn google_client_ids_come_from_the_server() {
     let ids = account.google_client_ids().await.unwrap();
     assert_eq!(ids.web.as_deref(), Some("web.apps.googleusercontent.com"));
     assert_eq!(ids.ios, None);
+}
+
+#[tokio::test]
+async fn service_info_says_when_to_update_and_whom_to_contact() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/config"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "google_web_client_id": null,
+            "min_app_version": "999.0.0",
+            "contact_email": " contact@exemple.fr ",
+        })))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    let info = account.service_info().await;
+    assert!(info.update_required);
+    assert_eq!(info.contact_email.as_deref(), Some("contact@exemple.fr"));
+
+    // Version acceptée, adresse illisible.
+    Mock::given(method("GET"))
+        .and(path("/v1/config"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "min_app_version": "0.0.1",
+            "contact_email": "pas une adresse",
+        })))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    let info = account.service_info().await;
+    assert!(!info.update_required);
+    assert_eq!(info.contact_email, None);
+}
+
+#[tokio::test]
+async fn service_info_never_fails() {
+    let server = MockServer::start().await;
+    for reply in [
+        ResponseTemplate::new(200).set_body_json(json!({ "google_web_client_id": null })),
+        ResponseTemplate::new(200).set_body_raw("pas du json", "application/json"),
+        ResponseTemplate::new(503).set_body_json(json!({ "error": "internal" })),
+    ] {
+        server.reset().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/config"))
+            .respond_with(reply)
+            .mount(&server)
+            .await;
+        let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
+        let info = account.service_info().await;
+        assert!(!info.update_required);
+        assert_eq!(info.contact_email, None);
+    }
+    let offline = Account::new(unreachable_uri(), Arc::new(MemoryStore::default())).unwrap();
+    assert!(!offline.service_info().await.update_required);
 }
 
 #[test]

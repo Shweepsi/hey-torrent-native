@@ -5,7 +5,7 @@ import Foundation
 extension Profile {
     static let camille = Profile(firstName: "Camille", isAdmin: false, hasApple: true)
     static let demo = Profile(firstName: "Démo", isAdmin: false, hasApple: false)
-    static let camillePending = Profile(firstName: "Camille", isAdmin: false, hasApple: true, access: .pending)
+    static let camilleSuspended = Profile(firstName: "Camille", isAdmin: false, hasApple: true, access: .refused)
 }
 
 extension IdentityCredential {
@@ -17,7 +17,7 @@ extension IdentityCredential {
 actor FakeAccountClient: AccountClient {
     private let stored: Profile?
     private var refreshResult: Result<Profile, AccountFailure> = .failure(.network)
-    private var signInResult: Result<Profile, AccountFailure> = .success(.camillePending)
+    private var signInResult: Result<Profile, AccountFailure> = .success(.camille)
     private var demoResult: Result<Profile, AccountFailure> = .success(.demo)
     private(set) var demoCodes: [String] = []
     private var deleteResult: Result<Void, AccountFailure> = .success(())
@@ -28,6 +28,7 @@ actor FakeAccountClient: AccountClient {
     private(set) var postersReads = 0
     private(set) var deletedWithCode: String??
     private(set) var signedOut = false
+    private var serviceResult = ServiceInfo()
 
     init(stored: Profile? = nil) {
         self.stored = stored
@@ -40,6 +41,7 @@ actor FakeAccountClient: AccountClient {
     func set(googleIosClient: Bool) { self.googleIosClient = googleIosClient }
     func set(consent: Result<Profile, AccountFailure>) { consentResult = consent }
     func set(posters: Result<[URL], AccountFailure>) { postersResult = posters }
+    func set(service: ServiceInfo) { serviceResult = service }
 
     func coreVersion() async -> String { "0.2.0" }
     func currentUser() async throws -> Profile? { stored }
@@ -81,6 +83,8 @@ actor FakeAccountClient: AccountClient {
         consents.append(granted)
         return try consentResult.get()
     }
+
+    func serviceInfo() async -> ServiceInfo { serviceResult }
 
     func welcomePosters() async throws -> [URL] {
         postersReads += 1

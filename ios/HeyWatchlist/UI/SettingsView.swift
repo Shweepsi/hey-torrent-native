@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, mentions.
+/// Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, contact, mentions.
 struct SettingsView: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
@@ -47,6 +47,12 @@ struct SettingsView: View {
                             if let privacyURL {
                                 Link(destination: privacyURL) {
                                     Text("settings.privacy").frame(maxWidth: .infinity, minHeight: 34)
+                                }
+                                .buttonStyle(.glass)
+                            }
+                            if let email = model.service.contactEmail {
+                                ContactButton(email: email, subject: String(localized: "contact.subject")) {
+                                    Text("settings.contact").frame(maxWidth: .infinity, minHeight: 34)
                                 }
                                 .buttonStyle(.glass)
                             }

@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// État de l'app vis-à-vis du compte : connexion, attente de validation, Réglages.
+/// État de l'app vis-à-vis du compte : connexion, compte suspendu, Réglages, et
+/// ce que le serveur dit à toutes les versions de l'app (`service`).
 @MainActor
 @Observable
 final class AccountModel {
@@ -17,12 +18,12 @@ final class AccountModel {
         var failure: AccountFailure?
     }
 
-    /// Connecté ; tant que `profile.access` n'est pas `.active`, l'app montre l'écran d'attente.
+    /// Connecté ; tant que `profile.access` n'est pas `.active`, l'app montre l'écran « compte suspendu ».
     struct SignedIn: Equatable, Sendable {
         var profile: Profile
         var coreVersion: String
         var busy = false
-        /// Écran d'attente : relecture de l'accès en cours.
+        /// Compte suspendu : relecture de l'accès en cours.
         var checking = false
         var failure: AccountFailure?
     }
@@ -34,11 +35,18 @@ final class AccountModel {
     /// sont pas lues (le mur est alors dessiné).
     private(set) var welcomePosters: [URL] = []
     private var postersRequested = false
+    /// Mise à jour obligatoire et adresse de contact ; rien d'imposé tant que le serveur n'a pas répondu.
+    private(set) var service = ServiceInfo()
 
     private let client: any AccountClient
 
     init(client: any AccountClient) {
         self.client = client
+    }
+
+    /// Relit la version minimale et le contact (au lancement, et à chaque retour dans l'app).
+    func readService() async {
+        service = await client.serviceInfo()
     }
 
     func start() async {
@@ -69,7 +77,7 @@ final class AccountModel {
         } catch {}
     }
 
-    /// Écran d'attente : la personne demande si son accès a été accepté.
+    /// Compte suspendu : la personne demande si son accès est revenu.
     func checkAccess() async {
         guard case .signedIn(var signedIn) = state, !signedIn.busy, !signedIn.checking else { return }
         signedIn.checking = true

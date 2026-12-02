@@ -5,6 +5,53 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.23.0] - 2026-12-02
+
+### Ajouté
+
+- **« Où regarder »** sur la fiche d'un film ou d'une série, pour les comptes
+  libres : plateformes en France avec un abonnement, gratuites (avec ou sans
+  publicité), en location ou à l'achat, d'après JustWatch (via TMDB). Sans
+  offre : « Pas disponible en streaming en France pour le moment. »
+- Découvrir, watchlist vide : une carte explique comment recevoir des
+  suggestions.
+- **Mise à jour obligatoire** : `/v1/config` donne la version minimale de
+  l'app (`min_app_version`) ; en dessous, seul l'écran « Mise à jour
+  nécessaire » s'affiche.
+- **Contact** (adresse `PRIVACY_CONTACT`, donnée par `/v1/config`) : bouton
+  « Nous contacter » dans les Réglages, « Nous écrire » sur l'écran du compte
+  suspendu, envoi du rapport de plantage par e-mail (Android).
+- Accès (APK admin) : recherche d'un compte par nom ou adresse
+  (`GET /v1/admin/members?q=`).
+- Migration `0014_remise_a_zero.sql` : **remise à zéro** avant l'ouverture au
+  public. Tous les comptes sauf l'administrateur, toutes les watchlists et
+  demandes sont effacés ; les réglages de l'administrateur restent. Le cercle
+  se reconnecte et l'administrateur l'associe de nouveau.
+
+### Modifié
+
+- Stats (APK admin) : le cercle compte à part les membres associés et les
+  comptes libres.
+- L'accord pour « Choisi pour toi » n'est demandé à un compte libre qu'après
+  son premier ajout à la watchlist.
+- L'écran d'attente devient « Compte suspendu » : il ne sert plus qu'aux
+  comptes bloqués. La carte du premier administrateur passe dans les Réglages
+  de l'APK admin.
+
+### Corrigé
+
+- Un compte libre ne voit plus jamais « Sur Plex », « Arrivé récemment » ni
+  l'état « Demandé » : la bibliothèque Plex et les ajouts récents étaient
+  gardés par appareil et restaient après un changement de compte, et l'app
+  supposait un compte en mode Plex tant que le profil n'était pas lu.
+- Changer de compte ou de mode recrée les écrans (Découvrir, watchlist) : plus
+  rien de l'ancien compte ne reste affiché.
+
+### Supprimé
+
+- L'état « en attente » d'un compte et la notification « accès validé » : un
+  compte est actif ou bloqué.
+
 ## [0.22.0] - 2026-12-01
 
 ### Ajouté

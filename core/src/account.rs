@@ -69,10 +69,8 @@ pub enum UserRole {
 pub enum AccessStatus {
     /// Accès accordé : l'app entière.
     Active,
-    /// Compte en attente : n'existe plus depuis l'ouverture à tous, sauf pour
-    /// un état inconnu (version future du serveur), traité comme une attente.
-    Pending,
-    /// Compte bloqué par l'administrateur.
+    /// Compte suspendu par l'administrateur ; aussi tout état inconnu
+    /// (version future du serveur).
     Refused,
 }
 
@@ -174,6 +172,47 @@ pub struct GoogleClientIds {
     pub ios: Option<String>,
 }
 
+/// Réglages publics du service, lus au lancement (sans compte).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ServiceInfo {
+    /// Cette version de l'app n'est plus acceptée par le serveur : l'app
+    /// demande de la mettre à jour avant tout.
+    pub update_required: bool,
+    /// Adresse e-mail de contact (assistance, compte suspendu, plantage),
+    /// `None` si le serveur n'en donne pas de valable.
+    pub contact_email: Option<String>,
+}
+
+/// Version `majeur.mineur.correctif`, `None` si elle ne se lit pas.
+fn version_triplet(raw: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = raw.trim().split('.').map(|part| part.parse::<u64>().ok());
+    let triplet = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(triplet)
+}
+
+/// La version `current` de l'app est plus ancienne que `minimum`. Une version
+/// illisible n'exige jamais de mise à jour.
+fn older_than(current: &str, minimum: &str) -> bool {
+    match (version_triplet(current), version_triplet(minimum)) {
+        (Some(current), Some(minimum)) => current < minimum,
+        _ => false,
+    }
+}
+
+/// Adresse e-mail plausible (une seule `@`, un point après, aucun blanc), ou `None`.
+fn plausible_email(raw: Option<&str>) -> Option<String> {
+    let value = raw?.trim();
+    let (local, domain) = value.split_once('@')?;
+    let plain = !local.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !domain.contains('@')
+        && value.len() <= 254
+        && !value.chars().any(|c| c.is_whitespace() || c.is_control());
+    plain.then(|| value.to_owned())
+}
+
 /// Lieu où l'app garde la session entre deux lancements (Keychain, Keystore).
 /// La valeur est opaque : l'app la range telle quelle, chiffrée.
 #[uniffi::export(with_foreign)]
@@ -268,6 +307,28 @@ impl Account {
         })
     }
 
+    /// Réglages publics du service. Jamais d'échec : sans réponse lisible,
+    /// aucune mise à jour exigée et aucune adresse de contact.
+    pub async fn service_info(&self) -> ServiceInfo {
+        let config = match self.http.get(self.base.join("/v1/config")).send().await {
+            Ok(response) => api::read::<ConfigResponse>(response).await.ok(),
+            Err(_) => None,
+        };
+        let Some(config) = config else {
+            return ServiceInfo {
+                update_required: false,
+                contact_email: None,
+            };
+        };
+        ServiceInfo {
+            update_required: config
+                .min_app_version
+                .as_deref()
+                .is_some_and(|minimum| older_than(env!("CARGO_PKG_VERSION"), minimum)),
+            contact_email: plausible_email(config.contact_email.as_deref()),
+        }
+    }
+
     /// Affiches en tendance (adresses d'images TMDB), pour le décor de l'écran
     /// de connexion. Sans compte ; une entrée illisible est ignorée.
     pub async fn welcome_posters(&self) -> Result<Vec<String>, AccountError> {
@@ -286,7 +347,7 @@ impl Account {
     }
 
     /// Connexion avec le jeton d'Apple ou de Google. Une personne inconnue du
-    /// serveur obtient un compte en attente ([`AccessStatus::Pending`]).
+    /// serveur obtient un compte libre, actif tout de suite.
     pub async fn sign_in(&self, request: SignInRequest) -> Result<UserProfile, AccountError> {
         let body = serde_json::json!({
             "provider": request.provider.wire(),
@@ -619,5 +680,47 @@ impl Account {
         }
         self.persist(guard.as_ref());
         Ok(profile)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{older_than, plausible_email};
+
+    #[test]
+    fn only_an_older_readable_version_needs_an_update() {
+        assert!(older_than("0.22.9", "0.23.0"));
+        assert!(older_than("0.9.0", "0.10.0"));
+        assert!(older_than("1.2.3", " 1.2.4 "));
+        assert!(!older_than("0.23.0", "0.23.0"));
+        assert!(!older_than("0.24.0", "0.23.0"));
+        assert!(!older_than("1.0.0", "0.99.99"));
+        // Illisible : jamais de mise à jour exigée.
+        for minimum in ["", "0.23", "0.23.0.1", "v0.23.0", "0.x.0", "0.23.-1"] {
+            assert!(!older_than("0.1.0", minimum), "{minimum}");
+        }
+        assert!(!older_than("dev", "9.9.9"));
+    }
+
+    #[test]
+    fn only_a_plausible_email_is_kept() {
+        assert_eq!(
+            plausible_email(Some(" contact@exemple.fr ")).as_deref(),
+            Some("contact@exemple.fr")
+        );
+        for raw in [
+            "",
+            "contact",
+            "contact@",
+            "@exemple.fr",
+            "contact@exemple",
+            "contact@.fr",
+            "a@b@c.fr",
+            "con tact@exemple.fr",
+            "contact@exemple.fr.",
+        ] {
+            assert_eq!(plausible_email(Some(raw)), None, "{raw}");
+        }
+        assert_eq!(plausible_email(None), None);
     }
 }

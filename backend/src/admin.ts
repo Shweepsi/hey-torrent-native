@@ -34,6 +34,8 @@ const MAX_RELEASE_TITLE = 300;
 const MAX_REQUESTS = 500;
 /** Comptes renvoyés au plus par la liste des accès. */
 const MAX_MEMBERS = 300;
+/** Longueur maximale d'une recherche de comptes. */
+const MAX_MEMBER_QUERY = 100;
 const MAX_ALLOWED_EMAILS = 200;
 
 const STATUSES: readonly RequestStatus[] = ["requested", "in_progress", "available", "refused"];
@@ -510,14 +512,22 @@ function splitList(value: string | null): string[] {
   return value ? value.split(",").filter((item) => item.length > 0) : [];
 }
 
+/** Recherche dans `GET /v1/admin/members?q=` : motif `LIKE`, jokers échappés. */
+function memberPattern(request: Request): string {
+  const query = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, MAX_MEMBER_QUERY);
+  return query === "" ? "" : `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
 /**
  * `GET /v1/admin/members` : les comptes (administrateur, mode Plex, puis
  * comptes libres ; les plus récents d'abord dans chaque groupe). Avec, pour la
  * fiche de chacun, son activité : connexions, dernière visite, appareils,
- * watchlist et « Choisi pour toi » (jamais les titres eux-mêmes).
+ * watchlist et « Choisi pour toi » (jamais les titres eux-mêmes). `q` ne garde
+ * que les comptes dont le prénom ou une adresse contient ce texte.
  */
 async function listMembers(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
+  const pattern = memberPattern(request);
   const rows = await env.DB.prepare(
     `SELECT u.id, u.role, u.display_name, u.status, u.plex_mode, u.created_at, u.status_changed_at,
        u.plex_account_id, u.plex_account_name, u.ai_consent_at,
@@ -535,9 +545,13 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
         WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status IN ('requested', 'in_progress')) AS waiting_count,
        (SELECT p.generated_at FROM picks p WHERE p.user_id = u.id) AS picks_at
      FROM users u
+     WHERE ?1 = '' OR u.display_name LIKE ?1 ESCAPE '\\'
+       OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.email LIKE ?1 ESCAPE '\\')
      ORDER BY (u.role = 'admin') DESC, u.plex_mode DESC, u.created_at DESC
      LIMIT ${MAX_MEMBERS}`,
-  ).all<MemberQueryRow>();
+  )
+    .bind(pattern)
+    .all<MemberQueryRow>();
   const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, plex_mode, ...row }) => ({
     ...row,
     plex_mode: plex_mode === 1,

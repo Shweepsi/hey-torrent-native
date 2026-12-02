@@ -3,6 +3,10 @@
 <resources>
     <string name="app_name" translatable="false">HeyWatchlist Admin</string>
 
+    <!-- Mise à jour obligatoire : l’édition admin n’est pas sur le store -->
+    <string name="update_body">Cette version n’est plus prise en charge. Installez la dernière version de HeyWatchlist Admin reçue par Firebase App Distribution.</string>
+    <bool name="update_from_store">false</bool>
+
     <!-- Entrée dans Réglages -->
     <string name="admin_entry_open">Ouvrir l’espace admin</string>
 
@@ -186,6 +190,9 @@
     <string name="admin_servers_saved">Réglages enregistrés, chiffrés sur le serveur.</string>
 
     <!-- Accès des comptes -->
+    <string name="admin_access_search">Chercher un prénom ou une adresse</string>
+    <string name="admin_access_search_clear">Effacer la recherche</string>
+    <string name="admin_access_search_none">Aucun compte ne correspond.</string>
     <string name="admin_access_members_title">Mode Plex</string>
     <string name="admin_access_free_title">Comptes libres</string>
     <string name="admin_access_free_none">Aucun compte libre.</string>
@@ -393,7 +400,8 @@
     <string name="admin_stats_active_7_days">actifs sur 7 jours</string>
     <string name="admin_stats_active_30_days">actifs sur 30 jours</string>
     <string name="admin_stats_new_30_days">nouveaux sur 30 jours</string>
-    <string name="admin_stats_pending">accès en attente</string>
+    <string name="admin_stats_associated">associés à Plex</string>
+    <string name="admin_stats_free">comptes libres</string>
     <string name="admin_stats_platforms">Android · iPhone</string>
     <string name="admin_stats_platforms_value">%1$d · %2$d</string>
     <string name="admin_stats_ai">Claude ce mois-ci</string>

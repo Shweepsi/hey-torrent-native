@@ -65,6 +65,7 @@ import app.heywatchlist.core.Shelf
 import app.heywatchlist.core.Title
 import app.heywatchlist.ui.components.ErrorPanel
 import app.heywatchlist.ui.components.FloatingTopBar
+import app.heywatchlist.ui.components.GlassSurface
 import app.heywatchlist.ui.components.HeyChip
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
@@ -108,6 +109,7 @@ private val HeadingSkeletonWidth = 140.dp
 @Composable
 fun DiscoverScreen(
     viewModel: DiscoverViewModel,
+    emptyWatchlist: Boolean,
     onOpenTitle: (Title) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenGenre: (Genre) -> Unit,
@@ -115,6 +117,7 @@ fun DiscoverScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DiscoverContent(
         state = state,
+        emptyWatchlist = emptyWatchlist,
         onRefresh = viewModel::refresh,
         onRetryShelf = viewModel::retry,
         onRetryGenres = viewModel::retryGenres,
@@ -133,6 +136,7 @@ internal fun DiscoverContent(
     onOpenTitle: (Title) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenGenre: (Genre) -> Unit,
+    emptyWatchlist: Boolean = false,
 ) {
     val loading = state.genres is GenresState.Loading || state.shelves.values.any { it is ShelfState.Loading }
     val pulse = rememberSkeletonPulse(active = loading)
@@ -149,6 +153,7 @@ internal fun DiscoverContent(
             ) {
                 DiscoverList(
                     state = state,
+                    emptyWatchlist = emptyWatchlist,
                     listState = listState,
                     onRefresh = onRefresh,
                     onRetryShelf = onRetryShelf,
@@ -194,6 +199,7 @@ private fun DiscoverHeader(onRefresh: () -> Unit, onOpenSearch: () -> Unit) {
 @Composable
 private fun DiscoverList(
     state: DiscoverUiState,
+    emptyWatchlist: Boolean,
     listState: LazyListState,
     onRefresh: () -> Unit,
     onRetryShelf: (Shelf) -> Unit,
@@ -231,6 +237,10 @@ private fun DiscoverList(
                 ShelfRow(heading = null, state = ShelfState.Loading, onOpen = onOpenTitle, onRetry = {}, caption = ::mixedCaption)
             }
         }
+        // Rien à proposer faute de watchlist : la place des rangées personnelles explique comment en avoir.
+        if (emptyWatchlist && !state.forYouPending && PersonalRow.ForYou !in personal) {
+            item(key = "start") { StartCard(modifier = Modifier.screenPadding()) }
+        }
         items(personal, key = { it.name }) { row ->
             ShelfRow(
                 heading = stringResource(personalTitleRes(row, state.chosenByAssistant)),
@@ -248,6 +258,17 @@ private fun DiscoverList(
                 onRetry = { onRetryShelf(shelf) },
                 caption = { title, kind -> shelfCaption(shelf, title, kind) },
             )
+        }
+    }
+}
+
+/** Watchlist vide : comment recevoir des suggestions. */
+@Composable
+private fun StartCard(modifier: Modifier = Modifier) {
+    GlassSurface(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            HeyText(text = stringResource(R.string.discover_start_title), style = HeyTheme.typography.label)
+            HeyText(text = stringResource(R.string.discover_start_body), color = HeyTheme.colors.onBackgroundMuted)
         }
     }
 }

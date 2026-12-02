@@ -5,7 +5,6 @@
 export type ErrorCode =
   | "invalid_request"
   | "invalid_token"
-  | "access_pending"
   | "access_refused"
   | "unauthorized"
   | "forbidden"
@@ -24,7 +23,6 @@ export type ErrorCode =
 const STATUS: Record<ErrorCode, number> = {
   invalid_request: 400,
   invalid_token: 401,
-  access_pending: 403,
   access_refused: 403,
   unauthorized: 401,
   forbidden: 403,

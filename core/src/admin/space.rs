@@ -372,9 +372,10 @@ impl AdminSpace {
         self.qbit().await?.delete(&hash, delete_files).await
     }
 
-    /// Comptes, les plus récents d'abord.
-    pub async fn members(&self) -> Result<Vec<Member>, AdminError> {
-        worker::members(&self.account).await
+    /// Comptes, les plus récents d'abord ; avec `query` (vide : tous), ceux
+    /// dont le prénom ou une adresse contient ce texte.
+    pub async fn members(&self, query: String) -> Result<Vec<Member>, AdminError> {
+        worker::members(&self.account, &query).await
     }
 
     /// Débloque un compte.

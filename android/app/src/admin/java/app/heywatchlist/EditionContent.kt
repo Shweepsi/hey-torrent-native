@@ -8,20 +8,16 @@ import app.heywatchlist.core.Profile
 
 /**
  * Édition admin : ajoute dans Réglages l'entrée de l'espace admin (l'adresse
- * des webhooks Plex est dans Serveurs), et sur l'écran d'attente le code
- * d'amorçage, tant qu'aucun administrateur n'existe.
+ * des webhooks Plex est dans Serveurs) ou, tant qu'aucun administrateur
+ * n'existe, le code d'amorçage.
  */
 object EditionContent {
     @Composable
-    @Suppress("UNUSED_PARAMETER")
-    fun SettingsExtras(gateway: AccountGateway, isAdmin: Boolean) {
+    fun SettingsExtras(gateway: AccountGateway, isAdmin: Boolean, onProfileChanged: (Profile) -> Unit) {
         if (isAdmin) {
             AdminEntryCard()
+        } else {
+            BootstrapCard(gateway, onProfileChanged)
         }
-    }
-
-    @Composable
-    fun WaitingExtras(gateway: AccountGateway, onProfileChanged: (Profile) -> Unit) {
-        BootstrapCard(gateway, onProfileChanged)
     }
 }

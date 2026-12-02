@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use heywatchlist_core::{
     Account, AskError, Catalog, CatalogError, IdentityProvider, MediaType, PlexLink, SessionStore,
-    Shelf, SignInRequest, TitlePage, VideoKind,
+    Shelf, SignInRequest, TitlePage, VideoKind, WatchProvider,
 };
 use rusqlite::Connection;
 use serde_json::json;
@@ -122,7 +122,10 @@ fn session_body(access: &str, refresh: &str) -> serde_json::Value {
         "access_token": access,
         "access_expires_in": 900,
         "refresh_token": refresh,
-        "user": { "id": "u-1", "role": "member", "display_name": "Camille", "providers": ["apple"] },
+        "user": {
+            "id": "u-1", "role": "member", "display_name": "Camille", "providers": ["apple"],
+            "plex_mode": true
+        },
     })
 }
 
@@ -148,6 +151,30 @@ async fn signed_in(server: &MockServer) -> (Arc<Account>, Arc<MemoryStore>) {
         .await
         .unwrap();
     (account, store)
+}
+
+/// Connecte `account` au compte `user_id` (jeton d'accès `acces-1`), en mode
+/// Plex ou en compte libre.
+async fn sign_in_as(server: &MockServer, account: &Account, user_id: &str, plex_mode: bool) {
+    let mut body = session_body("acces-1", "refresh-1");
+    body["user"]["id"] = json!(user_id);
+    body["user"]["plex_mode"] = json!(plex_mode);
+    let reply = Mock::given(method("POST"))
+        .and(path("/v1/auth/sign-in"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .up_to_n_times(1)
+        .mount_as_scoped(server)
+        .await;
+    account
+        .sign_in(SignInRequest {
+            provider: IdentityProvider::Apple,
+            id_token: "jeton-apple".into(),
+            nonce: "nonce".into(),
+            given_name: None,
+        })
+        .await
+        .unwrap();
+    drop(reply);
 }
 
 /// Même session, mais le serveur ne répond plus (le jeton d'accès, gardé en
@@ -2120,6 +2147,144 @@ async fn nothing_is_kept_without_a_cache_or_when_the_kept_copy_is_unusable() {
             .unwrap();
         assert_eq!(catalog.cached_shelf(Shelf::TrendingWeek).await, None);
     }
+}
+
+// ------------------------------------------- compte libre, changement de compte
+
+/// Fiche de film avec ses plateformes en France.
+fn detail_with_providers() -> String {
+    json!({
+        "id": 70, "title": "Fiche", "original_language": "fr",
+        "watch/providers": { "results": { "FR": {
+            "flatrate": [{ "provider_id": 8, "provider_name": "Abonnement", "logo_path": "/a.jpg", "display_priority": 1 }],
+            "ads": [{ "provider_id": 9, "provider_name": "Avec pub", "display_priority": 2 }],
+            "buy": [{ "provider_id": 10, "provider_name": "Achat", "display_priority": 3 }]
+        }}}
+    })
+    .to_string()
+}
+
+#[tokio::test]
+async fn a_free_account_sees_nothing_from_plex_and_asks_nothing_about_it() {
+    let workspace = Workspace::new();
+    let server = MockServer::start().await;
+    let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    sign_in_as(&server, &account, "u-libre", false).await;
+    let catalog = Catalog::new(account, Some(workspace.cache_file()));
+    for target in ["/v1/library", "/v1/library/recent", "/v1/library/link"] {
+        worker_route(target)
+            .respond_with(ok(
+                r#"{"movie": [1, 70], "tv": [], "results": [], "url": "https://x.fr"}"#,
+            ))
+            .expect(0)
+            .mount(&server)
+            .await;
+    }
+    route("trending/all/week")
+        .respond_with(ok(
+            &json!({ "page": 1, "total_pages": 1, "results": [listed(1, "movie")] }).to_string(),
+        ))
+        .mount(&server)
+        .await;
+    route("movie/70")
+        .respond_with(ok(&detail_with_providers()))
+        .mount(&server)
+        .await;
+
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(1, false)]);
+    let kept = catalog.cached_shelf(Shelf::TrendingWeek).await.unwrap();
+    assert_eq!(on_plex(&kept), vec![(1, false)]);
+    assert!(catalog.recently_added().await.unwrap().items.is_empty());
+    assert_eq!(catalog.cached_recently_added().await, None);
+    assert_eq!(catalog.plex_link(MediaType::Movie, 70).await, None);
+
+    // « Où regarder » : pour un compte libre seulement.
+    let detail = catalog.detail(MediaType::Movie, 70).await.unwrap();
+    assert!(!detail.summary.on_plex);
+    let watch = detail.watch.unwrap();
+    assert_eq!(
+        watch.subscription,
+        vec![WatchProvider {
+            id: 8,
+            name: "Abonnement".into(),
+            logo_url: Some("https://image.tmdb.org/t/p/w154/a.jpg".into()),
+        }]
+    );
+    assert_eq!(watch.free.first().map(|p| p.id), Some(9));
+    assert_eq!(watch.rent_or_buy.first().map(|p| p.id), Some(10));
+}
+
+#[tokio::test]
+async fn an_account_in_plex_mode_has_no_watch_section() {
+    let (server, catalog) = setup().await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [], "tv": []}"#))
+        .mount(&server)
+        .await;
+    route("movie/70")
+        .respond_with(ok(&detail_with_providers()))
+        .mount(&server)
+        .await;
+    let detail = catalog.detail(MediaType::Movie, 70).await.unwrap();
+    assert_eq!(detail.watch, None);
+}
+
+#[tokio::test]
+async fn plex_badges_and_recent_arrivals_never_cross_to_another_account() {
+    let workspace = Workspace::new();
+    let server = MockServer::start().await;
+    let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    sign_in_as(&server, &account, "u-cercle", true).await;
+    let catalog = Catalog::new(account.clone(), Some(workspace.cache_file()));
+    let library = worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [2], "tv": []}"#))
+        .expect(1)
+        .mount_as_scoped(&server)
+        .await;
+    worker_route("/v1/library/recent")
+        .respond_with(ok(&json!({ "results": [listed(2, "movie")] }).to_string()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    route("trending/all/week")
+        .respond_with(ok(&json!({ "page": 1, "total_pages": 1, "results": [
+            listed(1, "movie"), listed(2, "movie")
+        ]})
+        .to_string()))
+        .mount(&server)
+        .await;
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(1, false), (2, true)]);
+    assert_eq!(
+        on_plex(&catalog.recently_added().await.unwrap()),
+        vec![(2, true)]
+    );
+    drop(library);
+
+    // Même appareil, même processus : un compte libre prend la suite.
+    account.sign_out().await;
+    sign_in_as(&server, &account, "u-libre", false).await;
+    let kept = catalog.cached_shelf(Shelf::TrendingWeek).await.unwrap();
+    assert_eq!(on_plex(&kept), vec![(1, false), (2, false)]);
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(1, false), (2, false)]);
+    assert_eq!(catalog.cached_recently_added().await, None);
+
+    // Puis un autre compte du cercle : il relit sa propre bibliothèque, rien
+    // de celle du premier n'est repris.
+    account.sign_out().await;
+    sign_in_as(&server, &account, "u-cercle-2", true).await;
+    worker_route("/v1/library")
+        .respond_with(ok(r#"{"movie": [1], "tv": []}"#))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert_eq!(catalog.cached_recently_added().await, None);
+    let kept = catalog.cached_shelf(Shelf::TrendingWeek).await.unwrap();
+    assert_eq!(on_plex(&kept), vec![(1, false), (2, false)]);
+    let page = catalog.shelf(Shelf::TrendingWeek, 1).await.unwrap();
+    assert_eq!(on_plex(&page), vec![(1, true), (2, false)]);
 }
 
 // --------------------------------------------------------------- compression

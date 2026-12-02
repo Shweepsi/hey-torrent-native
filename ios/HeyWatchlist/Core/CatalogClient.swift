@@ -113,6 +113,26 @@ struct TitleSheet: Equatable, Sendable {
     let stale: Bool
     /// Autres films de la même saga, par date de sortie ; vide hors saga.
     var collection: [Title] = []
+    /// « Où regarder » en France, pour un compte libre seulement ; `nil` : pas
+    /// de section (compte en mode Plex, ou fiche lue sans les plateformes).
+    var watch: WatchOffers?
+}
+
+/// Une plateforme de streaming, de location ou d'achat.
+struct WatchPlatform: Identifiable, Equatable, Sendable {
+    let id: Int
+    let name: String
+    let logoURL: URL?
+}
+
+/// Plateformes d'un titre en France, par type d'offre ; tout vide : pas en streaming pour le moment.
+struct WatchOffers: Equatable, Sendable {
+    var subscription: [WatchPlatform] = []
+    /// Gratuit, avec ou sans publicité.
+    var free: [WatchPlatform] = []
+    var rentOrBuy: [WatchPlatform] = []
+
+    var isEmpty: Bool { subscription.isEmpty && free.isEmpty && rentOrBuy.isEmpty }
 }
 
 struct EpisodeEntry: Identifiable, Equatable, Sendable {

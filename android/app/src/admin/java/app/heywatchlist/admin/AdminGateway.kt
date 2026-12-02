@@ -122,7 +122,8 @@ interface AdminGateway {
     suspend fun deleteDownload(hash: String, deleteFiles: Boolean)
 
     /** Comptes, les plus récents d'abord. */
-    suspend fun members(): List<Member>
+    /** Comptes ; avec [query] (vide : tous), ceux dont le prénom ou une adresse contient ce texte. */
+    suspend fun members(query: String = ""): List<Member>
 
     /** Débloque un compte ; [granted] faux : le bloque. */
     suspend fun decide(memberId: String, granted: Boolean)

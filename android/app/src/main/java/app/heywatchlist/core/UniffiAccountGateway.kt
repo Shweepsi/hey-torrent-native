@@ -60,6 +60,13 @@ class UniffiAccountGateway(
         return call { current.welcomePosters() }
     }
 
+    override suspend fun serviceInfo(): ServiceInfo = try {
+        val current = account()
+        call { current.serviceInfo().let { ServiceInfo(it.updateRequired, it.contactEmail) } }
+    } catch (_: AccountFailureException) {
+        ServiceInfo()
+    }
+
     override suspend fun newNonce(): String = call { newSignInNonce().raw }
 
     override suspend fun signIn(credential: IdentityCredential): Profile {
@@ -125,7 +132,6 @@ fun UserProfile.toProfile() = Profile(
     isAdmin = role == UserRole.ADMIN,
     access = when (access) {
         AccessStatus.ACTIVE -> Access.Active
-        AccessStatus.PENDING -> Access.Pending
         AccessStatus.REFUSED -> Access.Refused
     },
     plexMode = plexMode,
@@ -134,6 +140,7 @@ fun UserProfile.toProfile() = Profile(
     aiConsentAnswered = aiConsentAnswered,
     email = email,
     plexAccountName = plexAccountName,
+    id = id,
 )
 
 private fun AccountException.toFailure(): AccountFailure = when (this) {

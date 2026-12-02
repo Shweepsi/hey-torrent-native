@@ -22,15 +22,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
+import app.heywatchlist.ui.components.ContactButton
 import app.heywatchlist.ui.components.GlassSurface
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.theme.HeyTheme
 
-/** Rapport du dernier plantage, par-dessus l'app : le copier, puis le fermer. */
+/**
+ * Rapport du dernier plantage, par-dessus l'app : l'envoyer par e-mail à
+ * l'adresse de contact (si le serveur en donne une) ou le copier, puis le fermer.
+ */
 @Composable
-fun CrashReportPanel(report: String, onDismiss: () -> Unit) {
+fun CrashReportPanel(report: String, contactEmail: String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = HeyTheme.colors
     val copied = stringResource(R.string.crash_copied)
@@ -48,6 +52,16 @@ fun CrashReportPanel(report: String, onDismiss: () -> Unit) {
                     color = colors.onBackgroundMuted,
                     modifier = Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
                 )
+                contactEmail?.let { email ->
+                    ContactButton(
+                        email = email,
+                        subject = stringResource(R.string.crash_subject),
+                        text = stringResource(R.string.crash_send),
+                        body = report,
+                        kind = HeyButtonKind.Primary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 HeyButton(
                     text = stringResource(R.string.crash_copy),
                     onClick = {
@@ -55,6 +69,7 @@ fun CrashReportPanel(report: String, onDismiss: () -> Unit) {
                             ?.setPrimaryClip(ClipData.newPlainText("HeyWatchlist", report))
                         Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                     },
+                    kind = if (contactEmail != null) HeyButtonKind.Secondary else HeyButtonKind.Primary,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 HeyButton(

@@ -74,8 +74,7 @@ export async function authenticateSession(request: Request, env: Env, now: numbe
 /**
  * Comme `authenticateSession`, pour un compte actif seulement : l'état est relu
  * dans D1 à chaque appel, pour qu'une acceptation ou un refus vaille aussitôt.
- * `access_pending` ou `access_refused` sinon ; `unauthorized` si le compte
- * n'existe plus.
+ * `access_refused` sinon ; `unauthorized` si le compte n'existe plus.
  */
 export async function authenticate(request: Request, env: Env, now: number): Promise<AccessClaims> {
   const claims = await authenticateSession(request, env, now);
@@ -106,7 +105,6 @@ async function statusOf(env: Env, userId: string): Promise<string | null> {
 
 function requireActive(status: string | null): void {
   if (status === null) throw new ApiError("unauthorized");
-  if (status === "pending") throw new ApiError("access_pending");
   if (status !== "active") throw new ApiError("access_refused");
 }
 

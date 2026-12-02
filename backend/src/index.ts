@@ -17,7 +17,7 @@ import {
 import { revokeAppleAuthorization, type FetchLike } from "./apple";
 import type { Env } from "./env";
 import { ApiError, errorResponse, json, noContent, optionalString, readJson, requiredString } from "./http";
-import { ACCOUNT_DELETION_PATH, PRIVACY_PATH, accountDeletion, privacyPolicy } from "./legal";
+import { ACCOUNT_DELETION_PATH, PRIVACY_PATH, accountDeletion, contactEmail, privacyPolicy } from "./legal";
 import { remoteKeySets, verifyIdToken, type KeySets, type Provider } from "./providers";
 import { runAutomation } from "./autosearch";
 import { DEMO_PATH, demoSignIn } from "./demo";
@@ -119,11 +119,24 @@ async function deleteMe(request: Request, env: Env, deps: Deps): Promise<Respons
   return noContent();
 }
 
-/** Réglages publics dont les apps ont besoin pour se connecter. */
+/**
+ * Plus ancienne version des apps que le serveur accepte encore : en dessous,
+ * l'app demande sa mise à jour. À monter, avec une entrée au CHANGELOG, quand
+ * un changement du serveur casse les versions plus anciennes. Les apps la
+ * lisent depuis la 0.23.0.
+ */
+export const MIN_APP_VERSION = "0.23.0";
+
+/**
+ * Réglages publics des apps : identifiants Google pour se connecter, version
+ * minimale, adresse de contact (`PRIVACY_CONTACT`) si c'en est une.
+ */
 function config(env: Env): Response {
   return json({
     google_web_client_id: env.GOOGLE_WEB_CLIENT_ID ?? null,
     google_ios_client_id: env.GOOGLE_IOS_CLIENT_ID ?? null,
+    min_app_version: MIN_APP_VERSION,
+    contact_email: contactEmail(env),
   });
 }
 

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +18,8 @@ import uniffi.heywatchlist_core.PlexAccount
 
 data class AccessUiState(
     val members: List<Member> = emptyList(),
+    /** Recherche par prénom ou adresse ; vide : tous les comptes. */
+    val query: String = "",
     val emails: List<AllowedEmail> = emptyList(),
     val loading: Boolean = true,
     val failure: AdminFailure? = null,
@@ -43,10 +47,24 @@ class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
         refresh()
     }
 
-    fun refresh() {
+    private var loadJob: Job? = null
+
+    fun refresh() = load(debounce = false)
+
+    /** Recherche : relue après une courte pause dans la frappe, pas à chaque lettre. */
+    fun search(query: String) {
+        if (query == _uiState.value.query) return
+        _uiState.update { it.copy(query = query) }
+        load(debounce = true)
+    }
+
+    private fun load(debounce: Boolean) {
+        loadJob?.cancel()
         _uiState.update { it.copy(loading = true, failure = null) }
-        viewModelScope.launch {
-            attemptAdmin { gateway.members() to gateway.allowedEmails() }
+        loadJob = viewModelScope.launch {
+            if (debounce) delay(SEARCH_PAUSE_MILLIS)
+            val query = _uiState.value.query.trim()
+            attemptAdmin { gateway.members(query) to gateway.allowedEmails() }
                 .onSuccess { (members, emails) ->
                     _uiState.update { it.copy(members = members, emails = emails, loading = false) }
                 }
@@ -98,6 +116,8 @@ class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
     }
 
     companion object {
+        private const val SEARCH_PAUSE_MILLIS = 300L
+
         fun factory(gateway: AdminGateway): ViewModelProvider.Factory = viewModelFactory {
             initializer { AccessViewModel(gateway) }
         }

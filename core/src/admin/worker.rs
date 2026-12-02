@@ -232,8 +232,7 @@ struct WireMember {
     role: String,
     display_name: Option<String>,
     status: String,
-    /// Absent d'un serveur d'avant l'ouverture à tous : tout compte était du cercle.
-    #[serde(default = "in_circle")]
+    #[serde(default)]
     plex_mode: bool,
     email: Option<String>,
     #[serde(default)]
@@ -261,16 +260,12 @@ struct WireMember {
     picks_at: Option<i64>,
 }
 
-fn in_circle() -> bool {
-    true
-}
-
 impl WireMember {
     fn into_member(self) -> Option<Member> {
         let access = match self.status.as_str() {
             "active" => AccessStatus::Active,
-            "pending" => AccessStatus::Pending,
-            "refused" => AccessStatus::Refused,
+            // `pending` n'est plus écrit ; le serveur le traite comme un blocage.
+            "refused" | "pending" => AccessStatus::Refused,
             _ => return None,
         };
         Some(Member {
@@ -522,9 +517,19 @@ pub(crate) async fn save_settings(account: &Account, stored: &str) -> Result<(),
     .map(|_| ())
 }
 
-/// Comptes, les plus récents d'abord.
-pub(crate) async fn members(account: &Account) -> Result<Vec<Member>, AdminError> {
-    let bytes = call(account, reqwest::Method::GET, "/v1/admin/members", None).await?;
+/// Comptes, les plus récents d'abord ; avec `query`, ceux dont le prénom ou
+/// une adresse contient ce texte.
+pub(crate) async fn members(account: &Account, query: &str) -> Result<Vec<Member>, AdminError> {
+    let query = query.trim();
+    let target = if query.is_empty() {
+        "/v1/admin/members".to_owned()
+    } else {
+        let encoded = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("q", query)
+            .finish();
+        format!("/v1/admin/members?{encoded}")
+    };
+    let bytes = call(account, reqwest::Method::GET, &target, None).await?;
     let body: MembersBody = serde_json::from_slice(&bytes).map_err(|_| AdminError::Unexpected)?;
     Ok(body
         .members

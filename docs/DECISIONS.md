@@ -478,6 +478,40 @@ Plan « HeyWatchlist ouverte à tous », réponses du propriétaire :
 - Google Play : compte d'organisation, la production est possible sans test
   fermé préalable.
 
+## Décidé le 2026-12-02 : expérience tout public
+
+Audit des comptes libres après la 0.22.0, réponses du propriétaire :
+
+- Un compte libre ne voit **jamais rien de Plex** : ni « Sur Plex », ni
+  « Arrivé récemment », ni état « Demandé », et rien ne remonte à
+  l'administrateur. Le cœur garde la bibliothèque Plex par compte, plus par
+  appareil ; les écrans sont recréés quand on change de compte ou de mode.
+- **« Où regarder »** sur la fiche, pour les comptes libres seulement : trois
+  rangées « Avec un abonnement », « Gratuit » (gratuit et avec publicité),
+  « Location ou achat », France seulement, mention de JustWatch. Logos non
+  cliquables. Aucune offre : « Pas disponible en streaming en France pour le
+  moment. »
+- Découvrir, watchlist vide : une carte explique comment avoir des
+  suggestions ; l'accord pour l'IA n'est demandé qu'après le premier ajout (ou
+  à un compte relié à Plex).
+- **Contact** : l'adresse `PRIVACY_CONTACT`, donnée par `/v1/config`, dans les
+  Réglages, sur l'écran « Compte suspendu » et dans le rapport de plantage
+  (Android).
+- **Mise à jour obligatoire** : `/v1/config` donne `min_app_version`
+  (`MIN_APP_VERSION` dans `backend/src/index.ts`) ; en dessous, l'app n'affiche
+  que l'écran de mise à jour. Les versions d'avant la 0.23.0 ne le lisent pas.
+- L'état « en attente » disparaît : un compte est actif ou bloqué (écran
+  « Compte suspendu »). Le serveur traite un ancien état inconnu comme bloqué.
+- Accès (APK admin) : recherche par nom ou adresse ; Stats : membres associés
+  et comptes libres comptés à part.
+- **Remise à zéro** de la base avant l'ouverture au public, une seule fois
+  (`0014_remise_a_zero.sql`) : « Garder mes réglages » (compte administrateur,
+  serveurs, clé Claude, webhook Plex, coût de Claude, adresses associées
+  d'avance). Ensuite, aucune migration n'efface plus de données.
+- Plus tard (PR suivante) : bouton « Vu » qui nourrit l'IA, notifications des
+  comptes libres (titre arrivé en streaming en France, nouvelle saison).
+  Idée gardée : « Mes plateformes ».
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

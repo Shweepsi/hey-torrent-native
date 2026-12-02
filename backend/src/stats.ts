@@ -83,7 +83,8 @@ export async function adminStats(env: Env, adminId: string, now: number): Promis
     env.DB.prepare(
       `SELECT
          (SELECT COUNT(*) FROM users WHERE status = 'active') AS members,
-         (SELECT COUNT(*) FROM users WHERE status = 'pending') AS pending,
+         (SELECT COUNT(*) FROM users WHERE status = 'active' AND plex_mode = 1) AS associated,
+         (SELECT COUNT(*) FROM users WHERE status = 'active' AND plex_mode = 0) AS free,
          (SELECT COUNT(*) FROM users WHERE status = 'active' AND created_at >= ?2) AS new_30_days,
          (SELECT COUNT(DISTINCT s.user_id) FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE u.status = 'active' AND s.last_used_at >= ?1) AS active_7_days,

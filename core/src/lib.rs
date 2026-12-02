@@ -35,7 +35,7 @@ pub use admin::{
 pub use catalog::{
     AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, PlexLink,
     SeasonDetail, SeasonSummary, Shelf, TitleDetail, TitlePage, TitleSummary, Video, VideoKind,
-    ask_query_max_length,
+    WatchOptions, WatchProvider, ask_query_max_length,
 };
 pub use error::CoreError;
 pub use google::{GoogleAuthorization, begin_google_sign_in, complete_google_sign_in};

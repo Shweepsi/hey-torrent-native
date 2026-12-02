@@ -9,6 +9,8 @@ import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.Video
 import app.heywatchlist.core.VideoKind
+import app.heywatchlist.core.WatchOptions
+import app.heywatchlist.core.WatchProvider
 import app.heywatchlist.core.WatchlistEntry
 
 /** Catalogue inventé pour les captures : titres fictifs, images factices (`fake://`). */
@@ -101,6 +103,25 @@ object SampleData {
             stale = false,
             collection = listOf(title(3), title(4).copy(onPlex = true)),
         )
+
+    /** Fiche d'un film pour un compte libre : rien de Plex, « Où regarder » rempli. */
+    val freeMovieDetail: TitleDetail
+        get() = movieOnPlexDetail.copy(
+            summary = title(0),
+            similar = titles(6, offset = 4),
+            collection = listOf(title(3), title(4)),
+            watch = WatchOptions(
+                subscription = listOf("Ciné Plus", "Streamo").mapIndexed { i, name -> WatchProvider(i + 1L, name, "fake://logo/$i") },
+                free = listOf(WatchProvider(3L, "Replay TV", "fake://logo/3")),
+                rentOrBuy = listOf("Vidéo à la carte", "Boutique ciné", "Location+").mapIndexed { i, name ->
+                    WatchProvider(10L + i, name, "fake://logo/1$i")
+                },
+            ),
+        )
+
+    /** Watchlist d'un compte libre : aucune demande. */
+    val freeWatchlist: List<WatchlistEntry>
+        get() = watchlist.map { it.copy(state = null, refusalReason = null) }
 
     /** Watchlist : un titre dans chaque état. */
     val watchlist: List<WatchlistEntry> = listOf(

@@ -205,6 +205,10 @@ struct TitleDetailView: View {
         if !sheet.directors.isEmpty {
             credits(of: sheet)
         }
+        // Compte libre seulement : un compte en mode Plex n'a pas la section (le cœur ne la donne pas).
+        if let watch = sheet.watch {
+            WatchSection(watch: watch)
+        }
         if !sheet.cast.isEmpty {
             CastSection(cast: sheet.cast)
         }
@@ -261,6 +265,73 @@ private struct SectionHeader: View {
         Text(key)
             .font(.title3.bold())
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// « Où regarder » en France : abonnement, gratuit, location ou achat. Simple
+/// affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
+private struct WatchSection: View {
+    let watch: WatchOffers
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("detail.watch")
+            if watch.isEmpty {
+                Text("detail.watch.none").foregroundStyle(.secondary)
+            } else {
+                WatchGroup(label: "detail.watch.subscription", platforms: watch.subscription)
+                WatchGroup(label: "detail.watch.free", platforms: watch.free)
+                WatchGroup(label: "detail.watch.rentOrBuy", platforms: watch.rentOrBuy)
+            }
+            Text("detail.watch.credit")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct WatchGroup: View {
+    let label: LocalizedStringKey
+    let platforms: [WatchPlatform]
+
+    var body: some View {
+        if !platforms.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(label)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(platforms) { platform in
+                            PlatformBadge(platform: platform)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, -20)
+            }
+        }
+    }
+}
+
+private struct PlatformBadge: View {
+    let platform: WatchPlatform
+
+    var body: some View {
+        VStack(spacing: 4) {
+            RemoteImage(url: platform.logoURL, fallbackSymbol: "play.tv")
+                .frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+            // Deux lignes réservées : la rangée ne saute pas selon la longueur des noms.
+            Text(verbatim: platform.name)
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .frame(width: 72)
+        .accessibilityElement(children: .combine)
     }
 }
 

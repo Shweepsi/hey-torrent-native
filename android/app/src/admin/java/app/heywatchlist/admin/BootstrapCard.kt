@@ -39,9 +39,8 @@ import uniffi.heywatchlist_core.AccountException
 
 /**
  * Premier déploiement du serveur : le code d'amorçage (gardé dans hey-kit)
- * fait de ce compte en attente l'administrateur. Montrée seulement tant
- * qu'aucun administrateur n'existe (le serveur le dit) : ensuite, l'accès
- * passe par l'approbation dans Accès, et la carte disparaît.
+ * fait de ce compte l'administrateur. Dans Réglages, seulement tant qu'aucun
+ * administrateur n'existe (le serveur le dit) ; ensuite, la carte disparaît.
  */
 @Composable
 fun BootstrapCard(gateway: AccountGateway, onProfileChanged: (Profile) -> Unit) {

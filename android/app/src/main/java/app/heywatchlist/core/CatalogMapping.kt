@@ -14,6 +14,7 @@ import uniffi.heywatchlist_core.TitlePage as CoreTitlePage
 import uniffi.heywatchlist_core.TitleSummary as CoreTitleSummary
 import uniffi.heywatchlist_core.Video as CoreVideo
 import uniffi.heywatchlist_core.VideoKind as CoreVideoKind
+import uniffi.heywatchlist_core.WatchProvider as CoreWatchProvider
 
 // Traduction des types générés par UniFFI vers ceux de l'app. Les nombres non
 // signés du cœur (u32 → UInt, u64 → ULong) deviennent des Int et des Long : les
@@ -114,7 +115,16 @@ internal fun CoreTitleDetail.toDetail() = TitleDetail(
     similar = similar.map { it.toTitle() },
     stale = stale,
     collection = collection.map { it.toTitle() },
+    watch = watch?.let { options ->
+        WatchOptions(
+            subscription = options.subscription.map { it.toProvider() },
+            free = options.free.map { it.toProvider() },
+            rentOrBuy = options.rentOrBuy.map { it.toProvider() },
+        )
+    },
 )
+
+private fun CoreWatchProvider.toProvider() = WatchProvider(id = id.toLong(), name = name, logoUrl = logoUrl)
 
 private fun CoreEpisode.toEpisode() = Episode(
     number = number.toInt(),

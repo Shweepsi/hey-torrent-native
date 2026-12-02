@@ -270,8 +270,25 @@ extension TitleSheet {
             trailerURL: trailer.flatMap { URL.youtubeVideo(key: $0.youtubeKey) },
             similar: core.similar.map(Title.init(core:)),
             stale: core.stale,
-            collection: core.collection.map(Title.init(core:))
+            collection: core.collection.map(Title.init(core:)),
+            watch: core.watch.map(WatchOffers.init(core:))
         )
+    }
+}
+
+extension WatchOffers {
+    init(core: WatchOptions) {
+        self.init(
+            subscription: core.subscription.map(WatchPlatform.init(core:)),
+            free: core.free.map(WatchPlatform.init(core:)),
+            rentOrBuy: core.rentOrBuy.map(WatchPlatform.init(core:))
+        )
+    }
+}
+
+extension WatchPlatform {
+    init(core: WatchProvider) {
+        self.init(id: Int(core.id), name: core.name, logoURL: core.logoUrl.flatMap { URL(string: $0) })
     }
 }
 

@@ -58,8 +58,10 @@ signature (`DEVELOPMENT_TEAM`, profils) est fournie par la CI, jamais écrite ic
   - Racine : `RootView` (accueil tant qu'on n'est pas connecté, sinon les
     onglets), `MainTabView` (onglets Découvrir, Watchlist, Réglages, et
     Rechercher en `Tab(role: .search)`), `WelcomeView` (accueil, connexion Apple
-    ou Google), `WaitingView` (attente de validation du compte) et `SettingsView` (Réglages : prénom,
-    déconnexion, suppression du compte, version).
+    ou Google), `SuspendedView` (compte suspendu par l'administrateur),
+    `UpdateRequiredView` (version de l'app plus acceptée par le serveur) et
+    `SettingsView` (Réglages : prénom, déconnexion, suppression du compte,
+    version, contact).
   - Catalogue : `DiscoverView` (rangées, pastilles de genres), `HeroCarousel`
     (carrousel de tête), `TitleDetailView` (fiche) et `SeasonSheet` (épisodes
     d'une saison), `SearchView`, `GenreView`, `TitleGrid` (grille d'affiches à
