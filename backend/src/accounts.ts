@@ -1,7 +1,8 @@
 /**
- * Comptes sur validation : retrouver, rattacher ou créer le compte d'une
- * identité Apple ou Google vérifiée. Un nouveau compte attend que
- * l'administrateur l'accepte, sauf si son adresse est acceptée d'avance.
+ * Comptes : retrouver, rattacher ou créer le compte d'une identité Apple ou
+ * Google vérifiée. Un nouveau compte est actif tout de suite, en compte libre
+ * (watchlist personnelle) ; il est en mode Plex d'emblée si son adresse est
+ * associée d'avance par l'administrateur.
  */
 import { normalizeCode, safeEqual, sha256Hex } from "./crypto";
 import type { Env } from "./env";
@@ -9,7 +10,11 @@ import { ApiError } from "./http";
 import type { VerifiedIdentity } from "./providers";
 import type { Role } from "./sessions";
 
-/** `pending` : en attente de l'administrateur ; `refused` : accès refusé ou retiré. */
+/**
+ * `refused` : compte bloqué par l'administrateur. `pending` ne se rencontre
+ * plus depuis l'ouverture à tous (migration 0013) ; la valeur reste permise
+ * par la base.
+ */
 export type AccessStatus = "active" | "pending" | "refused";
 
 export interface User {
@@ -17,6 +22,20 @@ export interface User {
   role: Role;
   display_name: string | null;
   status: AccessStatus;
+  /**
+   * Compte associé par l'administrateur (mode Plex) : sa watchlist fait des
+   * demandes, il voit « Sur Plex » et reçoit les notifications. Sinon, compte
+   * libre : watchlist personnelle, jamais rien de Plex.
+   */
+  plex_mode: boolean;
+}
+
+interface UserRow extends Omit<User, "plex_mode"> {
+  plex_mode: number;
+}
+
+function userOf(row: UserRow | null): User | null {
+  return row ? { ...row, plex_mode: row.plex_mode === 1 } : null;
 }
 
 export interface PublicUser extends User {
@@ -34,7 +53,7 @@ export interface PublicUser extends User {
   plex_account_name: string | null;
 }
 
-const USER_COLUMNS = "u.id, u.role, u.display_name, u.status";
+const USER_COLUMNS = "u.id, u.role, u.display_name, u.status, u.plex_mode";
 
 /** Ce que l'API renvoie d'un compte. */
 export async function publicUser(env: Env, user: User): Promise<PublicUser> {
@@ -57,6 +76,7 @@ export async function publicUser(env: Env, user: User): Promise<PublicUser> {
     role: user.role,
     display_name: user.display_name,
     status: user.status,
+    plex_mode: user.plex_mode,
     providers: [...new Set(rows.results.map((row) => row.provider))].sort(),
     plex_linked: linked,
     ai_consent: taste?.ai_consent_at != null,
@@ -67,26 +87,34 @@ export async function publicUser(env: Env, user: User): Promise<PublicUser> {
 }
 
 export async function findUser(env: Env, userId: string): Promise<User | null> {
-  return env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = ?`).bind(userId).first<User>();
+  return userOf(await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = ?`).bind(userId).first<UserRow>());
+}
+
+/** Compte en mode Plex ; faux pour un compte inconnu. */
+export async function inPlexMode(env: Env, userId: string): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT plex_mode FROM users WHERE id = ?").bind(userId).first<{ plex_mode: number }>();
+  return row?.plex_mode === 1;
 }
 
 async function userByIdentity(env: Env, identity: VerifiedIdentity): Promise<User | null> {
-  return env.DB.prepare(
+  const row = await env.DB.prepare(
     `SELECT ${USER_COLUMNS} FROM identities i JOIN users u ON u.id = i.user_id
      WHERE i.provider = ? AND i.subject = ?`,
   )
     .bind(identity.provider, identity.subject)
-    .first<User>();
+    .first<UserRow>();
+  return userOf(row);
 }
 
 /** Compte qui a déjà une identité vérifiée avec la même adresse e-mail. */
 async function userByEmail(env: Env, email: string): Promise<User | null> {
-  return env.DB.prepare(
+  const row = await env.DB.prepare(
     `SELECT ${USER_COLUMNS} FROM identities i JOIN users u ON u.id = i.user_id
      WHERE i.email = ? ORDER BY i.created_at LIMIT 1`,
   )
     .bind(email)
-    .first<User>();
+    .first<UserRow>();
+  return userOf(row);
 }
 
 function identityInsert(env: Env, identity: VerifiedIdentity, userId: string, now: number): D1PreparedStatement {
@@ -100,37 +128,36 @@ async function emailAllowed(env: Env, email: string | undefined): Promise<boolea
   return (await env.DB.prepare("SELECT 1 FROM allowed_emails WHERE email = ?").bind(email).first()) !== null;
 }
 
-/** Nouveau compte : actif si son adresse est acceptée d'avance, en attente sinon. */
+/** Nouveau compte, actif ; en mode Plex si son adresse est associée d'avance. */
 async function createAccount(env: Env, identity: VerifiedIdentity, displayName: string | undefined, now: number): Promise<User> {
-  const status: AccessStatus = (await emailAllowed(env, identity.email)) ? "active" : "pending";
-  const user: User = { id: crypto.randomUUID(), role: "member", display_name: displayName ?? null, status };
+  const user: User = {
+    id: crypto.randomUUID(),
+    role: "member",
+    display_name: displayName ?? null,
+    status: "active",
+    plex_mode: await emailAllowed(env, identity.email),
+  };
   // Le lot est une transaction : jamais de compte sans son identité.
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO users (id, role, display_name, status, status_changed_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(user.id, user.role, user.display_name, user.status, status === "active" ? now : null, now, now),
+      `INSERT INTO users (id, role, display_name, status, plex_mode, status_changed_at, created_at, updated_at)
+       VALUES (?1, ?2, ?3, 'active', ?4, ?5, ?5, ?5)`,
+    ).bind(user.id, user.role, user.display_name, user.plex_mode ? 1 : 0, now),
     identityInsert(env, identity, user.id, now),
   ]);
   return user;
 }
 
-export interface ResolvedAccount {
-  user: User;
-  /** Compte créé par cette connexion. */
-  created: boolean;
-}
-
 /**
  * Compte de cette identité : déjà connu, rattaché par l'adresse e-mail
- * vérifiée, ou créé (en attente de validation).
+ * vérifiée, ou créé.
  */
 export async function resolveAccount(
   env: Env,
   identity: VerifiedIdentity,
   givenName: string | undefined,
   now: number,
-): Promise<ResolvedAccount> {
+): Promise<User> {
   const displayName = (givenName ?? identity.givenName)?.slice(0, 60);
 
   let user = await userByIdentity(env, identity);
@@ -138,7 +165,7 @@ export async function resolveAccount(
     user = await userByEmail(env, identity.email);
     if (user) await identityInsert(env, identity, user.id, now).run();
   }
-  if (!user) return { user: await createAccount(env, identity, displayName, now), created: true };
+  if (!user) return createAccount(env, identity, displayName, now);
 
   // Apple ne donne le prénom qu'à la toute première connexion : on le garde.
   if (user.display_name === null && displayName) {
@@ -147,7 +174,7 @@ export async function resolveAccount(
       .run();
     user = { ...user, display_name: displayName };
   }
-  return { user, created: false };
+  return user;
 }
 
 /**
@@ -160,7 +187,7 @@ export async function claimAdmin(env: Env, userId: string, code: string, now: nu
   }
   // La condition rend l'amorçage atomique : un seul administrateur, une fois.
   const result = await env.DB.prepare(
-    `UPDATE users SET role = 'admin', status = 'active', status_changed_at = ?1, updated_at = ?1
+    `UPDATE users SET role = 'admin', status = 'active', plex_mode = 1, status_changed_at = ?1, updated_at = ?1
      WHERE id = ?2 AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`,
   )
     .bind(now, userId)
@@ -176,7 +203,7 @@ export async function hasAdmin(env: Env): Promise<boolean> {
   return (await env.DB.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").first()) !== null;
 }
 
-/** Comptes administrateurs : prévenus d'une nouvelle demande d'accès. */
+/** Comptes administrateurs. */
 export async function adminIds(env: Env): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin'").all<{ id: string }>();
   return rows.results.map((row) => row.id);

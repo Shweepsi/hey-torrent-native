@@ -456,6 +456,27 @@ suivi les six recommandations, coût de Claude **sans seuil d'alerte**.
   l'usage dans l'app (Firebase Analytics : déclarations des stores, « aucun
   pistage »). Crashlytics sur iPhone : après la décision d'Apple sur la version
   en revue.
+## Décidé le 2026-12-01 : app ouverte à tous
+
+Plan « HeyWatchlist ouverte à tous », réponses du propriétaire :
+
+- Tout nouveau compte est **actif tout de suite** (compte libre) : Découvrir,
+  « Choisi pour toi » (tiré de la watchlist), recherche avec l'IA, watchlist
+  personnelle. Rien de Plex : ni demandes, ni « Sur Plex », ni notifications.
+- L'administrateur **associe** un compte (onglet Accès de l'APK admin) :
+  mode Plex (`users.plex_mode`), comme le cercle avant. À l'association, toute
+  la watchlist devient des demandes ; à la dissociation, elle redevient
+  personnelle (demandes des autres intactes) et le lien Plex est retiré.
+- L'IA pour tous, **sans plafond** de dépense.
+- Garde-fou : le bouton **Bloquer**. Pas de limite d'inscriptions : aucune
+  adresse IP n'est récoltée, même en condensé (choix du propriétaire).
+  « Vider les demandes » n'efface pas les watchlists personnelles.
+- La migration `0013` associe tous les comptes actifs et active les comptes en
+  attente ; l'état « en attente » ne sert plus.
+- Le code de démonstration reste (la connexion reste obligatoire) ; le compte
+  Démo est associé, pour que les relecteurs voient tout.
+- Google Play : compte d'organisation, la production est possible sans test
+  fermé préalable.
 
 ## Par défaut, à confirmer par le propriétaire
 

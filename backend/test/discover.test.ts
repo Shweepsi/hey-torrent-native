@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MAX_FOR_YOU, MAX_RECENT, rankRecommendations } from "../src/discover";
-import { NOW, bootstrapAdmin, call, fetchCalls, replyToFetch, setNow, signInMember, type SessionBody } from "./fakes";
+import { NOW, bootstrapAdmin, call, fetchCalls, replyToFetch, setNow, signIn, signInMember, type SessionBody } from "./fakes";
 
 // TMDB est simulé : chaque fiche est servie par `replyToFetch` selon son chemin.
 
@@ -147,6 +147,20 @@ describe("GET /v1/library/recent", () => {
       await inLibrary("movie", id, NOW - id);
     }
     expect(await results("/v1/library/recent")).toHaveLength(MAX_RECENT);
+  });
+});
+
+describe("compte libre", () => {
+  it("ne voit rien de Plex : bibliothèque et ajouts récents vides, pas de lien", async () => {
+    const free = (await (await signIn("google", { subject: "decouverte-libre" })).json()) as SessionBody;
+    titles["/3/movie/603"] = { id: 603, title: "Matrix", poster_path: "/matrix.jpg" };
+    await inLibrary("movie", 603, NOW - 50);
+    expect(await (await get("/v1/library", free)).json()).toEqual({ movie: [], tv: [] });
+    expect(await results("/v1/library/recent", free)).toEqual([]);
+    const link = await get("/v1/library/link?media_type=movie&id=603", free);
+    expect(link.status).toBe(404);
+    // Le même titre reste visible d'un compte en mode Plex.
+    expect(await (await get("/v1/library")).json()).toEqual({ movie: [603], tv: [] });
   });
 });
 

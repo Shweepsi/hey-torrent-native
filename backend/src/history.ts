@@ -36,8 +36,11 @@ export const AI_CONSENT_PATH = "/v1/me/ai-consent";
 export const PICKS_INTERVAL = 86_400;
 /** Après un échec de Claude, nouvel essai 6 h plus tard. */
 export const PICKS_RETRY = 6 * 3600;
-/** Invités traités au plus par passage horaire : la dépense s'étale. */
-export const MAX_PICKS_PER_RUN = 2;
+/**
+ * Comptes traités au plus par passage horaire : la dépense s'étale, et tout
+ * compte est servi chaque jour jusqu'à 24 fois ce nombre de comptes.
+ */
+export const MAX_PICKS_PER_RUN = 6;
 /** Derniers titres vus envoyés à Claude. */
 const MAX_SEEN_SENT = 40;
 /** Derniers titres vus, et derniers ajouts à la watchlist, dont les recommandations TMDB font les candidats. */
@@ -56,7 +59,7 @@ export async function listPlexAccounts(plex: PlexConnection | null, fetcher: Fet
 }
 
 /** Oublie ce que le Worker garde de l'historique Plex d'un compte. */
-async function forgetHistory(env: Env, userId: string): Promise<void> {
+export async function forgetHistory(env: Env, userId: string): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM plex_history WHERE user_id = ?").bind(userId),
     env.DB.prepare("DELETE FROM picks WHERE user_id = ?").bind(userId),
@@ -99,8 +102,8 @@ export async function unlinkPlexAccount(env: Env, userId: string): Promise<Respo
 // ── Accord de l'invité ───────────────────────────────────────────
 
 /**
- * `PUT /v1/me/ai-consent` `{granted}` : l'invité accepte, ou non, que son
- * historique Plex et sa watchlist soient envoyés à Claude. Retirer l'accord
+ * `PUT /v1/me/ai-consent` `{granted}` : la personne accepte, ou non, que sa
+ * watchlist (et son historique Plex, compte relié) soient envoyés à Claude. Retirer l'accord
  * efface les choix gardés. Rend `{user}`.
  */
 export async function setAiConsent(request: Request, env: Env, now: number): Promise<Response> {
@@ -267,7 +270,7 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
   // L'accord a pu être retiré pendant l'appel : rien n'est alors gardé.
   await env.DB.prepare(
     `INSERT INTO picks (user_id, titles, generated_at)
-     SELECT id, ?2, ?3 FROM users WHERE id = ?1 AND ai_consent_at IS NOT NULL AND plex_account_id IS NOT NULL
+     SELECT id, ?2, ?3 FROM users WHERE id = ?1 AND ai_consent_at IS NOT NULL
      ON CONFLICT (user_id) DO UPDATE SET titles = excluded.titles, generated_at = excluded.generated_at`,
   )
     .bind(userId, JSON.stringify(titles), now)
@@ -275,18 +278,19 @@ async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: str
 }
 
 /**
- * Passage horaire : au plus `MAX_PICKS_PER_RUN` invités reliés à Plex, ayant
- * donné leur accord, dont l'historique a déjà été lu (sinon ils attendraient
- * un jour après un premier passage à vide) et dont les choix ont plus d'un
- * jour. Sans clé Anthropic, rien ne tourne. Une clé refusée arrête le passage.
+ * Passage horaire : au plus `MAX_PICKS_PER_RUN` comptes ayant donné leur
+ * accord, qui ont de quoi guider Claude (historique Plex déjà lu, ou au moins
+ * un titre dans la watchlist ; sinon ils attendraient un jour après un premier
+ * passage à vide) et dont les choix ont plus d'un jour. Sans clé Anthropic, rien ne tourne. Une clé refusée arrête le passage.
  */
 export async function picksDue(env: Env, fetcher: FetchLike, settings: WorkerSettings, now: number): Promise<void> {
   if (!settings.anthropicKey) return;
   const { results: due } = await env.DB.prepare(
     `SELECT id FROM users
-     WHERE status = 'active' AND plex_account_id IS NOT NULL AND ai_consent_at IS NOT NULL
+     WHERE status = 'active' AND ai_consent_at IS NOT NULL
        AND (picks_checked_at IS NULL OR picks_checked_at <= ?1)
-       AND EXISTS (SELECT 1 FROM plex_history h WHERE h.user_id = users.id)
+       AND (EXISTS (SELECT 1 FROM plex_history h WHERE h.user_id = users.id)
+         OR EXISTS (SELECT 1 FROM watchlist_items w WHERE w.user_id = users.id AND w.deleted_at IS NULL))
      ORDER BY picks_checked_at IS NOT NULL, picks_checked_at LIMIT ?2`,
   )
     .bind(now - PICKS_INTERVAL, MAX_PICKS_PER_RUN)

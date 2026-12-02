@@ -10,17 +10,17 @@ import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeySheet
 
 /**
- * Demande d'accord pour « Choisi pour toi », ouverte d'elle-même une fois que
- * l'administrateur a relié le compte à Plex et tant que la personne n'a pas
- * répondu. « Activer » ou « Non merci » sont des réponses gardées par le
+ * Demande d'accord pour « Choisi pour toi », ouverte d'elle-même tant que la
+ * personne n'a pas répondu. « Activer » ou « Non merci » sont des réponses gardées par le
  * serveur ; fermer la feuille remet la question à plus tard. La carte de
  * Réglages permet toujours de changer d'avis.
  */
 @Composable
-fun AiConsentSheet(busy: Boolean, onAnswer: (granted: Boolean) -> Unit, onLater: () -> Unit) {
+fun AiConsentSheet(plexLinked: Boolean, busy: Boolean, onAnswer: (granted: Boolean) -> Unit, onLater: () -> Unit) {
     HeySheet(
         title = stringResource(R.string.settings_ai_title),
-        body = stringResource(R.string.consent_ai_body),
+        // Ce qui part chez l'IA : l'historique Plex seulement pour un compte relié.
+        body = stringResource(if (plexLinked) R.string.consent_ai_body else R.string.consent_ai_body_watchlist),
         onDismiss = onLater,
     ) {
         HeyButton(

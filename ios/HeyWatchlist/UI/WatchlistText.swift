@@ -3,10 +3,11 @@ import SwiftUI
 // Textes de la watchlist, construits à partir des clés de Localizable.xcstrings.
 
 extension WatchlistEntry {
-    /// Nom court de l'état de la demande.
-    var stateText: Text {
+    /// Nom court de l'état de la demande ; `nil` sans demande ni envoi en attente (compte libre).
+    var stateText: Text? {
         if pending { return Text("watchlist.state.pending") }
         switch state {
+        case nil: return nil
         case .requested: return Text("watchlist.state.requested")
         case .inProgress: return Text("watchlist.state.inProgress")
         case .available: return Text("watchlist.state.available")
@@ -21,6 +22,7 @@ extension WatchlistEntry {
     var stateColor: Color {
         if pending { return .secondary }
         switch state {
+        case nil: return .secondary
         case .requested: return HeyTheme.primary
         case .inProgress: return HeyTheme.warning
         case .available: return HeyTheme.success
@@ -32,6 +34,7 @@ extension WatchlistEntry {
     var stateSymbol: String {
         if pending { return "clock" }
         switch state {
+        case nil: return "checkmark"
         case .requested: return "clock"
         case .inProgress: return "arrow.down"
         case .available: return "checkmark"
@@ -58,13 +61,20 @@ extension WatchlistEntry {
 
 /// Pastille de l'état d'une demande (comme `StatePill` d'Android) : icône,
 /// texte et teinte. Fond uni, pas de verre : elle se répète dans une liste.
+/// Rien pour une entrée sans demande (compte libre).
 struct StatePill: View {
     let entry: WatchlistEntry
 
     var body: some View {
+        if let text = entry.stateText {
+            pill(text)
+        }
+    }
+
+    private func pill(_ text: Text) -> some View {
         let tint = entry.stateColor
-        Label {
-            entry.stateText.lineLimit(2)
+        return Label {
+            text.lineLimit(2)
         } icon: {
             Image(systemName: entry.stateSymbol).font(.caption2.weight(.bold))
         }

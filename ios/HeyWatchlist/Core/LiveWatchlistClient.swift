@@ -122,7 +122,7 @@ extension WatchlistEntry {
             posterURL: core.posterUrl.flatMap { URL(string: $0) },
             seasons: core.seasons.map { $0.map { Int($0) } },
             addedAt: Date(timeIntervalSince1970: TimeInterval(core.addedAt)),
-            state: RequestState(core: core.status),
+            state: core.status.map(RequestState.init(core:)),
             refusalReason: core.refusalReason,
             pending: core.pending
         )

@@ -978,8 +978,8 @@ async fn members_are_listed_approved_and_refused() {
         .and(header("authorization", "Bearer acces-admin"))
         .respond_with(
             ResponseTemplate::new(200).set_body_json(json!({ "members": [
-                { "id": MEMBER_ID, "role": "member", "display_name": "Lina", "status": "pending",
-                  "email": "lina@example.com", "created_at": 10, "status_changed_at": null,
+                { "id": MEMBER_ID, "role": "member", "display_name": "Lina", "status": "active",
+                  "plex_mode": false, "email": "lina@example.com", "created_at": 10, "status_changed_at": null,
                   "plex_account_id": 7, "plex_account_name": "lina-plex",
                   "providers": ["google", "facebook", "apple"], "last_seen_at": 20,
                   "platforms": ["android", 3, "ios"], "watchlist_count": 5,
@@ -1007,7 +1007,10 @@ async fn members_are_listed_approved_and_refused() {
 
     let members = space.members().await.unwrap();
     assert_eq!(members.len(), 2);
-    assert_eq!(members[0].access, AccessStatus::Pending);
+    assert_eq!(members[0].access, AccessStatus::Active);
+    assert!(!members[0].plex_mode);
+    // Serveur d'avant l'ouverture à tous : tout compte était du cercle.
+    assert!(members[1].plex_mode);
     assert_eq!(members[0].email.as_deref(), Some("lina@example.com"));
     assert!(members[1].is_admin);
     assert_eq!(
@@ -1055,6 +1058,31 @@ async fn members_are_listed_approved_and_refused() {
     ));
     assert!(matches!(
         space.refuse_member("../settings".into()).await,
+        Err(AdminError::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn members_are_associated_and_dissociated() {
+    let worker = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(format!("/v1/admin/members/{MEMBER_ID}/associate")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "requests": 4 })))
+        .expect(1)
+        .mount(&worker)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(format!("/v1/admin/members/{MEMBER_ID}/dissociate")))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&worker)
+        .await;
+    let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
+
+    assert_eq!(space.associate_member(MEMBER_ID.into()).await.unwrap(), 4);
+    space.dissociate_member(MEMBER_ID.into()).await.unwrap();
+    assert!(matches!(
+        space.associate_member("../settings".into()).await,
         Err(AdminError::NotFound)
     ));
 }

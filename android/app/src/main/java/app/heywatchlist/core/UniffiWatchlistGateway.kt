@@ -77,7 +77,7 @@ internal fun WatchlistItem.toEntry() = WatchlistEntry(
     posterUrl = posterUrl,
     seasons = seasons?.map { it.toInt() },
     addedAt = addedAt,
-    state = status.toState(),
+    state = status?.toState(),
     refusalReason = refusalReason,
     pending = pending,
 )

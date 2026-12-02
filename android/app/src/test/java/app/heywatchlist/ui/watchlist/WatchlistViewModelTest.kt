@@ -40,6 +40,19 @@ class WatchlistViewModelTest {
     }
 
     @Test
+    fun aPersonalEntryHasNoRequestAndTheModeFollowsTheProfile() = runTest(main.dispatcher) {
+        gateway.stored += entryOf(603, state = null)
+        val viewModel = WatchlistViewModel(gateway)
+        assertTrue(viewModel.uiState.value.plexMode)
+        viewModel.setPlexMode(false)
+        viewModel.open()
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertFalse(state.plexMode)
+        assertNull(state.entryFor(MediaKind.Movie, 603)?.state)
+    }
+
+    @Test
     fun addingASeriesSendsTheChosenSeasons() = runTest(main.dispatcher) {
         val viewModel = WatchlistViewModel(gateway)
         viewModel.add(titleOf(95396, MediaKind.Tv), listOf(1, 2))

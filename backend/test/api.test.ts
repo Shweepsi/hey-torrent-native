@@ -105,50 +105,29 @@ describe("amorçage de l'administrateur", () => {
   });
 });
 
-describe("accès sur validation", () => {
-  it("crée un compte en attente pour une identité inconnue", async () => {
+describe("comptes ouverts à tous", () => {
+  it("crée un compte libre, actif tout de suite, pour une identité inconnue", async () => {
     const before = await userCount();
     const response = await signIn("google", { subject: subject(), givenName: "Camille" });
     expect(response.status).toBe(200);
     const body = (await response.json()) as SessionBody;
-    expect(body.user).toMatchObject({ role: "member", status: "pending", display_name: "Camille" });
+    expect(body.user).toMatchObject({ role: "member", status: "active", plex_mode: false, display_name: "Camille" });
     expect(await userCount()).toBe(before + 1);
+    expect((await call("GET", "/v1/watchlist", undefined, body.access_token)).status).toBe(200);
   });
 
-  it("prévient l'administrateur d'une nouvelle demande, avec le prénom", async () => {
+  it("ne prévient personne d'un nouveau compte", async () => {
     await call("PUT", "/v1/devices", { platform: "ios", token: "b2".repeat(32) }, admin.access_token);
     pushes.length = 0;
     await signIn("google", { subject: subject(), givenName: "Inès" });
-    expect(pushes.map((p) => [p.message.bodyKey, p.message.bodyArgs])).toEqual([["push_access_request_named", ["Inès"]]]);
-    pushes.length = 0;
-    await signIn("apple", { subject: subject() });
-    expect(pushes.map((p) => p.message.bodyKey)).toEqual(["push_access_request"]);
-    // Une connexion suivante du même compte ne prévient pas de nouveau.
-    pushes.length = 0;
-    await signIn("apple", { subject: "admin-apple" });
     expect(pushes).toHaveLength(0);
-  });
-
-  it("ne donne rien à un compte en attente, sauf son profil", async () => {
-    const session = (await (await signIn("google", { subject: subject() })).json()) as SessionBody;
-    expect(await error(await call("GET", "/v1/watchlist", undefined, session.access_token))).toBe("access_pending");
-    expect(await error(await call("GET", "/v1/tmdb/trending/all/week", undefined, session.access_token))).toBe(
-      "access_pending",
-    );
-    const me = (await (await call("GET", "/v1/me", undefined, session.access_token)).json()) as SessionBody;
-    expect(me.user.status).toBe("pending");
-    // L'appareil s'enregistre quand même : il sera prévenu de l'acceptation.
-    expect(
-      (await call("PUT", "/v1/devices", { platform: "android", token: "fcm-pending_ABCDEFGHIJKLMNOPQRST" }, session.access_token))
-        .status,
-    ).toBe(204);
   });
 
   it("ignore un ancien code d'invitation envoyé par une ancienne app", async () => {
     const nonce = freshNonce();
     const token = await idToken("google", nonce, { subject: subject() });
     const response = await call("POST", "/v1/auth/sign-in", { provider: "google", id_token: token, nonce, invitation_code: "X" });
-    expect(((await response.json()) as SessionBody).user.status).toBe("pending");
+    expect(((await response.json()) as SessionBody).user.status).toBe("active");
   });
 });
 
@@ -218,7 +197,7 @@ describe("même personne, deux fournisseurs", () => {
     const response = await signIn("google", { subject: subject(), email, emailVerified: false });
     const google = (await response.json()) as SessionBody;
     expect(google.user.id).not.toBe(apple.user.id);
-    expect(google.user.status).toBe("pending");
+    expect(google.user.plex_mode).toBe(false);
   });
 });
 
@@ -344,9 +323,9 @@ describe("suppression du compte", () => {
     expect(await error(await call("POST", "/v1/auth/refresh", { refresh_token: session.refresh_token }))).toBe(
       "session_expired",
     );
-    // Revenir crée un nouveau compte, de nouveau en attente.
+    // Revenir crée un nouveau compte, libre.
     const back = (await (await signIn("google", { subject: sub })).json()) as SessionBody;
-    expect(back.user.status).toBe("pending");
+    expect(back.user).toMatchObject({ status: "active", plex_mode: false });
     expect(fetchCalls).toHaveLength(0);
   });
 

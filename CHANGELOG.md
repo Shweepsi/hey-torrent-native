@@ -5,6 +5,28 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.22.0] - 2026-12-01
+
+### Ajouté
+
+- **App ouverte à tous** : tout nouveau compte est actif tout de suite, en
+  compte libre (Découvrir, « Choisi pour toi » tiré de la watchlist, recherche
+  avec l'IA, watchlist personnelle ; rien de Plex). L'administrateur associe
+  les comptes de son cercle (mode Plex) depuis l'onglet Accès : leur
+  watchlist devient des demandes, comme avant. Dissocier remet la watchlist
+  en personnel.
+- Migration `0013_ouverte_a_tous.sql` : comptes actifs associés, comptes en
+  attente activés, titres gardés dans la watchlist même sans demande.
+
+### Modifié
+
+- Accès (APK admin) : sections « Mode Plex » et « Comptes libres », boutons
+  Associer, Dissocier, Bloquer et Débloquer ; plus de validation à l'entrée.
+- L'accord pour « Choisi pour toi » est proposé à tous ; les notifications ne
+  sont demandées qu'aux comptes associés.
+- Accueil, suppression du compte et politique de confidentialité : textes de
+  l'app ouverte à tous.
+
 ## [0.21.0] - 2026-12-01
 
 ### Ajouté

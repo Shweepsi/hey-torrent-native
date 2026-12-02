@@ -50,7 +50,7 @@ class FakeWatchlistGateway : WatchlistGateway {
 fun entryOf(
     id: Long,
     kind: MediaKind = MediaKind.Movie,
-    state: RequestState = RequestState.Requested,
+    state: RequestState? = RequestState.Requested,
     seasons: List<Int>? = null,
     pending: Boolean = false,
     refusalReason: String? = null,

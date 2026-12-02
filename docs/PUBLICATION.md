@@ -1,7 +1,12 @@
 # Publication : App Store non répertorié et test fermé Google Play
 
 Décidé le 2026-11-27 (`docs/DECISIONS.md`) : HeyWatchlist reste **privée**,
-réservée au cercle de l'administrateur.
+réservée au cercle de l'administrateur. **Remplacé le 2026-12-01** (v0.22.0,
+« App ouverte à tous ») : tout le monde peut créer un compte, actif tout de
+suite ; l'administrateur associe les comptes de son cercle (mode Plex). Les
+étapes ci-dessous restent valables ; Google Play peut passer en
+**production** (compte développeur d'organisation : pas d'étape « 12 testeurs
+pendant 14 jours »).
 
 - **iPhone** : App Store en **distribution non répertoriée** (unlisted). L'app
   passe la revue d'Apple comme une autre, puis n'apparaît ni dans la recherche
@@ -64,8 +69,9 @@ le chat ni par un fichier du dépôt.
    rôle **Marketing**, le plus limité parmi ceux qui peuvent être testeurs
    internes ; accès à HeyWatchlist seule). Pas de revue Apple pour les
    testeurs internes.
-3. Essayer : connexion Apple et connexion Google (un nouveau compte attend
-   ta validation dans l'onglet Accès de l'APK admin),
+3. Essayer : connexion Apple et connexion Google (un nouveau compte est actif
+   tout de suite ; l'associer dans l'onglet Accès de l'APK admin pour le mode
+   Plex),
    Découvrir, ajout à la watchlist,
    suppression d'un compte de test.
 
@@ -205,8 +211,10 @@ parce que l'app est réservée à un cercle : même build en non répertorié
 
 ## Notes de revue
 
-Depuis la v0.8.0 (PR #16), tout nouveau compte attend la validation de
-l'administrateur (onglet **Accès** de l'APK admin). Un compte Google de
+Depuis la v0.22.0, tout nouveau compte est actif tout de suite (compte
+libre) ; l'administrateur associe ceux de son cercle (mode Plex : demandes,
+« Sur Plex », notifications). Le compte Démo est associé, pour que le relecteur
+voie tout. Un compte Google de
 démonstration ne suffit pas : Google demande une vérification (SMS au
 téléphone de récupération) à chaque connexion depuis un appareil inconnu,
 celui du relecteur. Depuis la v0.17.0, la revue passe donc par un **code de
@@ -216,7 +224,7 @@ démonstration** :
    l'envoie au Worker. « Afficher » le montre ; « Renvoyer » le remplace (l'ancien
    cesse de marcher).
 2. Sur l'accueil de l'app, « J'ai un code de démonstration » ouvre une feuille ;
-   le code y ouvre le compte **Démo**, accepté d'emblée, sans Apple ni Google.
+   le code y ouvre le compte **Démo**, associé d'emblée, sans Apple ni Google.
    L'essayer une fois (iPhone ou Android) et ajouter un ou deux titres à sa
    watchlist, pour que le relecteur voie des demandes.
 3. Coller le code **directement** dans les formulaires des stores, jamais dans
@@ -230,16 +238,22 @@ démonstration** :
 Couper la démonstration : renvoyer `DEMO_CODE` (nouveau code), ou refuser le
 compte « Démo » dans Accès (ses sessions s'arrêtent aussitôt).
 
+Le code reste utile : la connexion est obligatoire, et le relecteur n'a pas
+forcément de compte Apple ou Google à prêter à l'app.
+
 Texte pour Apple et Google (en anglais, la langue des relecteurs ; remplacer
 `CODE_ICI` par le code affiché par hey-kit) :
 
-> HeyWatchlist is a private app for a small circle of family and friends: each
-> new account must be approved by the administrator.
+> Anyone can sign in with Apple or Google: the account is ready at once, with
+> Discover, AI picks, AI search and a personal watchlist. The administrator can
+> also link accounts of family and friends to a home media server; for those
+> accounts, adding a title to the watchlist sends him a request, and they get a
+> notification when it becomes available.
 > To review it without an Apple or Google account, tap "J'ai un code de
 > démonstration" at the bottom of the welcome screen and enter this code:
 > CODE_ICI
-> This opens a demo account that is already approved, with full access
-> (Discover, Watchlist, Settings).
+> This opens a demo account that is already linked, so every feature is
+> visible (Discover, Watchlist, Settings).
 > The app does not host, provide or link to any content to download. Film and
 > series information comes from TMDB.
 > Account deletion: Settings > "Supprimer mon compte".
@@ -247,9 +261,9 @@ Texte pour Apple et Google (en anglais, la langue des relecteurs ; remplacer
 ## Textes des fiches
 
 Décidé le 2026-11-30 : fiches **tout public**. Ni Plex, ni administrateur,
-ni système de demandes ; la personnalisation par l'IA en premier. L'accès sur
-validation n'est expliqué qu'aux relecteurs, dans les notes de revue (non
-publiques) : rien n'est caché aux stores.
+ni système de demandes ; la personnalisation par l'IA en premier. Le mode
+Plex des comptes associés n'est expliqué qu'aux relecteurs, dans les notes de
+revue (non publiques) : rien n'est caché aux stores.
 
 | Champ | Limite | Texte |
 |---|---|---|
@@ -269,9 +283,8 @@ Description (les deux stores) :
 > fiches complètes (casting, saisons, bandes-annonces).
 > • Recherche avec l'IA : décrivez une envie (« un thriller des années 90 qui
 > fait peur ») et laissez-vous guider.
-> • Watchlist : gardez les films, séries ou saisons qui vous tentent.
-> • Notifications : soyez prévenu dès qu'un titre de votre watchlist est
-> disponible.
+> • Watchlist : gardez les films, séries ou saisons qui vous tentent, sur
+> tous vos appareils.
 >
 > HeyWatchlist ne fournit ni n'héberge aucun contenu. Les informations sur les
 > films et séries viennent de TMDB ; cette app utilise l'API de TMDB sans être
@@ -294,7 +307,8 @@ pour le seul **fonctionnement de l'app** :
 | Contenu utilisateur > Autre contenu | watchlist et demandes | fonction principale |
 
 L'app iPhone n'embarque pas Crashlytics : rien à déclarer en « Diagnostics ».
-Le jeton de notification sert au seul envoi des notifications.
+Le jeton de notification sert au seul envoi des notifications (comptes
+associés seulement).
 
 ### Google, « Sécurité des données » (app publique)
 

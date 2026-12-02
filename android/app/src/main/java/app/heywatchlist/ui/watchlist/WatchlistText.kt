@@ -13,11 +13,12 @@ import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.discover.pluralString
 
-/** Nom court de l'état d'une demande. */
+/** Nom court de l'état d'une demande ; `null` sans demande ni envoi en attente (compte libre). */
 @Composable
-internal fun stateLabel(entry: WatchlistEntry): String = when {
+internal fun stateLabel(entry: WatchlistEntry): String? = when {
     entry.pending -> stringResource(R.string.watchlist_pending)
     else -> when (entry.state) {
+        null -> null
         RequestState.Requested -> stringResource(R.string.watchlist_state_requested)
         RequestState.InProgress -> stringResource(R.string.watchlist_state_in_progress)
         RequestState.Available -> stringResource(R.string.watchlist_state_available)
@@ -30,6 +31,7 @@ internal fun stateLabel(entry: WatchlistEntry): String = when {
 internal fun stateTone(entry: WatchlistEntry): StatusTone = when {
     entry.pending -> StatusTone.Neutral
     else -> when (entry.state) {
+        null -> StatusTone.Neutral
         RequestState.Requested -> StatusTone.Info
         RequestState.InProgress -> StatusTone.Progress
         RequestState.Available -> StatusTone.Success
@@ -41,6 +43,7 @@ internal fun stateTone(entry: WatchlistEntry): StatusTone = when {
 internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
     entry.pending -> HeyIcons.Clock
     else -> when (entry.state) {
+        null -> HeyIcons.Check
         RequestState.Requested -> HeyIcons.Clock
         RequestState.InProgress -> HeyIcons.Download
         RequestState.Available -> HeyIcons.Check
@@ -48,10 +51,11 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
     }
 }
 
-/** Pastille de l'état d'une demande. */
+/** Pastille de l'état d'une demande ; rien pour une entrée sans demande (compte libre). */
 @Composable
 internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
-    StatusPill(text = stateLabel(entry), tone = stateTone(entry), icon = stateIcon(entry), modifier = modifier, maxLines = 2)
+    val label = stateLabel(entry) ?: return
+    StatusPill(text = label, tone = stateTone(entry), icon = stateIcon(entry), modifier = modifier, maxLines = 2)
 }
 
 /** « Série entière », « Saison 2 », « Saisons 1, 3 et épisodes spéciaux ». `null` pour un film. */

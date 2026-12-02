@@ -372,12 +372,12 @@ impl AdminSpace {
         self.qbit().await?.delete(&hash, delete_files).await
     }
 
-    /// Comptes, ceux en attente de validation d'abord.
+    /// Comptes, les plus récents d'abord.
     pub async fn members(&self) -> Result<Vec<Member>, AdminError> {
         worker::members(&self.account).await
     }
 
-    /// Accepte un compte en attente (ou rend l'accès) ; la personne est prévenue.
+    /// Débloque un compte.
     pub async fn approve_member(&self, id: String) -> Result<(), AdminError> {
         worker::decide(&self.account, &id, true).await
     }
@@ -404,18 +404,32 @@ impl AdminSpace {
         worker::set_plex_account(&self.account, &member_id, None).await
     }
 
-    /// Refuse un compte en attente, ou retire l'accès d'un membre.
+    /// Bloque un compte (abus) : il ne peut plus rien faire dans l'app.
     pub async fn refuse_member(&self, id: String) -> Result<(), AdminError> {
         worker::decide(&self.account, &id, false).await
     }
 
-    /// Adresses acceptées d'avance.
+    /// Associe le compte (mode Plex) : toute sa watchlist devient des
+    /// demandes. Rend le nombre de titres devenus des demandes.
+    pub async fn associate_member(&self, id: String) -> Result<u32, AdminError> {
+        worker::set_plex_mode(&self.account, &id, true).await
+    }
+
+    /// Dissocie le compte : sa watchlist redevient personnelle ; le lien Plex,
+    /// l'historique et les choix gardés sont effacés par le serveur.
+    pub async fn dissociate_member(&self, id: String) -> Result<(), AdminError> {
+        worker::set_plex_mode(&self.account, &id, false)
+            .await
+            .map(|_| ())
+    }
+
+    /// Adresses associées d'avance.
     pub async fn allowed_emails(&self) -> Result<Vec<AllowedEmail>, AdminError> {
         worker::allowed_emails(&self.account).await
     }
 
-    /// Accepte d'avance cette adresse (proche, compte de démonstration).
-    /// Rend le nombre de comptes en attente acceptés du même coup.
+    /// Associe d'avance cette adresse (proche) : son compte sera en mode Plex
+    /// dès sa création. Rend le nombre de comptes libres associés du même coup.
     pub async fn allow_email(&self, email: String) -> Result<u32, AdminError> {
         worker::allow_email(&self.account, &email).await
     }

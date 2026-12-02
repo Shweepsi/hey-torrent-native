@@ -14,13 +14,13 @@ import type { FetchLike } from "./apple";
 import { automationEnabled, loadSettings, settingsAad } from "./adminsettings";
 import { RESET_SEARCH } from "./autosearch";
 import { MAX_CANDIDATES, recommend, type Candidate, type Wanted } from "./claude";
-import { linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
+import { forgetHistory, linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
 import { testPlex } from "./plex";
-import { devicesOfUsers, pushTo } from "./availability";
 import { decryptText, encryptText } from "./crypto";
 import type { Env } from "./env";
 import { ApiError, json, noContent, optionalString, readJson, requiredString } from "./http";
 import type { PushSender } from "./push";
+import { attachWatchlist, detachWatchlist } from "./watchlist";
 import { authenticate } from "./sessions";
 import type { MediaType, RequestStatus } from "./watchlist";
 
@@ -265,11 +265,15 @@ async function available(request: Request, env: Env, now: number, id: string): P
   return json({ request: await oneRequest(env, id) });
 }
 
+/** Entrées de watchlist qui font des demandes. */
+const PLEX_ITEMS = "(request_id IS NOT NULL OR user_id IN (SELECT id FROM users WHERE plex_mode = 1))";
+
 /**
  * `POST /v1/admin/requests/clear` `{confirm: true}` : vide la file (essais de
- * l'administrateur). Toutes les demandes partent, avec les entrées de
- * watchlist qui s'y rattachent (celles de tout le monde) et les traces de
- * notification. Comptes, accès, réglages et bibliothèque Plex restent.
+ * l'administrateur). Toutes les demandes partent, avec les watchlists des
+ * comptes en mode Plex et les traces de notification. Les watchlists
+ * personnelles des comptes libres, les comptes, les réglages et la
+ * bibliothèque Plex restent.
  * Rend `{requests, people}` : demandes supprimées, personnes concernées.
  */
 async function clearRequests(request: Request, env: Env, now: number): Promise<Response> {
@@ -277,10 +281,10 @@ async function clearRequests(request: Request, env: Env, now: number): Promise<R
   if ((await readJson(request)).confirm !== true) throw new ApiError("invalid_request");
   const counts = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM requests) AS requests,
-            (SELECT COUNT(DISTINCT user_id) FROM watchlist_items WHERE deleted_at IS NULL) AS people`,
+            (SELECT COUNT(DISTINCT user_id) FROM watchlist_items WHERE deleted_at IS NULL AND ${PLEX_ITEMS}) AS people`,
   ).first<{ requests: number; people: number }>();
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM watchlist_items"),
+    env.DB.prepare(`DELETE FROM watchlist_items WHERE ${PLEX_ITEMS}`),
     env.DB.prepare("DELETE FROM notified"),
     env.DB.prepare("DELETE FROM requests"),
   ]);
@@ -467,7 +471,10 @@ interface MemberRow {
   id: string;
   role: string;
   display_name: string | null;
+  /** `refused` : compte bloqué. */
   status: AccessStatus;
+  /** Compte associé (mode Plex) : sa watchlist fait des demandes. */
+  plex_mode: boolean;
   /** Adresse vérifiée d'Apple ou de Google (la plus ancienne), pour reconnaître la personne. */
   email: string | null;
   created_at: number;
@@ -491,7 +498,8 @@ interface MemberRow {
   picks_at: number | null;
 }
 
-type MemberQueryRow = Omit<MemberRow, "providers" | "platforms" | "ai_consent"> & {
+type MemberQueryRow = Omit<MemberRow, "providers" | "platforms" | "ai_consent" | "plex_mode"> & {
+  plex_mode: number;
   providers: string | null;
   platforms: string | null;
   ai_consent_at: number | null;
@@ -503,15 +511,15 @@ function splitList(value: string | null): string[] {
 }
 
 /**
- * `GET /v1/admin/members` : les comptes, ceux en attente d'abord (les plus
- * anciens en tête), puis les autres, les plus récents d'abord. Avec, pour la
+ * `GET /v1/admin/members` : les comptes (administrateur, mode Plex, puis
+ * comptes libres ; les plus récents d'abord dans chaque groupe). Avec, pour la
  * fiche de chacun, son activité : connexions, dernière visite, appareils,
  * watchlist et « Choisi pour toi » (jamais les titres eux-mêmes).
  */
 async function listMembers(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
   const rows = await env.DB.prepare(
-    `SELECT u.id, u.role, u.display_name, u.status, u.created_at, u.status_changed_at,
+    `SELECT u.id, u.role, u.display_name, u.status, u.plex_mode, u.created_at, u.status_changed_at,
        u.plex_account_id, u.plex_account_name, u.ai_consent_at,
        (SELECT i.email FROM identities i WHERE i.user_id = u.id AND i.email IS NOT NULL
         ORDER BY i.created_at LIMIT 1) AS email,
@@ -527,12 +535,12 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
         WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status IN ('requested', 'in_progress')) AS waiting_count,
        (SELECT p.generated_at FROM picks p WHERE p.user_id = u.id) AS picks_at
      FROM users u
-     ORDER BY CASE u.status WHEN 'pending' THEN 0 ELSE 1 END,
-       CASE u.status WHEN 'pending' THEN u.created_at ELSE -u.created_at END
+     ORDER BY (u.role = 'admin') DESC, u.plex_mode DESC, u.created_at DESC
      LIMIT ${MAX_MEMBERS}`,
   ).all<MemberQueryRow>();
-  const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, ...row }) => ({
+  const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, plex_mode, ...row }) => ({
     ...row,
+    plex_mode: plex_mode === 1,
     providers: splitList(providers),
     platforms: splitList(platforms),
     ai_consent: ai_consent_at !== null,
@@ -540,37 +548,12 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
   return json({ members });
 }
 
-/** Prévient ces personnes que leur accès est accepté. Jamais bloquant. */
-async function announceGranted(env: Env, push: PushSender, userIds: string[], now: number): Promise<void> {
-  if (userIds.length === 0) return;
-  try {
-    const devices = await devicesOfUsers(env, userIds, now);
-    await pushTo(env, push, devices, {
-      title: "HeyWatchlist",
-      bodyKey: "push_access_granted",
-      bodyArgs: [],
-      collapseKey: "access",
-      mediaType: "movie",
-      tmdbId: 0,
-    });
-  } catch (error) {
-    console.warn("access granted push failed", error instanceof Error ? error.name : typeof error);
-  }
-}
-
 /**
- * `POST /v1/admin/members/{id}/approve` ou `…/refuse` : accepte, refuse ou
- * retire l'accès d'un compte. Un administrateur ne change pas d'état. Un
- * refus retire aussi l'adresse du compte des adresses acceptées d'avance.
+ * `POST /v1/admin/members/{id}/approve` ou `…/refuse` : débloque ou bloque un
+ * compte (abus). Un administrateur ne change pas d'état. Un blocage retire
+ * aussi l'adresse du compte des adresses associées d'avance.
  */
-async function decide(
-  request: Request,
-  env: Env,
-  now: number,
-  push: PushSender,
-  id: string,
-  status: "active" | "refused",
-): Promise<Response> {
+async function decide(request: Request, env: Env, now: number, id: string, status: "active" | "refused"): Promise<Response> {
   await requireAdmin(request, env, now);
   const before = await env.DB.prepare("SELECT role, status FROM users WHERE id = ?")
     .bind(id)
@@ -581,7 +564,6 @@ async function decide(
     await env.DB.prepare("UPDATE users SET status = ?, status_changed_at = ?, updated_at = ? WHERE id = ? AND role = 'member'")
       .bind(status, now, now, id)
       .run();
-    if (status === "active") await announceGranted(env, push, [id], now);
   }
   if (status === "refused") {
     // Sinon la personne supprimerait son compte puis se reconnecterait,
@@ -593,7 +575,58 @@ async function decide(
   return noContent();
 }
 
-// ── Adresses acceptées d'avance ──────────────────────────────────
+/**
+ * Passe ces comptes (membres, pas encore associés) en mode Plex : leur
+ * watchlist entière devient des demandes. Rend le nombre d'entrées transformées.
+ */
+async function associate(env: Env, fetcher: FetchLike, userIds: string[], now: number): Promise<number> {
+  let attached = 0;
+  for (const id of userIds) {
+    await env.DB.prepare("UPDATE users SET plex_mode = 1, updated_at = ? WHERE id = ? AND role = 'member' AND plex_mode = 0")
+      .bind(now, id)
+      .run();
+    // Toujours, même si le compte était déjà associé : une association
+    // interrompue se termine en la relançant.
+    attached += await attachWatchlist(env, fetcher, id, now);
+  }
+  return attached;
+}
+
+/**
+ * `POST /v1/admin/members/{id}/associate` : mode Plex pour ce compte ; sa
+ * watchlist devient des demandes. Rend `{requests}`, le nombre d'entrées
+ * transformées. `…/dissociate` : retour au compte libre ; le lien à un compte
+ * Plex, l'historique et les choix gardés partent, la watchlist redevient
+ * personnelle. Un administrateur reste en mode Plex (`409 conflict`).
+ */
+async function setPlexMode(
+  request: Request,
+  env: Env,
+  now: number,
+  fetcher: FetchLike,
+  id: string,
+  on: boolean,
+): Promise<Response> {
+  await requireAdmin(request, env, now);
+  const user = await findUser(env, id);
+  if (!user) throw new ApiError("not_found");
+  if (user.role === "admin") throw new ApiError("conflict");
+  if (on) return json({ requests: await associate(env, fetcher, [id], now) });
+  if (user.plex_mode) {
+    await env.DB.prepare(
+      `UPDATE users SET plex_mode = 0, plex_account_id = NULL, plex_account_name = NULL, picks_checked_at = NULL, updated_at = ?
+       WHERE id = ? AND role = 'member'`,
+    )
+      .bind(now, id)
+      .run();
+  }
+  // Toujours, même déjà dissocié : une dissociation interrompue se termine en la relançant.
+  await forgetHistory(env, id);
+  await detachWatchlist(env, id, now);
+  return noContent();
+}
+
+// ── Adresses associées d'avance ──────────────────────────────────
 
 /** Adresse saisie, en minuscules ; `invalid_request` si elle n'en a pas la forme. */
 function emailOf(body: Record<string, unknown>): string {
@@ -613,31 +646,26 @@ async function listAllowedEmails(request: Request, env: Env, now: number): Promi
 
 /**
  * `POST /v1/admin/allowed-emails` `{email}` : le compte qui se connectera avec
- * cette adresse vérifiée sera actif d'emblée. Un compte déjà en attente avec
- * cette adresse est accepté tout de suite.
+ * cette adresse vérifiée sera en mode Plex d'emblée. Un compte libre (actif)
+ * qui a déjà cette adresse est associé tout de suite. Rend `{email, approved}`,
+ * `approved` : comptes associés à l'instant.
  */
-async function allowEmail(request: Request, env: Env, now: number, push: PushSender): Promise<Response> {
+async function allowEmail(request: Request, env: Env, now: number, _push: PushSender, fetcher: FetchLike): Promise<Response> {
   await requireAdmin(request, env, now);
   const email = emailOf(await readJson(request));
-  const waiting = await env.DB.prepare(
+  const free = await env.DB.prepare(
     `SELECT DISTINCT u.id FROM users u JOIN identities i ON i.user_id = u.id
-     WHERE i.email = ? AND u.status = 'pending'`,
+     WHERE i.email = ? AND u.status = 'active' AND u.role = 'member' AND u.plex_mode = 0`,
   )
     .bind(email)
     .all<{ id: string }>();
-  const ids = waiting.results.map((row) => row.id);
-  await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO allowed_emails (email, created_at) VALUES (?, ?)").bind(email, now),
-    env.DB.prepare(
-      `UPDATE users SET status = 'active', status_changed_at = ?1, updated_at = ?1
-       WHERE status = 'pending' AND id IN (SELECT value FROM json_each(?2))`,
-    ).bind(now, JSON.stringify(ids)),
-  ]);
-  await announceGranted(env, push, ids, now);
+  const ids = free.results.map((row) => row.id);
+  await env.DB.prepare("INSERT OR IGNORE INTO allowed_emails (email, created_at) VALUES (?, ?)").bind(email, now).run();
+  await associate(env, fetcher, ids, now);
   return json({ email, approved: ids.length }, 201);
 }
 
-/** `DELETE /v1/admin/allowed-emails` `{email}` : les comptes déjà créés gardent leur accès. */
+/** `DELETE /v1/admin/allowed-emails` `{email}` : les comptes déjà associés le restent. */
 async function removeAllowedEmail(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
   const email = emailOf(await readJson(request));
@@ -653,7 +681,7 @@ type AdminHandler = (request: Request, env: Env, now: number, push: PushSender, 
 const ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
 const REQUEST_ACTION = new RegExp(`^/v1/admin/requests/${ID}/(start|refuse|reopen|available)$`);
 const MEMBER_PLEX = new RegExp(`^/v1/admin/members/${ID}/plex$`);
-const MEMBER_ACTION = new RegExp(`^/v1/admin/members/${ID}/(approve|refuse)$`);
+const MEMBER_ACTION = new RegExp(`^/v1/admin/members/${ID}/(approve|refuse|associate|dissociate)$`);
 
 /** Route `/v1/admin/…` ; `undefined` si la méthode ou le chemin n'existe pas. */
 export function adminHandler(method: string, pathname: string): AdminHandler | undefined {
@@ -676,6 +704,9 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
     if (method === "PUT") {
       return async (request, env, now) => {
         await requireAdmin(request, env, now);
+        // L'historique Plex ne sert qu'à un compte en mode Plex.
+        const user = await findUser(env, plexLink);
+        if (user && !user.plex_mode) throw new ApiError("conflict");
         return linkPlexAccount(request, env, plexLink);
       };
     }
@@ -703,8 +734,12 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
   const member = MEMBER_ACTION.exec(pathname);
   if (member?.[1] && member[2] && method === "POST") {
     const id = member[1];
-    const status = member[2] === "approve" ? "active" : "refused";
-    return (request, env, now, push) => decide(request, env, now, push, id, status);
+    const action = member[2];
+    if (action === "associate" || action === "dissociate") {
+      return (request, env, now, _push, fetcher) => setPlexMode(request, env, now, fetcher, id, action === "associate");
+    }
+    const status = action === "approve" ? "active" : "refused";
+    return (request, env, now) => decide(request, env, now, id, status);
   }
   return undefined;
 }

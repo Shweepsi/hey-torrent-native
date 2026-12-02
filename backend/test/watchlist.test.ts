@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { WatchlistItem } from "../src/watchlist";
-import { NOW, bootstrapAdmin, call, fetchCalls, replyToFetch, setNow, signInMember, type SessionBody } from "./fakes";
+import { NOW, bootstrapAdmin, call, fetchCalls, replyToFetch, setNow, signIn, signInMember, type SessionBody } from "./fakes";
 
 // TMDB est simulé : chaque fiche est servie par `replyToFetch` selon son chemin.
 
@@ -74,6 +74,48 @@ async function requests(): Promise<RequestRow[]> {
     await env.DB.prepare("SELECT id, media_type, tmdb_id, title, status FROM requests ORDER BY tmdb_id").all<RequestRow>()
   ).results;
 }
+
+/** Nouveau compte libre (simple connexion, sans association). */
+async function stranger(): Promise<SessionBody> {
+  subjectCounter += 1;
+  return (await signIn("google", { subject: `libre-${subjectCounter}` })).json();
+}
+
+describe("compte libre", () => {
+  it("garde une watchlist personnelle, sans aucune demande", async () => {
+    const free = await stranger();
+    const response = await put(free, "movie/603");
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { item: WatchlistItem }).item).toMatchObject({
+      tmdb_id: 603,
+      title: "Matrix",
+      poster_path: "/matrix.jpg",
+      year: 1999,
+      status: "saved",
+      refusal_reason: null,
+    });
+    expect(await put(free, "tv/95396", { seasons: [2] })).toHaveProperty("status", 200);
+    expect((await listOf(free)).map((i) => [i.tmdb_id, i.status, i.seasons])).toEqual([
+      [603, "saved", null],
+      [95396, "saved", [2]],
+    ]);
+    expect(await requests()).toEqual([]);
+    expect((await remove(free, "movie/603")).status).toBe(204);
+    expect((await listOf(free)).map((i) => i.tmdb_id)).toEqual([95396]);
+  });
+
+  it("ne voit pas les demandes des autres, même pour un titre commun", async () => {
+    const circle = await member();
+    const free = await stranger();
+    await put(circle, "movie/603");
+    await put(free, "movie/603");
+    expect((await requests()).map((r) => r.tmdb_id)).toEqual([603]);
+    expect((await listOf(free))[0]?.status).toBe("saved");
+    // Le compte libre qui retire le titre ne touche pas à la demande.
+    await remove(free, "movie/603");
+    expect((await requests()).map((r) => r.tmdb_id)).toEqual([603]);
+  });
+});
 
 describe("accès", () => {
   it("exige un jeton d'accès", async () => {

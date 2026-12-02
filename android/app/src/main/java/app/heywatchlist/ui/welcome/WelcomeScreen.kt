@@ -37,11 +37,10 @@ import app.heywatchlist.ui.components.HeyTextField
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
- * Accueil : ce qu'est l'app (réservée aux invités ; ni Plex ni demandes,
- * choix du propriétaire) et connexion Google. Un nouveau compte attend
- * ensuite d'être accepté ([WaitingScreen]). Un lien discret ouvre le compte
- * de démonstration des relecteurs d'Apple et de Google, avec le code des
- * notes de revue.
+ * Accueil : ce qu'est l'app (ni Plex ni demandes, choix du propriétaire) et
+ * connexion Google. Un nouveau compte est actif tout de suite. Un lien
+ * discret ouvre le compte de démonstration des relecteurs d'Apple et de
+ * Google, avec le code des notes de revue.
  */
 @Composable
 fun WelcomeScreen(state: AccountUiState.SignedOut, viewModel: AccountViewModel) {
@@ -85,7 +84,7 @@ internal fun WelcomeContent(
             ) {
                 FeatureRow(icon = HeyIcons.Compass, text = stringResource(R.string.welcome_feature_discover))
                 FeatureRow(icon = HeyIcons.Plus, text = stringResource(R.string.welcome_feature_request))
-                FeatureRow(icon = HeyIcons.Bell, text = stringResource(R.string.welcome_feature_notify))
+                FeatureRow(icon = HeyIcons.Star, text = stringResource(R.string.welcome_feature_notify))
                 HeyText(
                     text = stringResource(R.string.welcome_access_note),
                     style = HeyTheme.typography.caption,

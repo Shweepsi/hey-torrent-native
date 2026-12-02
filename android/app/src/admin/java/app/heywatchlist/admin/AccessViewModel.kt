@@ -22,7 +22,7 @@ data class AccessUiState(
     /** Comptes et adresses dont une action est en cours. */
     val busy: Set<String> = emptySet(),
     val adding: Boolean = false,
-    /** Après l'ajout d'une adresse : comptes en attente acceptés du même coup. */
+    /** Après l'ajout d'une adresse : comptes libres associés du même coup. */
     val approvedByEmail: Int? = null,
     val actionFailure: AdminFailure? = null,
     /** Comptes du serveur Plex, lus à l'ouverture du choix ; `null` : pas encore lus. */
@@ -31,9 +31,9 @@ data class AccessUiState(
 )
 
 /**
- * Accès des comptes : demandes en attente à accepter ou refuser, membres dont
- * on peut retirer l'accès et relier à leur compte Plex, adresses acceptées d'avance (proches, compte de
- * démonstration pour la vérification d'Apple).
+ * Accès des comptes : comptes associés (mode Plex), à relier à leur compte
+ * Plex ; comptes libres, à associer ; blocage d'un compte (abus) ; adresses
+ * associées d'avance (proches).
  */
 class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
     private val _uiState = MutableStateFlow(AccessUiState())
@@ -54,8 +54,11 @@ class AccessViewModel(private val gateway: AdminGateway) : ViewModel() {
         }
     }
 
-    /** Accepte ([granted]) ou refuse l'accès de ce compte. */
+    /** Débloque ([granted]) ou bloque ce compte. */
     fun decide(member: Member, granted: Boolean) = act(member.id) { gateway.decide(member.id, granted) }
+
+    /** Associe ([on]) ce compte à Plex : sa watchlist devient des demandes ; ou le dissocie. */
+    fun setPlexMode(member: Member, on: Boolean) = act(member.id) { gateway.setPlexMode(member.id, on) }
 
     /** Lit les comptes du serveur Plex, pour le choix du compte d'un invité. */
     fun loadPlexAccounts() {

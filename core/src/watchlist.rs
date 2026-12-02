@@ -1,5 +1,7 @@
-//! Watchlist et demandes : ajouter un titre crée sa demande (ou rattache à la
-//! demande existante) sur le Worker (`/v1/watchlist`).
+//! Watchlist et demandes (`/v1/watchlist`). Pour un compte en mode Plex,
+//! ajouter un titre crée sa demande (ou rattache à la demande existante) sur
+//! le Worker ; pour un compte libre, la watchlist est personnelle, sans
+//! demande (état `None`).
 //!
 //! D1 est la source de vérité. Le téléphone en garde une copie dans SQLite et
 //! une **file d'attente** des changements faits hors ligne : un ajout ou un
@@ -50,15 +52,24 @@ impl RequestStatus {
         }
     }
 
-    /// Un état inconnu (version future du serveur) vaut « demandée ».
-    fn from_wire(raw: &str) -> Self {
+    /// `saved` : entrée d'une watchlist personnelle, sans demande. Un état
+    /// inconnu (version future du serveur) vaut « demandée ».
+    fn from_wire(raw: &str) -> Option<Self> {
         match raw {
-            "in_progress" => Self::InProgress,
-            "available" => Self::Available,
-            "refused" => Self::Refused,
-            _ => Self::Requested,
+            SAVED => None,
+            "in_progress" => Some(Self::InProgress),
+            "available" => Some(Self::Available),
+            "refused" => Some(Self::Refused),
+            _ => Some(Self::Requested),
         }
     }
+}
+
+/// État d'une entrée sans demande (compte libre), sur le réseau et en local.
+const SAVED: &str = "saved";
+
+fn status_wire(status: Option<RequestStatus>) -> &'static str {
+    status.map_or(SAVED, RequestStatus::wire)
 }
 
 /// Un titre de la watchlist et l'état de sa demande.
@@ -73,7 +84,9 @@ pub struct WatchlistItem {
     pub seasons: Option<Vec<u32>>,
     /// Date d'ajout, en secondes Unix.
     pub added_at: i64,
-    pub status: RequestStatus,
+    /// État de la demande ; `None` : pas de demande (compte libre, watchlist
+    /// personnelle), ou ajout pas encore reçu par le serveur d'un compte libre.
+    pub status: Option<RequestStatus>,
     /// Motif d'un refus, écrit par l'administrateur (donnée, pas un texte de l'app).
     pub refusal_reason: Option<String>,
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
@@ -138,7 +151,7 @@ impl Watchlist {
     /// appel réseau. Vide si personne n'est connecté.
     pub async fn items(&self) -> Vec<WatchlistItem> {
         match self.store_for_user().await {
-            Ok(store) => store.view(),
+            Ok(store) => store.view(self.new_entry_status().await),
             Err(_) => Vec::new(),
         }
     }
@@ -156,13 +169,13 @@ impl Watchlist {
         let store = self.store_for_user().await?;
         let outcome = self.sync(store).await?;
         Ok(WatchlistSnapshot {
-            items: store.view(),
+            items: store.view(self.new_entry_status().await),
             offline: outcome.offline,
         })
     }
 
-    /// Ajoute le titre (ou change les saisons demandées) : sa demande est créée,
-    /// ou la personne est rattachée à celle qui existe. `seasons` : `None` pour
+    /// Ajoute le titre (ou change les saisons demandées). En mode Plex, sa
+    /// demande est créée, ou la personne est rattachée à celle qui existe. `seasons` : `None` pour
     /// un film ou une série entière ; une liste non vide de saisons sinon
     /// (ignorée pour un film).
     ///
@@ -209,6 +222,13 @@ impl Watchlist {
 }
 
 impl Watchlist {
+    /// État montré d'un ajout pas encore reçu par le serveur : « demandé » en
+    /// mode Plex, aucun pour un compte libre.
+    async fn new_entry_status(&self) -> Option<RequestStatus> {
+        let profile = self.account.current_user().await?;
+        profile.plex_mode.then_some(RequestStatus::Requested)
+    }
+
     /// Copie locale, ouverte au premier besoin : le fichier, sinon la mémoire.
     async fn store(&self) -> Option<&Store> {
         self.store
@@ -245,7 +265,7 @@ impl Watchlist {
             return Err(WatchlistError::Rejected);
         }
         Ok(WatchlistSnapshot {
-            items: store.view(),
+            items: store.view(self.new_entry_status().await),
             offline: outcome.offline,
         })
     }
@@ -659,7 +679,8 @@ impl Store {
     }
 
     /// Liste du serveur, avec les changements en attente par-dessus.
-    fn view(&self) -> Vec<WatchlistItem> {
+    /// `new_status` : état montré d'un ajout encore en attente (pas encore connu du serveur).
+    fn view(&self, new_status: Option<RequestStatus>) -> Vec<WatchlistItem> {
         let mut items: HashMap<(MediaType, u64), WatchlistItem> = self
             .server_items()
             .into_iter()
@@ -680,7 +701,7 @@ impl Store {
                         poster_url: draft.poster_url.clone(),
                         seasons: None,
                         added_at: queued.queued_at,
-                        status: RequestStatus::Requested,
+                        status: new_status,
                         refusal_reason: None,
                         pending: true,
                     });
@@ -754,7 +775,7 @@ fn insert_item(connection: &Connection, item: &WatchlistItem) {
             item.poster_url,
             seasons_text(item.seasons.as_ref()),
             item.added_at,
-            item.status.wire(),
+            status_wire(item.status),
             item.refusal_reason,
         ],
     );
@@ -790,7 +811,7 @@ mod tests {
             poster_url: None,
             seasons: None,
             added_at,
-            status,
+            status: Some(status),
             refusal_reason: None,
             pending: false,
         }
@@ -825,11 +846,40 @@ mod tests {
             RequestStatus::Available,
             RequestStatus::Refused,
         ] {
-            assert_eq!(RequestStatus::from_wire(status.wire()), status);
+            assert_eq!(RequestStatus::from_wire(status.wire()), Some(status));
         }
         assert_eq!(
             RequestStatus::from_wire("archived"),
-            RequestStatus::Requested
+            Some(RequestStatus::Requested)
+        );
+    }
+
+    #[test]
+    fn a_personal_entry_has_no_request() {
+        assert_eq!(RequestStatus::from_wire("saved"), None);
+        assert_eq!(status_wire(None), "saved");
+        let body = br#"{"items":[
+            {"media_type":"movie","tmdb_id":603,"title":"Matrix","poster_path":null,"year":1999,
+             "seasons":null,"added_at":10,"status":"saved","refusal_reason":null}
+        ]}"#;
+        let items = decode_list(body).unwrap();
+        assert_eq!(items[0].status, None);
+        // La copie locale garde l'absence de demande.
+        let store = store();
+        store.replace_items(&items);
+        assert_eq!(store.view(None)[0].status, None);
+    }
+
+    #[test]
+    fn a_queued_add_shows_the_status_of_the_account_mode() {
+        let store = store();
+        store
+            .queue(&change(MediaType::Movie, 7, draft("Film 7", None)))
+            .unwrap();
+        assert_eq!(store.view(None)[0].status, None);
+        assert_eq!(
+            store.view(Some(RequestStatus::Requested))[0].status,
+            Some(RequestStatus::Requested)
         );
     }
 
@@ -852,7 +902,7 @@ mod tests {
             items[0].poster_url.as_deref(),
             Some("https://image.tmdb.org/t/p/w342/m.jpg")
         );
-        assert_eq!(items[0].status, RequestStatus::InProgress);
+        assert_eq!(items[0].status, Some(RequestStatus::InProgress));
         assert_eq!(items[1].poster_url, None);
         assert_eq!(items[1].seasons, None);
         assert_eq!(items[1].refusal_reason, None);
@@ -873,11 +923,11 @@ mod tests {
         store
             .queue(&change(MediaType::Tv, 3, draft("Série", Some(vec![1]))))
             .unwrap();
-        let view = store.view();
+        let view = store.view(Some(RequestStatus::Requested));
         assert_eq!(view.len(), 2);
         // L'ajout en attente est daté de maintenant : en tête.
         assert_eq!((view[0].tmdb_id, view[0].pending), (3, true));
-        assert_eq!(view[0].status, RequestStatus::Requested);
+        assert_eq!(view[0].status, Some(RequestStatus::Requested));
         assert_eq!(view[0].seasons, Some(vec![1]));
         assert_eq!((view[1].tmdb_id, view[1].pending), (1, false));
     }
@@ -889,8 +939,8 @@ mod tests {
         store
             .queue(&change(MediaType::Movie, 1, draft("Film 1", None)))
             .unwrap();
-        let view = store.view();
-        assert_eq!(view[0].status, RequestStatus::InProgress);
+        let view = store.view(Some(RequestStatus::Requested));
+        assert_eq!(view[0].status, Some(RequestStatus::InProgress));
         assert_eq!(view[0].added_at, 100);
         assert!(view[0].pending);
     }
@@ -912,7 +962,12 @@ mod tests {
         // Le remplaçant prend sa place en fin de file.
         assert_eq!(queued[0].change.tmdb_id, 2);
         assert_eq!(queued[1].change.action, Action::Delete);
-        assert!(store.view().iter().all(|item| item.tmdb_id != 1));
+        assert!(
+            store
+                .view(Some(RequestStatus::Requested))
+                .iter()
+                .all(|item| item.tmdb_id != 1)
+        );
     }
 
     #[test]
@@ -929,7 +984,7 @@ mod tests {
         let queued = store.queued();
         assert_eq!(queued.len(), 1);
         assert_eq!(queued[0].change.action, Action::Delete);
-        assert!(store.view().is_empty());
+        assert!(store.view(Some(RequestStatus::Requested)).is_empty());
     }
 
     #[test]
@@ -940,9 +995,9 @@ mod tests {
             .queue(&change(MediaType::Movie, 2, draft("Film", None)))
             .unwrap();
         store.bind_user("u1").unwrap();
-        assert_eq!(store.view().len(), 2);
+        assert_eq!(store.view(Some(RequestStatus::Requested)).len(), 2);
         store.bind_user("u2").unwrap();
-        assert!(store.view().is_empty());
+        assert!(store.view(Some(RequestStatus::Requested)).is_empty());
         assert!(store.queued().is_empty());
     }
 
@@ -963,7 +1018,10 @@ mod tests {
         }
         let store = Store::open(&path).unwrap();
         store.bind_user("u1").unwrap();
-        assert_eq!(store.view()[0].seasons, Some(vec![2]));
+        assert_eq!(
+            store.view(Some(RequestStatus::Requested))[0].seasons,
+            Some(vec![2])
+        );
         let _ = std::fs::remove_file(&path);
     }
 

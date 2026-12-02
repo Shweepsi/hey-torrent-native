@@ -1,13 +1,12 @@
 /**
  * Compte de démonstration pour les relecteurs d'Apple et de Google : le code
  * secret `DEMO_CODE`, donné dans les notes de revue, ouvre une session sur un
- * compte invité déjà accepté, sans compte Apple ni Google (Google demande de
+ * compte associé (mode Plex, pour que toute l'app se voie), sans compte Apple ni Google (Google demande de
  * confirmer l'identité d'un compte utilisé sur un appareil inconnu, ce qui
  * bloquait la revue).
  *
  * Sans `DEMO_CODE` (ou trop court), la route refuse tout. Changer le secret
- * coupe l'ancien code ; refuser le compte « Démo » dans Accès coupe aussi la
- * démonstration.
+ * coupe l'ancien code.
  */
 import { findUser, publicUser } from "./accounts";
 import { normalizeCode, safeEqual } from "./crypto";
@@ -31,8 +30,8 @@ export async function demoSignIn(request: Request, env: Env, now: number): Promi
   // Créé actif à la première connexion ; ensuite l'état choisi par
   // l'administrateur est respecté.
   await env.DB.prepare(
-    `INSERT OR IGNORE INTO users (id, role, display_name, status, status_changed_at, created_at, updated_at)
-     VALUES (?1, 'member', 'Démo', 'active', ?2, ?2, ?2)`,
+    `INSERT OR IGNORE INTO users (id, role, display_name, status, plex_mode, status_changed_at, created_at, updated_at)
+     VALUES (?1, 'member', 'Démo', 'active', 1, ?2, ?2, ?2)`,
   )
     .bind(DEMO_USER_ID, now)
     .run();

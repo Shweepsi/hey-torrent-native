@@ -41,7 +41,7 @@ struct WatchlistView: View {
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(HeyTheme.primary)
                     .accessibilityHidden(true)
-                Text("watchlist.empty")
+                Text(watchlist.plexMode ? "watchlist.empty" : "watchlist.empty.personal")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }

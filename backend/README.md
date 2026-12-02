@@ -7,28 +7,33 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
 
 ## Ce qu'il fait (jalon 2)
 
-- **Connexion Apple ou Google, accès validé.** L'app envoie le jeton
+- **Connexion Apple ou Google, ouverte à tous.** L'app envoie le jeton
   d'identité obtenu du système ; le Worker vérifie sa signature (clés publiques
   d'Apple et de Google), l'émetteur, l'audience, l'expiration et le nonce (un
-  nonce ne sert qu'une fois). Une personne inconnue obtient un compte **en
-  attente** (`status: "pending"`) et l'administrateur reçoit une notification ;
-  la même adresse e-mail **vérifiée** retrouve le même compte, qu'elle vienne
-  d'Apple ou de Google.
-- **Accès** : un compte `pending` ou `refused` n'a droit qu'à son profil
+  nonce ne sert qu'une fois). Une personne inconnue obtient un **compte libre**,
+  actif tout de suite (`plex_mode: false`) : Découvrir, l'IA et une watchlist
+  personnelle. La même adresse e-mail **vérifiée** retrouve le même compte,
+  qu'elle vienne d'Apple ou de Google. Aucune adresse IP n'est gardée ; l'administrateur
+  peut bloquer un compte.
+- **Mode Plex** : l'administrateur associe lui-même un compte (`plex_mode:
+  true`) ; sa watchlist entière devient alors des demandes, et il voit « Sur
+  Plex », « Arrivé récemment » et reçoit les notifications. Un compte libre ne
+  reçoit jamais rien de Plex (bibliothèque et ajouts récents vides). Une
+  adresse associée d'avance (`allowed_emails`) donne un compte en mode Plex dès
+  sa création.
+- **Blocage** : un compte bloqué (`refused`) n'a droit qu'à son profil
   (`GET /v1/me`), à la suppression de son compte et à l'enregistrement de son
-  appareil (pour être prévenu de l'acceptation). Tout le reste répond `403
-  access_pending` ou `access_refused`, l'état étant relu dans D1 à chaque
-  appel. Une adresse acceptée d'avance (`allowed_emails`) donne un compte
-  actif dès sa création.
+  appareil. Tout le reste répond `403 access_refused`, l'état étant relu dans
+  D1 à chaque appel.
 - **Premier administrateur** : un compte connecté envoie le code du secret
   `BOOTSTRAP_CODE` à `POST /v1/auth/bootstrap` tant qu'aucun administrateur
   n'existe (écran d'attente de l'APK admin). Ensuite, ce code ne sert plus à
   rien.
 - **Compte de démonstration** : `POST /v1/auth/demo` `{code}` avec le code du
   secret `DEMO_CODE` (12 caractères au moins, sinon fermé) ouvre une session
-  sur le compte `demo`, créé actif à la première connexion, sans identité Apple
-  ni Google. Il sert aux relecteurs des stores (`docs/PUBLICATION.md`). Le
-  refuser dans Accès coupe ses sessions ; changer le secret coupe l'ancien code.
+  sur le compte `demo`, créé actif et en mode Plex à la première connexion, sans
+  identité Apple ni Google. Il sert aux relecteurs des stores
+  (`docs/PUBLICATION.md`). Changer le secret coupe l'ancien code.
 - **Sessions** : jeton d'accès de 15 minutes (JWT HS256) et jeton de
   rafraîchissement renouvelé à chaque usage. Réutiliser un ancien jeton de
   rafraîchissement (vol probable) ferme la session. Une session dure 90 jours
@@ -100,16 +105,16 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /suppression-du-compte` | libre | Comment supprimer son compte (HTML), demandé par Google Play |
 | `GET /v1/config` | libre | Identifiants publics des clients Google (`google_web_client_id`, `google_ios_client_id`, ou `null`) |
 | `GET /v1/posters` | libre | Chemins des affiches en tendance de la semaine (`{"posters": ["/abc.jpg", …]}`, 24 au plus), pour le décor de l’écran de connexion ; même cache d’une heure que le relais TMDB |
-| `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : `status: "pending"`) |
+| `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : compte libre, `plex_mode: false`) |
 | `GET /v1/auth/bootstrap` | jeton d'accès, tout état | `{claimable}` : vrai tant qu'aucun administrateur n'existe (l'APK admin n'affiche le code qu'alors) |
 | `POST /v1/auth/bootstrap` | jeton d'accès, tout état | `{code}` : premier administrateur, tant qu'il n'y en a aucun → `{user}` ; sinon `403 forbidden` |
 | `POST /v1/auth/refresh` | jeton de rafraîchissement | Nouveaux jetons |
 | `POST /v1/auth/sign-out` | jeton de rafraîchissement | Ferme la session (204) |
-| `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `pending`, `refused`), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent`, `ai_consent_answered` (déjà répondu à la demande), `email` (adresse du compte, si connue), `plex_account_name` (compte Plex relié) |
+| `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `refused` : bloqué), `plex_mode` (associé par l'administrateur), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent`, `ai_consent_answered` (déjà répondu à la demande), `email` (adresse du compte, si connue), `plex_account_name` (compte Plex relié) |
 | `DELETE /v1/me` | jeton d'accès, tout état | Supprime le compte ; `{apple_authorization_code?}` |
-| `PUT /v1/me/ai-consent` | jeton d'accès | `{granted}` : accord pour envoyer l'historique Plex et la watchlist à Claude ; le retirer efface les choix gardés → `{user}` |
-| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande |
-| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?}` → `{item}` |
+| `PUT /v1/me/ai-consent` | jeton d'accès | `{granted}` : accord pour envoyer la watchlist (et l'historique Plex d'un compte relié) à Claude ; le retirer efface les choix gardés → `{user}` |
+| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande (compte libre : `status: "saved"`, aucune demande) |
+| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?}` → `{item}` ; en mode Plex, crée ou rejoint la demande du titre |
 | `DELETE /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Retire un titre (204) |
 | `PUT /v1/devices` | jeton d'accès, tout état | `{platform: "ios"\|"android", token}` : jeton push de cet appareil, rattaché à la session (204) |
 | `DELETE /v1/devices` | jeton d'accès, tout état | Oublie l'appareil de cette session (204) |
@@ -117,25 +122,27 @@ font partie des réglages chiffrés de l'administrateur.
 | `POST /v1/notifications/webhook` | administrateur | Nouvelle URL, l'ancienne est révoquée (201, `{plex_url, tautulli_url, tautulli_body}`, montrées une seule fois) |
 | `POST /v1/hooks/{plex\|tautulli}/<jeton>` | jeton de l'URL | Nouvel ajout sur Plex → `{status}` : `notified`, `grouped`, `duplicate`, `no_request`, `ignored` ou `unknown_media`. Jeton inconnu : `404 not_found` |
 | `GET /v1/tmdb/<chemin>` | jeton d'accès | Relais du catalogue TMDB : liste blanche de chemins et de paramètres (voir « Relais TMDB »), réponse TMDB telle quelle |
-| `GET /v1/library` | jeton d'accès | `{"movie": [id…], "tv": [id…]}` : identifiants TMDB des titres présents sur Plex (badge « Sur Plex ») |
-| `GET /v1/library/recent` | jeton d'accès | `{results}` : les 20 derniers titres ajoutés à Plex, au format d'une liste TMDB (chaque titre avec `media_type`) ; gardé 1 h |
-| `GET /v1/library/link?media_type=movie\|tv&id=<id>` | jeton d'accès | `{url, app_url}` : lien app.plex.tv vers le titre dans Plex, et lien `plex://` de l'app Plex pour Android ; 404 si le titre n'y est pas ou si l'identifiant du serveur n'est pas encore connu |
-| `GET /v1/discover/for-you` | jeton d'accès | `{source, results}` : `source: "assistant"` quand le compte est relié à Plex, a donné son accord et que Claude a déjà choisi (15 titres au plus, sans ceux vus ou demandés depuis) ; sinon `source: "tmdb"`, 30 titres au plus recommandés par TMDB à partir des 5 derniers ajouts de la watchlist et des 5 derniers titres vus sur Plex, sans ceux déjà vus ou dans la watchlist |
+| `GET /v1/library` | jeton d'accès | `{"movie": [id…], "tv": [id…]}` : identifiants TMDB des titres présents sur Plex (badge « Sur Plex ») ; vide pour un compte libre |
+| `GET /v1/library/recent` | jeton d'accès | `{results}` : les 20 derniers titres ajoutés à Plex, au format d'une liste TMDB (chaque titre avec `media_type`) ; gardé 1 h ; vide pour un compte libre |
+| `GET /v1/library/link?media_type=movie\|tv&id=<id>` | jeton d'accès | `{url, app_url}` : lien app.plex.tv vers le titre dans Plex, et lien `plex://` de l'app Plex pour Android ; 404 si le titre n'y est pas, si l'identifiant du serveur n'est pas encore connu, ou pour un compte libre |
+| `GET /v1/discover/for-you` | jeton d'accès | `{source, results}` : `source: "assistant"` quand le compte a donné son accord et que Claude a déjà choisi (15 titres au plus, sans ceux vus ou demandés depuis) ; sinon `source: "tmdb"`, 30 titres au plus recommandés par TMDB à partir des 5 derniers ajouts de la watchlist et des 5 derniers titres vus sur Plex, sans ceux déjà vus ou dans la watchlist |
 | `POST /v1/discover/ask` | jeton d'accès | `{query}` (200 caractères au plus) : la phrase seule part chez Claude (clé de l'administrateur) → `{page, total_pages, results}`, 12 titres au plus retrouvés sur TMDB ; 20 par compte et par 24 h (`rate_limited`), `assistant_not_configured` sans clé |
 | `GET /v1/admin/requests?status=open\|all\|requested\|in_progress\|available\|refused` | administrateur | Demandes de tous les comptes, avec leurs abonnés et saisons (`open` par défaut : demandées puis en cours, les plus anciennes d'abord) |
 | `POST /v1/admin/requests/<id>/start` | administrateur | `{release_title, torrent_hash?}` : passe la demande « en cours » |
 | `POST /v1/admin/requests/<id>/refuse` | administrateur | `{reason?}` (200 caractères au plus) : refuse la demande |
 | `POST /v1/admin/requests/<id>/reopen` | administrateur | Remet une demande en cours ou refusée « demandée » |
 | `GET`, `PUT`, `DELETE /v1/admin/settings` | administrateur | Réglages des serveurs de l'administrateur, `{settings}` (texte opaque produit par le cœur), chiffrés avec `CREDENTIALS_KEY` |
-| `GET /v1/admin/members` | administrateur | `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `role`, dates, `plex_account_id` et `plex_account_name` ; ceux en attente d'abord |
+| `GET /v1/admin/members` | administrateur | `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `plex_mode`, `role`, dates, `plex_account_id` et `plex_account_name` ; l'administrateur, puis le mode Plex, puis les comptes libres, les plus récents d'abord |
 | `GET /v1/admin/plex/accounts` | administrateur | `{accounts: [{id, name}]}` : comptes du serveur Plex, lus avec la connexion Plex des réglages ; sans elle ou Plex injoignable : `plex_unreachable` |
-| `PUT /v1/admin/members/<id>/plex` | administrateur | `{account_id, account_name}` : relie le compte à ce compte Plex (204) ; compte Plex déjà pris : `409 conflict` ; changer de compte efface l'historique gardé |
+| `PUT /v1/admin/members/<id>/plex` | administrateur | `{account_id, account_name}` : relie le compte (en mode Plex) à ce compte Plex (204) ; compte Plex déjà pris, ou compte libre : `409 conflict` ; changer de compte efface l'historique gardé |
 | `DELETE /v1/admin/members/<id>/plex` | administrateur | Retire le lien, l'historique et les choix gardés (204) |
-| `POST /v1/admin/members/<id>/approve` | administrateur | Accepte le compte (ou rend l'accès) et lui envoie une notification (204) ; un administrateur : `409 conflict` |
-| `POST /v1/admin/members/<id>/refuse` | administrateur | Refuse le compte ou retire son accès (204) |
-| `GET /v1/admin/allowed-emails` | administrateur | `{emails}` : adresses acceptées d'avance |
-| `POST /v1/admin/allowed-emails` | administrateur | `{email}` : accepte d'avance cette adresse, et tout de suite les comptes en attente qui l'ont (201, `{email, approved}`) |
-| `DELETE /v1/admin/allowed-emails` | administrateur | `{email}` : oublie l'adresse ; les comptes déjà créés gardent leur accès (204) |
+| `POST /v1/admin/members/<id>/associate` | administrateur | Mode Plex : la watchlist entière devient des demandes → `{requests}` (entrées transformées) ; un administrateur : `409 conflict` |
+| `POST /v1/admin/members/<id>/dissociate` | administrateur | Retour au compte libre : lien Plex, historique et choix gardés effacés, watchlist de nouveau personnelle, demandes que plus personne n'attend supprimées (204) |
+| `POST /v1/admin/members/<id>/approve` | administrateur | Débloque le compte (204) ; un administrateur : `409 conflict` |
+| `POST /v1/admin/members/<id>/refuse` | administrateur | Bloque le compte (abus) (204) |
+| `GET /v1/admin/allowed-emails` | administrateur | `{emails}` : adresses associées d'avance |
+| `POST /v1/admin/allowed-emails` | administrateur | `{email}` : associe d'avance cette adresse, et tout de suite les comptes libres qui l'ont (201, `{email, approved}`) |
+| `DELETE /v1/admin/allowed-emails` | administrateur | `{email}` : oublie l'adresse ; les comptes déjà associés le restent (204) |
 
 Les erreurs sont `{"error": "<code>"}`, avec un code stable que le cœur traduit
 en type d'erreur : `invalid_request` (400), `invalid_token`,
@@ -236,7 +243,10 @@ l'administrateur. Le jalon 6 (`0004_notifications.sql`) ajoute `devices`
 (rattachés à `users` et à `sessions`), `library`, `notified` et
 `webhook_tokens`. La validation des comptes (`0006_acces.sql`) ajoute à
 `users` leur état d'accès (`status`, les comptes existants restent actifs),
-crée `allowed_emails` et supprime `invitations`. Les tables des jalons suivants arriveront avec leur jalon,
+crée `allowed_emails` et supprime `invitations`. L'ouverture à tous
+(`0013_ouverte_a_tous.sql`) ajoute `users.plex_mode` (les comptes actifs
+existants passent en mode Plex, ceux en attente deviennent des comptes
+libres), et le titre, l'affiche et l'année sur `watchlist_items`. Les tables des jalons suivants arriveront avec leur jalon,
 dans de nouvelles migrations, rattachées à `users` par `ON DELETE CASCADE`.
 
 ## Secrets du Worker

@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAutomation } from "../src/autosearch";
 import { MAX_PICKS, RECOMMEND_MODEL } from "../src/claude";
 import { MAX_PICKS_PER_RUN, PICKS_INTERVAL, PICKS_RETRY } from "../src/history";
-import { NOW, bootstrapAdmin, call, deps, fetchCalls, replyToFetch, setNow, signInMember, type SessionBody } from "./fakes";
+import { NOW, bootstrapAdmin, call, deps, fetchCalls, replyToFetch, setNow, signIn, signInMember, type SessionBody } from "./fakes";
 
 // Plex, TMDB et Claude sont simulés : adresses en `.test`, clés factices.
 
@@ -424,6 +424,29 @@ describe("accord et choix de Claude", () => {
     expect(await forYou(member)).toEqual({ source: "assistant", ids: [1] });
   });
 
+  it("compte libre : Claude choisit d'après sa seule watchlist", async () => {
+    const response = await signIn("google", { subject: "historique-libre" });
+    const free = (await response.json()) as SessionBody;
+    expect(free.user.plex_mode).toBe(false);
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, title, added_at, updated_at) VALUES (?, 'movie', 603, 'Film 603', ?, ?)`,
+    )
+      .bind(free.user.id, NOW, NOW)
+      .run();
+    await consent(free, true);
+    let sent = "";
+    claude = (body) => {
+      sent = body.messages[0]?.content ?? "";
+      return claudePicks(["movie:2"]);
+    };
+    // Le compte relié de `member` n'a pas donné son accord : seul le compte libre passe.
+    await run();
+    const taste = JSON.parse(sent) as { vus: unknown[]; watchlist: { id: string }[] };
+    expect(taste.vus).toEqual([]);
+    expect(taste.watchlist.map((t) => t.id)).toEqual(["movie:603"]);
+    expect(await forYou(free)).toEqual({ source: "assistant", ids: [2] });
+  });
+
   it("attend que l'historique soit lu, et garde les anciens choix si TMDB ne répond pas", async () => {
     await consent(member, true);
     await env.DB.prepare("DELETE FROM plex_history").run();
@@ -482,7 +505,10 @@ describe("accord et choix de Claude", () => {
   });
 
   it(`au plus ${MAX_PICKS_PER_RUN} invités par passage, ${MAX_PICKS} titres par invité, et rien sans clé Anthropic`, async () => {
-    const guests = [member, other, await signInMember("google", { subject: "historique-3" })];
+    const guests = [member, other];
+    while (guests.length <= MAX_PICKS_PER_RUN) {
+      guests.push(await signInMember("google", { subject: `historique-${guests.length + 1}` }));
+    }
     titles["/3/movie/603"] = { id: 603, title: "Film 603", recommendations: { results: Array.from({ length: 20 }, (_, i) => rec(i + 1)) } };
     for (const [index, guest] of guests.entries()) {
       await link(guest, 7 + index, `compte ${index}`);
@@ -493,12 +519,12 @@ describe("accord et choix de Claude", () => {
     await run();
     expect(callsTo("api.anthropic.com")).toHaveLength(MAX_PICKS_PER_RUN);
     await run(NOW + 3600);
-    expect(callsTo("api.anthropic.com")).toHaveLength(3);
+    expect(callsTo("api.anthropic.com")).toHaveLength(guests.length);
     expect(JSON.parse((await picksOf(member)) ?? "[]")).toHaveLength(MAX_PICKS);
 
     await saveSettings({ plex: PLEX });
     await run(NOW + 2 * PICKS_INTERVAL);
-    expect(callsTo("api.anthropic.com")).toHaveLength(3);
+    expect(callsTo("api.anthropic.com")).toHaveLength(guests.length);
   });
 
   it("supprimer le compte efface son historique et ses choix", async () => {
