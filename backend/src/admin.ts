@@ -14,6 +14,7 @@ import type { FetchLike } from "./apple";
 import { automationEnabled, loadSettings, settingsAad } from "./adminsettings";
 import { RESET_SEARCH } from "./autosearch";
 import { MAX_CANDIDATES, recommend, type Candidate, type Wanted } from "./claude";
+import { DEMO_USER_ID } from "./demo";
 import { forgetHistory, linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
 import { testPlex } from "./plex";
 import { decryptText, encryptText } from "./crypto";
@@ -715,9 +716,11 @@ type AdminHandler = (request: Request, env: Env, now: number, push: PushSender, 
 
 /** Identifiant tel que le Worker les crée (UUID). */
 const ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
+/** Un compte : un UUID, ou le compte de démonstration, dont l'identifiant est fixe. */
+const MEMBER_ID = `(${ID.slice(1, -1)}|${DEMO_USER_ID})`;
 const REQUEST_ACTION = new RegExp(`^/v1/admin/requests/${ID}/(start|refuse|reopen|available)$`);
-const MEMBER_PLEX = new RegExp(`^/v1/admin/members/${ID}/plex$`);
-const MEMBER_ACTION = new RegExp(`^/v1/admin/members/${ID}/(approve|refuse|associate|dissociate)$`);
+const MEMBER_PLEX = new RegExp(`^/v1/admin/members/${MEMBER_ID}/plex$`);
+const MEMBER_ACTION = new RegExp(`^/v1/admin/members/${MEMBER_ID}/(approve|refuse|associate|dissociate)$`);
 
 /** Route `/v1/admin/…` ; `undefined` si la méthode ou le chemin n'existe pas. */
 export function adminHandler(method: string, pathname: string): AdminHandler | undefined {

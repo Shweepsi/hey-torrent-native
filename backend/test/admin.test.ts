@@ -541,6 +541,28 @@ describe("accès des comptes", () => {
     expect(await errorOf(await decide(UNKNOWN_ID, "approve"))).toBe("not_found");
     expect(await errorOf(await decide(UNKNOWN_ID, "associate"))).toBe("not_found");
   });
+
+  it("passe le compte de démonstration en mode libre, puis de nouveau en mode Plex", async () => {
+    // Son identifiant fixe (« demo ») n'est pas un UUID : les routes des comptes l'acceptent quand même.
+    const demo = (await (await call("POST", "/v1/auth/demo", { code: env.DEMO_CODE })).json()) as SessionBody;
+    const modeOf = async () => (await members()).find((m) => m.id === "demo")?.plex_mode;
+    expect(await modeOf()).toBe(true);
+
+    expect((await decide("demo", "dissociate")).status).toBe(204);
+    expect(await modeOf()).toBe(false);
+    // Un compte libre ne peut plus être relié à un compte Plex (l'historique ne sert qu'au mode Plex).
+    const link = await call("PUT", "/v1/admin/members/demo/plex", { account_id: 1, account_name: "x" }, admin.access_token);
+    expect(link.status).toBe(409);
+
+    expect((await decide("demo", "associate")).status).toBe(200);
+    expect(await modeOf()).toBe(true);
+    expect((await call("GET", "/v1/me", undefined, demo.access_token)).status).toBe(200);
+  });
+
+  it("n'ouvre pas les routes des comptes à un autre identifiant que celui de la démonstration", async () => {
+    expect((await decide("demo2", "dissociate")).status).toBe(404);
+    expect((await decide("DEMO", "associate")).status).toBe(404);
+  });
 });
 
 describe("adresses associées d'avance", () => {

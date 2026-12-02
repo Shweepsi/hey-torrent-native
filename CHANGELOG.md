@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.26.1] - 2026-12-02
+
+### Corrigé
+
+- **Le compte « Démo » se passe enfin en mode libre** (Accès, APK admin) : son
+  identifiant fixe (`demo`) n'est pas un UUID, et le cœur comme le Worker
+  refusaient tout chemin de compte qui n'en était pas un. L'écran répondait
+  « Cette demande n'existe plus. » à chaque essai (associer, dissocier,
+  approuver, refuser, relier à un compte Plex). Il faut la nouvelle version de
+  l'APK admin : le refus partait de l'app, avant tout envoi au Worker.
+
 ## [0.26.0] - 2026-12-02
 
 ### Ajouté

@@ -1175,6 +1175,21 @@ async fn members_are_associated_and_dissociated() {
 }
 
 #[tokio::test]
+async fn the_demo_account_can_be_dissociated() {
+    // Son identifiant fixe n'est pas un UUID : il doit quand même partir au Worker.
+    let worker = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/admin/members/demo/dissociate"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&worker)
+        .await;
+    let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
+
+    space.dissociate_member("demo".into()).await.unwrap();
+}
+
+#[tokio::test]
 async fn emails_can_be_allowed_in_advance() {
     let worker = MockServer::start().await;
     Mock::given(method("POST"))
