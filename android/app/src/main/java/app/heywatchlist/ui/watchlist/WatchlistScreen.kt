@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -57,9 +56,14 @@ import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.statusBarHeight
 import app.heywatchlist.ui.components.underBars
 import app.heywatchlist.ui.discover.pluralString
+import app.heywatchlist.ui.theme.CardRadius
 import app.heywatchlist.ui.theme.HeyTheme
+import app.heywatchlist.ui.theme.concentric
 
 private val ThumbWidth = 64.dp
+
+/** Marge intérieure d'une ligne : l'affiche suit le coin de la carte ([concentric]). */
+private val RowPadding = 10.dp
 private const val META_SEPARATOR = " · "
 
 /**
@@ -198,7 +202,7 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
             .background(colors.glassFill)
             .border(1.dp, glassEdge(colors), shape)
             .clickable(interactionSource = press.interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
-            .padding(10.dp),
+            .padding(RowPadding),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -206,7 +210,7 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
             HeyPoster(
                 url = entry.posterUrl,
                 modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
-                shape = RoundedCornerShape(14.dp),
+                shape = concentric(CardRadius, RowPadding),
             )
             if (entry.watched) SeenMark(modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
         }

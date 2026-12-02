@@ -121,6 +121,14 @@ lancés avec les captures d'écran de la CI Android.
   « Vu », marque-page pour « Dans ma watchlist », lecture pour « Sur Plex » ;
   la coche ne sert plus qu'à confirmer. Sur un titre demandé ou en cours,
   pas de « Marquer comme vu ». Le reste du design validé ne change pas.
+- **Coins concentriques (v0.28.1)**, demandés par le propriétaire : un
+  élément arrondi posé dans un parent arrondi à petite marge prend le rayon du
+  parent moins la marge (`concentric` sur Android, `ConcentricRectangle` et
+  `containerShape` sur iPhone). Aujourd'hui : l'affiche d'une ligne de la
+  watchlist (Android 28 − 10 = 18 ; iPhone 20 − 10 = 10), la vignette d'une
+  saison sur iPhone (20 − 12 = 8) et, dans le Suivi admin, l'affiche de la
+  première et de la dernière ligne d'un groupe (22 − 10 = 12 du côté du coin).
+  Les pastilles et capsules ne suivent pas cette règle.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

@@ -5,6 +5,18 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.28.1] - 2026-12-02
+
+### Modifié
+
+- **Coins concentriques** (Android et iPhone, choix du propriétaire après
+  maquette) : une affiche posée dans une carte à petite marge prend le rayon
+  de la carte moins la marge, pour que l'écart reste égal dans les coins.
+  Watchlist iPhone 16 → 10 et lignes de saison 10 → 8 (forme native
+  `ConcentricRectangle` d'iOS 26) ; watchlist Android 14 → 18 et, dans le
+  Suivi de l'espace admin, affiche de la première et de la dernière ligne
+  d'un groupe 8 → 12 du côté du coin arrondi (`concentric` dans `HeyTheme`).
+
 ## [0.28.0] - 2026-12-02
 
 Audit de simplicité (coupes 2, 3, 5 et 6, choisies par le propriétaire).
