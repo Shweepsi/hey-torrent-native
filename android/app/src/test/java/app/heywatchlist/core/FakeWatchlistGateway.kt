@@ -1,17 +1,25 @@
 package app.heywatchlist.core
 
+import kotlinx.coroutines.CompletableDeferred
+
 /**
- * Watchlist simulée pour les tests : une liste en mémoire, modifiée par
- * [add] et [remove]. [failure] fait échouer l'opération suivante ; [offline]
- * marque les résultats comme hors ligne.
+ * Watchlist simulée pour les tests, comme le cœur : une liste en mémoire dont
+ * [add], [remove] et [setWatched] écrivent sans réseau (entrée en attente) et
+ * que [refresh] « envoie » (plus en attente). [failure] fait échouer
+ * l'opération suivante ; [offline] : le serveur ne répond pas, les changements
+ * attendent ; [rejectOnSync] : le serveur refuse les changements en attente à
+ * la prochaine synchronisation ; [syncGate] : la synchronisation attend qu'on
+ * le libère (un envoi lent).
  */
 class FakeWatchlistGateway : WatchlistGateway {
     var stored = mutableListOf<WatchlistEntry>()
     var offline = false
+    var rejectOnSync = false
+    var syncGate: CompletableDeferred<Unit>? = null
     var failure: WatchlistFailure? = null
     val calls = mutableListOf<String>()
 
-    private fun snapshot() = WatchlistSnapshot(stored.toList(), offline)
+    private fun snapshot(rejected: Boolean = false) = WatchlistSnapshot(stored.toList(), offline, rejected)
 
     private fun failIfAsked() {
         failure?.let {
@@ -27,7 +35,14 @@ class FakeWatchlistGateway : WatchlistGateway {
 
     override suspend fun refresh(): WatchlistSnapshot {
         calls += "refresh"
+        syncGate?.await()
         failIfAsked()
+        if (rejectOnSync) {
+            rejectOnSync = false
+            stored.removeAll { it.pending }
+            return snapshot(rejected = true)
+        }
+        if (!offline) stored.replaceAll { it.copy(pending = false) }
         return snapshot()
     }
 
@@ -35,7 +50,7 @@ class FakeWatchlistGateway : WatchlistGateway {
         calls += "add ${title.key} $seasons"
         failIfAsked()
         stored.removeAll { it.key == title.key }
-        stored.add(0, entryOf(title.id, title.kind, seasons = seasons, pending = offline))
+        stored.add(0, entryOf(title.id, title.kind, seasons = seasons, pending = true))
         return snapshot()
     }
 
@@ -52,7 +67,7 @@ class FakeWatchlistGateway : WatchlistGateway {
         val known = stored.firstOrNull { it.key == title.key }
         stored.removeAll { it.key == title.key }
         val entry = known ?: entryOf(title.id, title.kind, state = null)
-        stored.add(entry.copy(watchedAt = if (watched) 1_800_000_100L else null, pending = offline))
+        stored.add(entry.copy(watchedAt = if (watched) 1_800_000_100L else null, pending = true))
         return snapshot()
     }
 }

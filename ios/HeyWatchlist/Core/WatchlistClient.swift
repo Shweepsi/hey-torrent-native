@@ -26,7 +26,7 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     /// Motif d'un refus, écrit par l'administrateur.
     let refusalReason: String?
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
-    let pending: Bool
+    var pending: Bool
     /// Compte libre : marqué « Vu » à cette date ; `nil` : à voir.
     var watchedAt: Date? = nil
 
@@ -43,11 +43,14 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     }
 }
 
-/// La watchlist après une synchronisation. `offline` : le serveur n'a pas
-/// répondu, les changements attendent dans la file du cœur.
+/// La watchlist après un changement local ou une synchronisation. `offline` :
+/// le serveur n'a pas répondu à la dernière synchronisation, les changements
+/// attendent dans la file du cœur. `rejected` : le serveur a refusé un
+/// changement, abandonné et déjà retiré de `entries` (synchronisation seulement).
 struct WatchlistSync: Equatable, Sendable {
     let entries: [WatchlistEntry]
     let offline: Bool
+    var rejected = false
 }
 
 /// Échec d'une opération sur la watchlist. Le réseau n'en est jamais un : le
@@ -86,8 +89,12 @@ enum WatchlistFailure: Error, Equatable, Sendable, CaseIterable {
 protocol WatchlistClient: Sendable {
     /// Watchlist connue sur le téléphone, sans réseau.
     func entries() async throws -> [WatchlistEntry]
-    /// Envoie les changements en attente et relit la watchlist du serveur.
+    /// Envoie les changements en attente et relit la watchlist du serveur : le
+    /// seul appel qui touche au réseau.
     func refresh() async throws -> WatchlistSync
+    /// Les trois changements suivants s'écrivent dans la copie locale et
+    /// rendent la liste aussitôt, sans réseau ; `refresh` les envoie.
+    ///
     /// `seasons` : `nil` pour un film ou une série entière.
     func add(_ title: Title, seasons: [Int]?) async throws -> WatchlistSync
     func remove(_ ref: TitleRef) async throws -> WatchlistSync
