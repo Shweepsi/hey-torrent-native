@@ -134,7 +134,7 @@ jobs:
             libs=simulator
           elif [[ "$EVENT" == "pull_request" ]]; then
             git fetch --quiet --depth=1 origin "$BASE_SHA"
-            if git diff --name-only "$BASE_SHA" HEAD -- ios ':!ios/fastlane' ':!*.md' .github/scripts/ios-tests.sh | grep -q .; then
+            if git diff --name-only "$BASE_SHA" HEAD -- ios ':!ios/fastlane' ':!*.md' | grep -q .; then
               tests=true
             else
               compile=true
