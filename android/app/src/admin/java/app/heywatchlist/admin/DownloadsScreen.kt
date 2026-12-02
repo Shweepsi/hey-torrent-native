@@ -78,6 +78,7 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.glassEdge
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.theme.HeyTheme
+import app.heywatchlist.ui.theme.concentricRadius
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -223,6 +224,8 @@ private fun LazyListScope.downloadRows(
             ) {
                 DownloadRow(
                     download = download,
+                    first = index == 0,
+                    last = index == downloads.lastIndex && !hasMore,
                     busy = download.hash in state.busy,
                     today = today,
                     zone = zone,
@@ -286,7 +289,7 @@ private fun GroupTitle(group: DownloadGroup) {
 @Composable
 private fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
     val colors = HeyTheme.colors
-    val radius = 22.dp
+    val radius = GroupRadius
     val shape = RoundedCornerShape(
         topStart = if (first) radius else 0.dp,
         topEnd = if (first) radius else 0.dp,
@@ -299,6 +302,26 @@ private fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -
         }
         content()
     }
+}
+
+/** Rayon des coins d'un groupe de lignes. */
+private val GroupRadius = 22.dp
+
+/** Marge verticale d'une ligne : l'affiche suit le coin du groupe qu'elle touche. */
+private val RowPaddingV = 10.dp
+
+/** Rayon d'une affiche loin des coins du groupe. */
+private val PosterRadius = 8.dp
+
+/**
+ * Affiche de la première ou de la dernière ligne : du côté du coin arrondi du
+ * groupe, rayon concentrique (rayon du groupe moins la marge) ; ailleurs, 8 dp.
+ */
+private fun posterShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val near = concentricRadius(GroupRadius, RowPaddingV)
+    val top = if (first) near else PosterRadius
+    val bottom = if (last) near else PosterRadius
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
 }
 
 /** Largeur de l'action « Supprimer » révélée en glissant. */
@@ -390,6 +413,8 @@ private const val FLING_VELOCITY = 1_000f
 @Composable
 private fun DownloadRow(
     download: Download,
+    first: Boolean,
+    last: Boolean,
     busy: Boolean,
     today: LocalDate,
     zone: ZoneId,
@@ -399,14 +424,14 @@ private fun DownloadRow(
     val colors = HeyTheme.colors
     val completed = download.state == DownloadState.COMPLETED
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = RowPaddingV),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HeyPoster(
             url = download.posterUrl,
             modifier = Modifier.size(width = 42.dp, height = 62.dp),
-            shape = RoundedCornerShape(8.dp),
+            shape = posterShape(first, last),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

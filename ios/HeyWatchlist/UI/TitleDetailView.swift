@@ -416,7 +416,7 @@ private struct SeasonRow: View {
         HStack(spacing: 14) {
             RemoteImage(url: season.posterURL, fallbackSymbol: "tv")
                 .frame(width: 48, height: 72)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: season.name).font(.headline)
@@ -431,6 +431,8 @@ private struct SeasonRow: View {
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        // La vignette suit ce coin : rayon de la carte moins la marge.
+        .containerShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

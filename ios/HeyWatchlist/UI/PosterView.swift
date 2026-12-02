@@ -90,15 +90,26 @@ struct PosterView: View {
     var mark: PosterMark?
     /// La marque en icône seule (vignette d'une liste, trop étroite pour le mot).
     var compactMark = false
-
-    private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    /// Affiche posée dans une carte qui déclare sa forme (`containerShape`) :
+    /// ses coins suivent ceux de la carte (rayon de la carte moins la marge).
+    var concentric = false
 
     var body: some View {
+        if concentric {
+            framed(ConcentricRectangle(corners: .concentric, isUniform: true))
+        } else {
+            framed(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    /// Filet de 1 point à l'intérieur : trait de 2 coupé par la forme
+    /// (`ConcentricRectangle` n'a pas `strokeBorder`).
+    private func framed(_ shape: some Shape) -> some View {
         Color.clear
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay { RemoteImage(url: url) }
+            .overlay { shape.stroke(HeyTheme.stroke, lineWidth: 2) }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
             .overlay(alignment: .topLeading) {
                 // « Vu » d'abord : la personne l'a dit.
                 if mark == .seen {

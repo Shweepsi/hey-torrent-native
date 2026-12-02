@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -161,8 +162,22 @@ class HeyShapes(
     val poster: RoundedCornerShape,
 )
 
+/** Rayon des cartes : base des formes concentriques ([concentric]). */
+val CardRadius = 28.dp
+
+/**
+ * Forme d'un élément posé dans un parent arrondi à [padding] de son bord :
+ * rayon du parent moins la marge, pour que l'écart reste égal dans les coins
+ * (choix du propriétaire, v0.29.0).
+ */
+fun concentric(parentRadius: Dp, padding: Dp): RoundedCornerShape =
+    RoundedCornerShape(concentricRadius(parentRadius, padding))
+
+/** Rayon de [concentric], pour une forme dont seuls certains coins touchent le parent. */
+fun concentricRadius(parentRadius: Dp, padding: Dp): Dp = (parentRadius - padding).coerceAtLeast(0.dp)
+
 private val DefaultShapes = HeyShapes(
-    card = RoundedCornerShape(28.dp),
+    card = RoundedCornerShape(CardRadius),
     button = RoundedCornerShape(20.dp),
     pill = RoundedCornerShape(percent = 50),
     poster = RoundedCornerShape(16.dp),

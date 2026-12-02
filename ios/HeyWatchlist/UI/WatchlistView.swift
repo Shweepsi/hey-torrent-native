@@ -104,7 +104,7 @@ private struct WatchlistRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            PosterView(url: entry.posterURL, mark: entry.watched ? .seen : nil, compactMark: true)
+            PosterView(url: entry.posterURL, mark: entry.watched ? .seen : nil, compactMark: true, concentric: true)
                 .frame(width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: entry.name)
@@ -132,6 +132,8 @@ private struct WatchlistRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        // L'affiche suit ce coin : rayon de la carte moins la marge.
+        .containerShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
