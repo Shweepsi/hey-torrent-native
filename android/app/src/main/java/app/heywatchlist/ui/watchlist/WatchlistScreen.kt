@@ -101,7 +101,7 @@ private fun WatchlistList(
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit,
 ) {
-    // Le cœur range les titres à voir d'abord, puis les « Déjà vus » (comptes libres seulement).
+    // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
     val (watched, toWatch) = state.entries.partition { it.watched }
     HeyPullToRefresh(
         refreshing = state.refreshing,
@@ -156,7 +156,7 @@ private fun WatchlistList(
                             entry = entry,
                             busy = entry.key in state.busy,
                             onClick = { onOpenTitle(entry.toTitle()) },
-                            onMarkWatched = if (state.plexMode) null else { { onMarkWatched(entry) } },
+                            onMarkWatched = { onMarkWatched(entry) },
                         )
                     }
                     if (watched.isNotEmpty()) {
@@ -180,7 +180,7 @@ private fun WatchlistList(
 /**
  * Une ligne : vignette, titre, année et type, saisons, état de la demande.
  * Teinte translucide sans flou : la ligne se répète dans une liste qui défile.
- * [onMarkWatched] : bouton « Vu » à droite (titre à voir d'un compte libre).
+ * [onMarkWatched] : bouton « Vu » à droite (titre à voir).
  */
 @Composable
 private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, onMarkWatched: (() -> Unit)?) {

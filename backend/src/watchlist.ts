@@ -2,8 +2,10 @@
  * Watchlist et demandes. Pour un compte en mode Plex (associé par
  * l'administrateur), ajouter un titre à sa watchlist crée sa demande, ou
  * rattache la personne à la demande existante (une seule par titre). Pour un
- * compte libre, la watchlist est personnelle : aucune demande, et un titre
- * marqué « Vu » reste une entrée (`watched_at`), hors de la liste « à voir ».
+ * compte libre, la watchlist est personnelle : aucune demande. Dans les deux
+ * modes, un titre marqué « Vu » reste une entrée (`watched_at`), hors de la
+ * liste « à voir » ; en mode Plex, il quitte sa demande (une demande que plus
+ * personne n'attend disparaît).
  * Le titre, l'affiche et l'année viennent de TMDB par le Worker, jamais de
  * l'app ; ils sont gardés sur l'entrée, pour qu'une association la transforme
  * en demande.
@@ -140,11 +142,16 @@ interface ItemRow {
   watched_at: number | null;
 }
 
-/** Mode Plex : les entrées et l'état de leur demande. */
-const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, r.title, r.poster_path, r.year, w.seasons, w.added_at, r.status, r.refusal_reason,
-    NULL AS watched_at
-  FROM watchlist_items w JOIN requests r ON r.id = w.request_id
-  WHERE w.user_id = ? AND w.deleted_at IS NULL`;
+/**
+ * Mode Plex : les entrées et l'état de leur demande, puis les titres marqués
+ * « Vu » (sans demande : `saved`, avec leur date).
+ */
+const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, COALESCE(r.title, w.title) AS title,
+    COALESCE(r.poster_path, w.poster_path) AS poster_path, COALESCE(r.year, w.year) AS year, w.seasons, w.added_at,
+    COALESCE(r.status, 'saved') AS status, r.refusal_reason, w.watched_at
+  FROM watchlist_items w LEFT JOIN requests r ON r.id = w.request_id
+  WHERE w.user_id = ? AND w.deleted_at IS NULL
+    AND (r.id IS NOT NULL OR (w.watched_at IS NOT NULL AND w.title IS NOT NULL))`;
 
 /** Compte libre : les entrées seules, sans demande. */
 const SAVED_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, w.title, w.poster_path, w.year, w.seasons, w.added_at,
@@ -249,8 +256,9 @@ function itemAttach(env: Env, userId: string, mediaType: MediaType, tmdbId: numb
 /**
  * `PUT /v1/watchlist/{type}/{id}` `{seasons?, watched?}` : ajoute le titre (ou
  * change ses saisons, ou le marque « Vu »). En mode Plex, l'entrée est
- * rattachée à sa demande, créée s'il n'y en a pas, et « Vu » n'existe pas
- * (`watched: true` refusé).
+ * rattachée à sa demande, créée s'il n'y en a pas ; « Vu » la détache (et
+ * supprime la demande que plus personne n'attend), « à voir » la rattache de
+ * nouveau.
  */
 async function put(
   request: Request,
@@ -269,21 +277,35 @@ async function put(
 
   if (!(await inPlexMode(env, claims.userId))) {
     await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now).run();
-    // Associé entre la lecture du mode et l'écriture : l'entrée serait restée
-    // sans demande, donc invisible. Elle redevient « à voir » et rejoint les
-    // autres, rattachées à leur demande.
+    // Associé entre la lecture du mode et l'écriture : une entrée « à voir »
+    // serait restée sans demande, donc invisible. Elle rejoint les autres,
+    // rattachées à leur demande ; un titre « Vu » reste tel quel.
     if (!(await inPlexMode(env, claims.userId))) {
       return json({ item: await oneItem(env, claims.userId, false, mediaType, tmdbId) });
     }
+    if (watched === true) return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
     await env.DB.prepare("UPDATE watchlist_items SET watched_at = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?")
       .bind(claims.userId, mediaType, tmdbId)
       .run();
     await attachWatchlist(env, fetcher, claims.userId, now);
     return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
   }
-  if (watched === true) throw new ApiError("invalid_request");
 
   const scopeBefore = mediaType === "tv" ? await seriesScope(env, tmdbId) : null;
+  if (watched === true) {
+    // Vu : le titre quitte la file (sa demande disparaît si personne d'autre ne l'attend).
+    await env.DB.batch([
+      itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, true, tmdb, now),
+      env.DB.prepare("UPDATE watchlist_items SET request_id = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?").bind(
+        claims.userId,
+        mediaType,
+        tmdbId,
+      ),
+      orphanRequestsDelete(env, mediaType, tmdbId),
+    ]);
+    if (mediaType === "tv") await researchIfScopeChanged(env, tmdbId, scopeBefore);
+    return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+  }
   // Un seul lot, donc une transaction : la demande existe forcément quand
   // l'entrée la désigne, même si quelqu'un retire le titre au même moment.
   await env.DB.batch([
@@ -398,7 +420,7 @@ async function scopesOf(env: Env, tmdbIds: number[]): Promise<Map<number, string
 /**
  * Association d'un compte (mode Plex) : toute sa watchlist « à voir » devient
  * des demandes, rattachées aux demandes existantes du même titre ; les titres
- * marqués « Vu » restent à part, invisibles en mode Plex. Renvoie le nombre
+ * marqués « Vu » restent à part, sans demande. Renvoie le nombre
  * d'entrées rattachées. Sans effet sur les entrées déjà rattachées : on peut
  * la relancer après une interruption.
  */

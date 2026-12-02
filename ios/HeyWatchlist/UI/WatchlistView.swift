@@ -51,10 +51,10 @@ struct WatchlistView: View {
             .frame(maxWidth: .infinity)
             .glassEffect(.regular, in: .rect(cornerRadius: 28))
         } else {
-            // Le cœur range les titres à voir d'abord, puis les « Déjà vus » (comptes libres seulement).
+            // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
             let watched = watchlist.entries.filter(\.watched)
             ForEach(watchlist.entries.filter { !$0.watched }) { entry in
-                row(entry, markable: !watchlist.plexMode)
+                row(entry, markable: true)
             }
             if !watched.isEmpty {
                 Text("watchlist.section.watched")

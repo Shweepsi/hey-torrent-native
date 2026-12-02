@@ -117,13 +117,13 @@ describe("compte libre", () => {
   });
 });
 
-describe("« Vu » (compte libre)", () => {
-  const watchedList = async (session: SessionBody): Promise<WatchlistItem[]> => {
-    const response = await call("GET", "/v1/watchlist?watched=1", undefined, session.access_token);
-    expect(response.status).toBe(200);
-    return ((await response.json()) as { items: WatchlistItem[] }).items;
-  };
+const watchedList = async (session: SessionBody): Promise<WatchlistItem[]> => {
+  const response = await call("GET", "/v1/watchlist?watched=1", undefined, session.access_token);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { items: WatchlistItem[] }).items;
+};
 
+describe("« Vu » (compte libre)", () => {
   it("sort le titre de la liste « à voir », sauf avec ?watched=1", async () => {
     const free = await stranger();
     await put(free, "movie/603");
@@ -172,14 +172,6 @@ describe("« Vu » (compte libre)", () => {
     expect(await watchedList(free)).toEqual([]);
   });
 
-  it("n'existe pas en mode Plex", async () => {
-    const circle = await member();
-    expect(await errorOf(await put(circle, "movie/603", { watched: true }))).toBe("invalid_request");
-    expect(await requests()).toEqual([]);
-    expect((await put(circle, "movie/603", { watched: false })).status).toBe(200);
-    expect((await watchedList(circle)).map((i) => [i.status, i.watched_at])).toEqual([["requested", null]]);
-  });
-
   it("n'est pas transformé en demande par une association", async () => {
     const free = await stranger();
     await put(free, "movie/603", { watched: true });
@@ -187,7 +179,93 @@ describe("« Vu » (compte libre)", () => {
     const response = await call("POST", `/v1/admin/members/${free.user.id}/associate`, {}, admin.access_token);
     expect(response.status).toBe(200);
     expect((await requests()).map((r) => r.tmdb_id)).toEqual([438631]);
-    expect((await watchedList(free)).map((i) => i.tmdb_id)).toEqual([438631]);
+    // Le titre « Vu » reste, sans demande ; l'autre est devenu une demande.
+    expect((await watchedList(free)).map((i) => [i.tmdb_id, i.status])).toEqual([
+      [603, "saved"],
+      [438631, "requested"],
+    ]);
+    expect((await listOf(free)).map((i) => i.tmdb_id)).toEqual([438631]);
+  });
+});
+
+describe("« Vu » (mode Plex)", () => {
+  it("sort le titre de sa demande, qui disparaît si plus personne ne l'attend", async () => {
+    const circle = await member();
+    await put(circle, "movie/603");
+    await put(circle, "movie/438631");
+    setNow(NOW + 60);
+    const response = await put(circle, "movie/603", { watched: true });
+    expect(((await response.json()) as { item: WatchlistItem }).item).toMatchObject({
+      tmdb_id: 603,
+      title: "Matrix",
+      poster_path: "/matrix.jpg",
+      year: 1999,
+      status: "saved",
+      watched_at: NOW + 60,
+    });
+    expect((await requests()).map((r) => r.tmdb_id)).toEqual([438631]);
+    expect((await listOf(circle)).map((i) => [i.tmdb_id, i.status])).toEqual([[438631, "requested"]]);
+    expect((await watchedList(circle)).map((i) => [i.tmdb_id, i.status, i.watched_at])).toEqual([
+      [603, "saved", NOW + 60],
+      [438631, "requested", null],
+    ]);
+  });
+
+  it("laisse la demande à ceux qui l'attendent encore", async () => {
+    const first = await member();
+    const second = await member();
+    await put(first, "movie/603");
+    await put(second, "movie/603");
+    await put(first, "movie/603", { watched: true });
+    expect((await requests()).map((r) => [r.tmdb_id, r.status])).toEqual([[603, "requested"]]);
+    expect((await listOf(second)).map((i) => [i.tmdb_id, i.status])).toEqual([[603, "requested"]]);
+    expect(await listOf(first)).toEqual([]);
+  });
+
+  it("laisse une demande déjà lancée", async () => {
+    const circle = await member();
+    await put(circle, "movie/603");
+    await env.DB.prepare("UPDATE requests SET status = 'in_progress'").run();
+    await put(circle, "movie/603", { watched: true });
+    expect((await requests()).map((r) => [r.tmdb_id, r.status])).toEqual([[603, "in_progress"]]);
+    expect((await watchedList(circle)).map((i) => i.status)).toEqual(["saved"]);
+  });
+
+  it("marque « Vu » un titre absent de la watchlist, sans créer de demande", async () => {
+    const circle = await member();
+    await put(circle, "tv/95396", { watched: true, seasons: [1] });
+    expect(await requests()).toEqual([]);
+    expect((await watchedList(circle)).map((i) => [i.tmdb_id, i.status, i.watched_at, i.seasons])).toEqual([
+      [95396, "saved", NOW, [1]],
+    ]);
+    expect(await listOf(circle)).toEqual([]);
+  });
+
+  it("redevient « à voir » : une demande est refaite, la date de « Vu » s'efface", async () => {
+    const circle = await member();
+    await put(circle, "movie/603", { watched: true });
+    setNow(NOW + 60);
+    await put(circle, "movie/603", { watched: true });
+    expect((await watchedList(circle)).map((i) => i.watched_at)).toEqual([NOW]);
+    const response = await put(circle, "movie/603", { watched: false });
+    expect(((await response.json()) as { item: WatchlistItem }).item).toMatchObject({ status: "requested", watched_at: null });
+    expect((await requests()).map((r) => [r.tmdb_id, r.status])).toEqual([[603, "requested"]]);
+    expect((await listOf(circle)).map((i) => i.tmdb_id)).toEqual([603]);
+  });
+
+  it("se retire comme le reste", async () => {
+    const circle = await member();
+    await put(circle, "movie/603", { watched: true });
+    expect((await remove(circle, "movie/603")).status).toBe(204);
+    expect(await watchedList(circle)).toEqual([]);
+  });
+
+  it("garde les titres « Vu » d'un compte qui n'était pas associé", async () => {
+    const free = await stranger();
+    await put(free, "movie/603", { watched: true });
+    await call("POST", `/v1/admin/members/${free.user.id}/associate`, {}, admin.access_token);
+    expect((await watchedList(free)).map((i) => [i.tmdb_id, i.status, i.watched_at])).toEqual([[603, "saved", NOW]]);
+    expect(await listOf(free)).toEqual([]);
   });
 });
 

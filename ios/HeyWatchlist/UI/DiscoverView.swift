@@ -41,20 +41,20 @@ struct DiscoverView: View {
                                 .padding(.horizontal, 20)
                         }
                         // Une rangée lue mais vide disparaît (comme Android) au lieu d'un titre sans rien dessous.
-                        ForEach(model.personalRows.filter { !(model.personal[$0] ?? []).isEmpty }, id: \.self) { row in
+                        ForEach(model.personalRows.filter { !unseenPersonal($0).isEmpty }, id: \.self) { row in
                             ShelfRow(
                                 title: row.title(chosenByAssistant: model.chosenByAssistant),
                                 context: "personal.\(row)",
-                                state: .loaded(TitleList(items: model.personal[row] ?? [], totalPages: 1, stale: false)),
+                                state: .loaded(TitleList(items: unseenPersonal(row), totalPages: 1, stale: false)),
                                 zoom: zoom,
                                 retry: {}
                             )
                         }
-                        ForEach(DiscoverShelf.allCases.filter { !isEmpty(model.state(of: $0)) }, id: \.self) { shelf in
+                        ForEach(DiscoverShelf.allCases.filter { !isEmpty(unseen(model.state(of: $0))) }, id: \.self) { shelf in
                             ShelfRow(
                                 title: shelf.title,
                                 context: "shelf.\(shelf)",
-                                state: model.state(of: shelf),
+                                state: unseen(model.state(of: shelf)),
                                 zoom: zoom,
                                 retry: { Task { await model.retry(shelf) } },
                                 caption: { $0.caption(in: shelf) }
@@ -87,14 +87,27 @@ struct DiscoverView: View {
         return false
     }
 
+    /// Les titres déjà vus ne sont pas proposés ici ; la recherche les garde.
+    private var seen: Set<TitleRef> { watchlist?.seenRefs ?? [] }
+
+    private func unseen(_ state: Loadable<TitleList>) -> Loadable<TitleList> {
+        guard case .loaded(let list) = state else { return state }
+        return .loaded(list.without(seen))
+    }
+
+    private func unseenPersonal(_ row: PersonalRow) -> [Title] {
+        (model.personal[row] ?? []).unseen(in: watchlist)
+    }
+
     @ViewBuilder
     private var hero: some View {
         switch model.state(of: .trending) {
         case .loading:
             HeroSkeleton()
         case .loaded:
-            if !model.heroTitles.isEmpty {
-                HeroCarousel(titles: model.heroTitles, zoom: zoom)
+            let heroes = model.heroTitles(hiding: seen)
+            if !heroes.isEmpty {
+                HeroCarousel(titles: heroes, zoom: zoom)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text("discover.hero"))
             }

@@ -175,14 +175,14 @@ fun MainScreen(
             .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }
             .mapTo(mutableSetOf()) { it.key }
     }
-    // Compte libre : « Vu » et petit marque-page sur les affiches, d'après sa watchlist personnelle.
+    // « Vu » sur les affiches de tous les comptes ; le petit marque-page des titres à voir, seulement
+    // pour un compte libre (en mode Plex, « Sur Plex » et « En attente » parlent).
     val marks = remember(watchlistState.entries, profile.plexMode) {
-        if (profile.plexMode) {
-            PosterMarks()
-        } else {
-            val (seen, toSee) = watchlistState.entries.partition { it.watched }
-            PosterMarks(seen = seen.mapTo(mutableSetOf()) { it.key }, saved = toSee.mapTo(mutableSetOf()) { it.key })
-        }
+        val (seen, toSee) = watchlistState.entries.partition { it.watched }
+        PosterMarks(
+            seen = seen.mapTo(mutableSetOf()) { it.key },
+            saved = if (profile.plexMode) emptySet() else toSee.mapTo(mutableSetOf()) { it.key },
+        )
     }
     // Appui long sur une affiche : ajouter ou retirer de la watchlist, comme sur iPhone.
     val shortcuts = remember(watchlistState.entries, watchlist) {

@@ -38,6 +38,11 @@ final class WatchlistModel {
         entries.first { $0.ref == ref }
     }
 
+    /// Les titres marqués « Vu » : Découvrir ne les propose pas (la recherche les garde).
+    var seenRefs: Set<TitleRef> {
+        Set(entries.lazy.filter(\.watched).map(\.ref))
+    }
+
     /// À l'arrivée sur les onglets : la copie locale tout de suite, puis la synchronisation.
     func open() async {
         await finishingEvenIfCancelled {

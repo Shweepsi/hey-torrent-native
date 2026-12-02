@@ -70,12 +70,7 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
                     .aspectRatio(POSTER_ASPECT_RATIO)
                     .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
             )
-            val badge = Modifier.align(Alignment.TopStart).padding(6.dp)
-            when {
-                title.onPlex -> OnPlexBadge(modifier = badge)
-                title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
-                else -> PosterMark(title.key, modifier = badge)
-            }
+            PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
         // défile, une carte à titre court puis une à deux lignes feraient sinon sauter la rangée.
@@ -175,20 +170,40 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
 val LocalWaitingTitles = compositionLocalOf { emptySet<String>() }
 
 /**
- * Titres d'un compte libre (watchlist personnelle, sans demande), par clé
- * ([Title.key]) : [seen] déjà vus (pastille « Vu »), [saved] à voir dans sa
- * watchlist (petit marque-page). Fournies par l'écran principal ; toujours
- * vides en mode Plex, où les pastilles « Sur Plex » et « En attente » parlent.
+ * Titres de la watchlist de la personne, par clé ([Title.key]) : [seen] déjà
+ * vus (pastille « Vu », tous les comptes), [saved] à voir dans sa watchlist
+ * personnelle (petit marque-page ; compte libre seulement, car en mode Plex
+ * « Sur Plex » et « En attente » parlent). Fournies par l'écran principal.
  */
 data class PosterMarks(val seen: Set<String> = emptySet(), val saved: Set<String> = emptySet())
 
 val LocalPosterMarks = compositionLocalOf { PosterMarks() }
 
+/** Les titres que la personne n'a pas marqués « Vu » : Découvrir cache les vus, la recherche les garde. */
+fun List<Title>.unseen(marks: PosterMarks): List<Title> =
+    if (marks.seen.isEmpty()) this else filter { it.key !in marks.seen }
+
 /**
- * Marque discrète d'un compte libre sur l'affiche du titre [key], à poser à la
- * place des pastilles de Plex : « Vu » (icône et texte) s'il est déjà vu, un
- * marque-page s'il est dans sa watchlist, rien sinon. [compact] : icône seule
- * (vignette d'une liste, trop étroite pour le mot).
+ * La pastille de l'affiche de [title], une seule : « Vu » d'abord (la personne
+ * l'a dit), puis « Sur Plex », « En attente », enfin le marque-page d'un
+ * compte libre.
+ */
+@Composable
+fun PosterBadges(title: Title, modifier: Modifier = Modifier) {
+    val marks = LocalPosterMarks.current
+    when {
+        title.key in marks.seen -> SeenBadge(modifier)
+        title.onPlex -> OnPlexBadge(modifier)
+        title.key in LocalWaitingTitles.current -> WaitingBadge(modifier)
+        title.key in marks.saved -> SavedMark(modifier)
+    }
+}
+
+/**
+ * Marque discrète sur l'affiche du titre [key], pour une vignette de liste :
+ * « Vu » (icône seule si [compact], la vignette étant trop étroite pour le
+ * mot) s'il est déjà vu, un marque-page s'il est dans la watchlist
+ * personnelle d'un compte libre, rien sinon.
  */
 @Composable
 fun PosterMark(key: String, modifier: Modifier = Modifier, compact: Boolean = false) {

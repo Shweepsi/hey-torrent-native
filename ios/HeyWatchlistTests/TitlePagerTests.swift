@@ -53,6 +53,24 @@ struct TitlePagerTests {
         #expect(!pager.hasMore)
     }
 
+    @Test func aGridThatHidesTitlesLoadsFromItsLastVisibleOnes() async {
+        let pager = TitlePager()
+        await pager.begin { page in
+            page == 1
+                ? TitleList.sample(Array(1...12), totalPages: 2)
+                : TitleList.sample([13], totalPages: 2)
+        }
+        // Les titres 7 à 12, derniers de la liste, sont cachés : la grille se fie à ses propres derniers titres.
+        let shown = pager.items.filter { $0.ref.id <= 6 }
+        pager.loadMoreIfNeeded(after: shown[0], in: shown)
+        #expect(pager.isLoadingMore)
+        await pager.nextPage?.value
+        // Plus de page à lire : rien ne repart.
+        pager.loadMore()
+        #expect(!pager.isLoadingMore)
+        #expect(!pager.hasMore)
+    }
+
     @Test func pagingResumesAfterThePageTheCoreReallyReturned() async {
         let pager = TitlePager()
         let asked = Recorder()

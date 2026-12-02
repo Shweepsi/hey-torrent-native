@@ -78,14 +78,15 @@ struct RemoteImage: View {
 }
 
 /// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
-/// seule une pastille (« Sur Plex », « En attente », « Vu »), sur son fond
-/// sombre opaque, ou le petit marque-page d'un titre de la watchlist.
+/// seule une pastille (« Vu », « Sur Plex », « En attente », dans cet ordre), sur
+/// son fond sombre opaque, ou le petit marque-page d'un titre de la watchlist
+/// personnelle d'un compte libre.
 struct PosterView: View {
     let url: URL?
     var onPlex = false
     /// Titre demandé, pas encore disponible.
     var waiting = false
-    /// Compte libre : titre déjà vu, ou dans sa watchlist.
+    /// Titre déjà vu (tous les comptes), ou dans la watchlist d'un compte libre.
     var mark: PosterMark?
     /// La marque en icône seule (vignette d'une liste, trop étroite pour le mot).
     var compactMark = false
@@ -99,22 +100,32 @@ struct PosterView: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
             .overlay(alignment: .topLeading) {
-                if onPlex {
+                // « Vu » d'abord : la personne l'a dit.
+                if mark == .seen {
+                    markBadge
+                } else if onPlex {
                     OnPlexBadge().padding(6)
                 } else if waiting {
                     PosterBadge(text: "badge.waiting", systemImage: "clock").padding(6)
-                } else if let mark {
-                    PosterMarkView(mark: mark, compact: compactMark).padding(compactMark ? 4 : 6)
+                } else {
+                    markBadge
                 }
             }
             .accessibilityHidden(true)
     }
+
+    @ViewBuilder
+    private var markBadge: some View {
+        if let mark {
+            PosterMarkView(mark: mark, compact: compactMark).padding(compactMark ? 4 : 6)
+        }
+    }
 }
 
-/// Ce qu'un compte libre (watchlist personnelle, sans demande) voit sur
-/// l'affiche d'un titre : « Vu » s'il est déjà vu, un marque-page s'il est
-/// dans sa watchlist. Jamais en mode Plex, où « Sur Plex » et « En attente »
-/// parlent.
+/// Ce que la personne voit sur l'affiche d'un titre de sa watchlist : « Vu »
+/// s'il est déjà vu (tous les comptes), un marque-page s'il est dans sa
+/// watchlist personnelle (compte libre seulement : en mode Plex, « Sur Plex » et
+/// « En attente » parlent).
 enum PosterMark: Equatable {
     case seen
     case saved
@@ -165,11 +176,21 @@ extension Title {
         return state == .requested || state == .inProgress
     }
 
-    /// Compte libre : la marque de ce titre, d'après sa watchlist personnelle.
+    /// La marque de ce titre, d'après la watchlist : vu, ou (compte libre) à voir.
     @MainActor
     func posterMark(in watchlist: WatchlistModel?) -> PosterMark? {
-        guard let watchlist, !watchlist.plexMode, let entry = watchlist.entry(for: ref) else { return nil }
-        return entry.watched ? .seen : .saved
+        guard let watchlist, let entry = watchlist.entry(for: ref) else { return nil }
+        if entry.watched { return .seen }
+        return watchlist.plexMode ? nil : .saved
+    }
+}
+
+extension [Title] {
+    /// Sans les titres marqués « Vu » : Découvrir ne les propose pas, la recherche les garde.
+    @MainActor
+    func unseen(in watchlist: WatchlistModel?) -> [Title] {
+        guard let seen = watchlist?.seenRefs, !seen.isEmpty else { return self }
+        return filter { !seen.contains($0.ref) }
     }
 }
 
@@ -278,7 +299,8 @@ struct PosterCard: View {
         }
         // L'affiche est muette pour VoiceOver : la pastille se dit ici.
         .accessibilityValue(
-            title.onPlex ? Text("badge.onPlex")
+            mark == .seen ? Text("badge.seen")
+                : title.onPlex ? Text("badge.onPlex")
                 : waiting ? Text("badge.waiting")
                 : mark.map { Text($0.spokenLabel) } ?? Text(verbatim: "")
         )

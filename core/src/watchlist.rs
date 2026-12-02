@@ -1,8 +1,9 @@
 //! Watchlist et demandes (`/v1/watchlist`). Pour un compte en mode Plex,
 //! ajouter un titre crée sa demande (ou rattache à la demande existante) sur
 //! le Worker ; pour un compte libre, la watchlist est personnelle, sans
-//! demande (état `None`), et un titre peut y être marqué « Vu » : il passe
-//! dans les « Déjà vus », après les titres à voir.
+//! demande (état `None`). Dans les deux modes, un titre peut être marqué
+//! « Vu » : il passe dans les « Déjà vus », après les titres à voir, sans
+//! demande (état `None`).
 //!
 //! D1 est la source de vérité. Le téléphone en garde une copie dans SQLite et
 //! une **file d'attente** des changements pas encore reçus par le serveur : un
@@ -92,13 +93,14 @@ pub struct WatchlistItem {
     /// Date d'ajout, en secondes Unix.
     pub added_at: i64,
     /// État de la demande ; `None` : pas de demande (compte libre, watchlist
-    /// personnelle), ou ajout pas encore reçu par le serveur d'un compte libre.
+    /// personnelle ; ou titre « Vu », dans les deux modes), ou ajout pas encore
+    /// reçu par le serveur d'un compte libre.
     pub status: Option<RequestStatus>,
     /// Motif d'un refus, écrit par l'administrateur (donnée, pas un texte de l'app).
     pub refusal_reason: Option<String>,
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
     pub pending: bool,
-    /// Compte libre : marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
+    /// Marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
     pub watched_at: Option<i64>,
 }
 
@@ -232,11 +234,12 @@ impl Watchlist {
         Ok(self.local_snapshot(store).await)
     }
 
-    /// Compte libre : marque le titre « Vu » (il passe dans les « Déjà vus »,
-    /// ajouté s'il n'était pas dans la watchlist), ou le remet à voir. Les
-    /// saisons choisies restent. Mis en file et rendu aussitôt, comme
-    /// [`Watchlist::add`] ; le serveur peut encore refuser (titre inconnu,
-    /// compte en mode Plex) à la synchronisation.
+    /// Marque le titre « Vu » (il passe dans les « Déjà vus », ajouté s'il
+    /// n'était pas dans la watchlist), ou le remet à voir. Les saisons choisies
+    /// restent. En mode Plex, un titre vu quitte sa demande (qui disparaît si
+    /// personne d'autre ne l'attend) et, remis à voir, sa demande est refaite.
+    /// Mis en file et rendu aussitôt, comme [`Watchlist::add`] ; le serveur
+    /// peut encore refuser (titre inconnu) à la synchronisation.
     pub async fn set_watched(
         &self,
         title: TitleSummary,
@@ -495,7 +498,7 @@ struct Draft {
     year: Option<u32>,
     poster_url: Option<String>,
     seasons: Option<Vec<u32>>,
-    /// « Vu » (compte libre) ; faux : à voir.
+    /// « Vu » ; faux : à voir.
     watched: bool,
 }
 
@@ -811,6 +814,13 @@ impl Store {
                     item.watched_at = draft
                         .watched
                         .then(|| item.watched_at.unwrap_or(queued.queued_at));
+                    // Vu : plus de demande. À voir : en mode Plex, la demande est
+                    // (re)faite, comme pour tout ajout.
+                    item.status = if draft.watched {
+                        None
+                    } else {
+                        item.status.or(new_status)
+                    };
                 }
             }
         }

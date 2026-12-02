@@ -234,6 +234,21 @@ describe("vider la file", () => {
   });
 });
 
+describe("vider la file et titres « Vu »", () => {
+  it("garde les titres « Vu » des comptes en mode Plex", async () => {
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, title, added_at, updated_at, watched_at)
+       VALUES (?, 'movie', 27205, 'Inception', ?, ?, ?)`,
+    )
+      .bind(member.user.id, NOW, NOW, NOW)
+      .run();
+    const response = await call("POST", "/v1/admin/requests/clear", { confirm: true }, admin.access_token);
+    expect(await response.json()).toEqual({ requests: 2, people: 2 });
+    const left = await env.DB.prepare("SELECT user_id, tmdb_id FROM watchlist_items").all<{ user_id: string; tmdb_id: number }>();
+    expect(left.results).toEqual([{ user_id: member.user.id, tmdb_id: 27205 }]);
+  });
+});
+
 describe("réglages chiffrés", () => {
   const settings = JSON.stringify({ sources: [{ id: "a", name: "Maison", url: "https://indexer.test/1/api", api_key: "secret-key" }] });
 

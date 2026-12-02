@@ -112,12 +112,17 @@ struct WatchlistModelTests {
         #expect(Title.sample(603).posterMark(in: nil) == nil)
     }
 
-    @Test func aPlexAccountHasNoMarkOnItsPosters() async {
+    @Test func aPlexAccountOnlyMarksTheTitlesItHasSeen() async {
         let client = FakeWatchlistClient()
-        await client.set(stored: [.sample(603)])
+        await client.set(stored: [
+            .sample(603),
+            .sample(604, state: nil, watchedAt: Date(timeIntervalSince1970: 1_800_000_100)),
+        ])
         let model = WatchlistModel(client: client, plexMode: true)
         await model.open()
+        // Une demande n'a pas de marque (« Sur Plex » et « En attente » parlent), un titre vu si.
         #expect(Title.sample(603).posterMark(in: model) == nil)
+        #expect(Title.sample(604).posterMark(in: model) == .seen)
     }
 
     @Test func aFailedRefreshKeepsWhatIsShown() async {

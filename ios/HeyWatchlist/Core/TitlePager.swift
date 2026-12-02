@@ -79,11 +79,16 @@ final class TitlePager {
     }
 
     /// À appeler quand une affiche apparaît : charge la page suivante si c'est
-    /// l'une des dernières.
-    func loadMoreIfNeeded(after title: Title) {
-        guard phase == .loaded, hasMore, !isLoadingMore, moreFailure == nil,
-              items.suffix(Self.prefetchMargin).contains(where: { $0.ref == title.ref })
-        else { return }
+    /// l'une des dernières. `shown` : les titres que la grille montre, quand elle en
+    /// cache (ses dernières affiches ne sont pas celles de la liste) ; par défaut, la liste.
+    func loadMoreIfNeeded(after title: Title, in shown: [Title]? = nil) {
+        guard (shown ?? items).suffix(Self.prefetchMargin).contains(where: { $0.ref == title.ref }) else { return }
+        loadMore()
+    }
+
+    /// Charge la page suivante, s'il y en a une et qu'aucune n'est en route.
+    func loadMore() {
+        guard phase == .loaded, hasMore, !isLoadingMore, moreFailure == nil else { return }
         requestNextPage()
     }
 

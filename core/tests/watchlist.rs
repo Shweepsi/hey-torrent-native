@@ -285,6 +285,74 @@ async fn marking_a_title_watched_keeps_its_seasons_and_moves_it_last() {
 }
 
 #[tokio::test]
+async fn in_plex_mode_a_watched_title_leaves_its_request_and_comes_back_requested() {
+    let server = MockServer::start().await;
+    // Le compte des tests est en mode Plex.
+    let (account, _) = signed_in(&server).await;
+    let mut matrix = wire_item("movie", 603, "Matrix", "in_progress", json!(null));
+    mount_list(&server, vec![matrix.clone()]).await;
+    let watchlist = Watchlist::new(account, None);
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::InProgress));
+
+    // « Vu » : plus de demande, aussitôt, avant tout envoi.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items[0].status, None);
+    assert!(snapshot.items[0].watched_at.is_some() && snapshot.items[0].pending);
+
+    // Un titre absent de la watchlist, marqué « Vu » : pas de demande non plus.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 438_631, "Dune"), true)
+        .await
+        .unwrap();
+    let dune = snapshot.items.iter().find(|i| i.tmdb_id == 438_631).unwrap();
+    assert_eq!(dune.status, None);
+
+    // Remis à voir avant l'envoi : la demande du serveur est toujours là.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), false)
+        .await
+        .unwrap();
+    let matrix_now = snapshot.items.iter().find(|i| i.tmdb_id == 603).unwrap();
+    assert_eq!(matrix_now.status, Some(RequestStatus::InProgress));
+    assert_eq!(matrix_now.watched_at, None);
+
+    // Le serveur garde le titre vu, sans demande.
+    server.reset().await;
+    matrix["status"] = json!("saved");
+    matrix["watched_at"] = json!(1_800_000_100);
+    Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": matrix })))
+        .mount(&server)
+        .await;
+    mount_list(&server, vec![matrix.clone()]).await;
+    watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
+        .await
+        .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert_eq!(
+        snapshot
+            .items
+            .iter()
+            .map(|i| (i.tmdb_id, i.status, i.watched_at.is_some()))
+            .collect::<Vec<_>>(),
+        vec![(603, None, true)]
+    );
+
+    // Remis à voir : la demande est refaite, comme pour tout ajout.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), false)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::Requested));
+    assert_eq!(snapshot.items[0].watched_at, None);
+}
+
+#[tokio::test]
 async fn a_change_made_offline_shows_at_once_and_waits() {
     let server = MockServer::start().await;
     let (_, store) = signed_in(&server).await;

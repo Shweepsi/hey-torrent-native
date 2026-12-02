@@ -75,23 +75,22 @@ import app.heywatchlist.ui.components.HeySearchEntry
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
+import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.LocalSkeletonPulse
-import app.heywatchlist.ui.components.LocalWaitingTitles
-import app.heywatchlist.ui.components.OnPlexBadge
 import app.heywatchlist.ui.components.OnScrim
-import app.heywatchlist.ui.components.PosterMark
+import app.heywatchlist.ui.components.PosterBadges
 import app.heywatchlist.ui.components.Scrim
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TitleCardSkeleton
-import app.heywatchlist.ui.components.WaitingBadge
 import app.heywatchlist.ui.components.barsPadding
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.statusBarHeight
 import app.heywatchlist.ui.components.underBars
+import app.heywatchlist.ui.components.unseen
 import app.heywatchlist.ui.theme.HeyTheme
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -210,13 +209,26 @@ private fun DiscoverList(
     onOpenGenre: (Genre) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val trending = state.shelf(Shelf.TrendingWeek)
+    // Les titres déjà vus ne sont pas proposés : ils restent trouvables par la recherche.
+    val marks = LocalPosterMarks.current
+    val shelfStates = remember(state.shelves, marks) {
+        DiscoverShelves.associateWith { shelf ->
+            when (val shelfState = state.shelf(shelf)) {
+                is ShelfState.Loaded -> shelfState.copy(titles = shelfState.titles.unseen(marks))
+                else -> shelfState
+            }
+        }
+    }
+    val personalTitles = remember(state.personal, marks) {
+        PersonalRow.entries.associateWith { state.personal[it].orEmpty().unseen(marks) }
+    }
+    val trending = shelfStates.getValue(Shelf.TrendingWeek)
     val heroes = remember(trending) {
         (trending as? ShelfState.Loaded)?.titles.orEmpty().filter { it.backdropUrl != null }.take(HERO_COUNT)
     }
-    // Une rangée lue mais vide (rien de lisible) disparaît au lieu d'afficher un titre sans rien dessous.
-    val personal = PersonalRow.entries.filter { !state.personal[it].isNullOrEmpty() }
-    val shelves = DiscoverShelves.filter { (state.shelf(it) as? ShelfState.Loaded)?.titles?.isEmpty() != true }
+    // Une rangée lue mais vide (rien de lisible, ou tout vu) disparaît au lieu d'afficher un titre sans rien dessous.
+    val personal = PersonalRow.entries.filter { personalTitles.getValue(it).isNotEmpty() }
+    val shelves = DiscoverShelves.filter { (shelfStates.getValue(it) as? ShelfState.Loaded)?.titles?.isEmpty() != true }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -245,7 +257,7 @@ private fun DiscoverList(
         items(personal, key = { it.name }) { row ->
             ShelfRow(
                 heading = stringResource(personalTitleRes(row, state.chosenByAssistant)),
-                state = ShelfState.Loaded(state.personal[row].orEmpty(), stale = false),
+                state = ShelfState.Loaded(personalTitles.getValue(row), stale = false),
                 onOpen = onOpenTitle,
                 onRetry = {},
                 caption = ::mixedCaption,
@@ -254,7 +266,7 @@ private fun DiscoverList(
         items(shelves, key = { it.name }) { shelf ->
             ShelfRow(
                 heading = stringResource(shelfTitleRes(shelf)),
-                state = state.shelf(shelf),
+                state = shelfStates.getValue(shelf),
                 onOpen = onOpenTitle,
                 onRetry = { onRetryShelf(shelf) },
                 caption = { title, kind -> shelfCaption(shelf, title, kind) },
@@ -373,12 +385,7 @@ private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier =
             }
         }
         // Mêmes pastilles que sur les affiches.
-        val badge = Modifier.align(Alignment.TopStart).padding(12.dp)
-        when {
-            title.onPlex -> OnPlexBadge(modifier = badge)
-            title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
-            else -> PosterMark(title.key, modifier = badge)
-        }
+        PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(12.dp))
         // Reflet du verre sur le bord de la carte, par-dessus l'image.
         Box(modifier = Modifier.matchParentSize().border(1.dp, HeroEdge, shape))
     }

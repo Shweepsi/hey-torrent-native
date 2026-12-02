@@ -7,13 +7,20 @@ struct TitleGrid: View {
     let context: String
     let zoom: Namespace.ID
 
+    @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
+
     var body: some View {
+        // Les titres déjà vus ne sont pas proposés ; la page suivante vient quand même.
+        let shown = pager.items.unseen(in: watchlist)
         VStack(spacing: 20) {
             LazyVGrid(columns: TitleGrid.columns, alignment: .leading, spacing: 20) {
-                ForEach(pager.items) { title in
+                ForEach(shown) { title in
                     PosterCard(title: title, context: context, zoom: zoom)
-                        .onAppear { pager.loadMoreIfNeeded(after: title) }
+                        .onAppear { pager.loadMoreIfNeeded(after: title, in: shown) }
                 }
+            }
+            if shown.isEmpty {
+                Color.clear.frame(height: 1).onAppear { pager.loadMore() }
             }
             if pager.isLoadingMore {
                 ProgressView()
@@ -112,7 +119,9 @@ private struct TitleRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(
-            title.onPlex ? Text("badge.onPlex") : mark.map { Text($0.spokenLabel) } ?? Text(verbatim: "")
+            mark == .seen ? Text("badge.seen")
+                : title.onPlex ? Text("badge.onPlex")
+                : mark.map { Text($0.spokenLabel) } ?? Text(verbatim: "")
         )
     }
 }
