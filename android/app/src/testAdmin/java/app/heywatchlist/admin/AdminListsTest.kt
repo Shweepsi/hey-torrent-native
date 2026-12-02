@@ -87,9 +87,9 @@ class AdminListsTest {
     fun `le suivi range les téléchargements en cours puis terminés`() {
         val state = DownloadsUiState(
             downloads = listOf(
-                download("fini-ancien", DownloadState.COMPLETED).copy(addedAt = 1L),
+                download("fini-ancien", DownloadState.COMPLETED).copy(completedAt = 1L),
                 download("pause", DownloadState.PAUSED),
-                download("fini-recent", DownloadState.COMPLETED).copy(addedAt = 2L),
+                download("fini-recent", DownloadState.COMPLETED).copy(completedAt = 2L),
                 download("actif", DownloadState.DOWNLOADING),
                 download("erreur", DownloadState.ERROR),
             ),
