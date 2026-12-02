@@ -102,6 +102,13 @@ jobs:
         working-directory: android
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest assembleAdminDebug --stacktrace
 
+      # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
+      # tests ; Gradle ne les lance pas avec ceux de l'app. Ici plutôt que dans
+      # le contrôle R8, le job le plus long d'une PR.
+      - name: Tests de buildSrc
+        working-directory: android
+        run: ./gradlew -p buildSrc test --stacktrace
+
       - name: Publier les rapports de tests (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -110,6 +117,8 @@ jobs:
           path: |
             android/app/build/reports/tests
             android/app/build/test-results
+            android/buildSrc/build/reports/tests
+            android/buildSrc/build/test-results
           if-no-files-found: ignore
           retention-days: 7
 
@@ -132,27 +141,9 @@ jobs:
         with:
           rust-cache-key: android-release
 
-      # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
-      # tests ; Gradle ne les lance pas avec ceux de l'app. Ici, le job le plus
-      # court des deux.
-      - name: Tests de buildSrc
-        working-directory: android
-        run: ./gradlew -p buildSrc test --stacktrace
-
       - name: Vérifier la release de l'édition publique (R8)
         working-directory: android
         run: ./gradlew assemblePublicRelease --stacktrace
-
-      - name: Publier les rapports de tests (en cas d'échec)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-rapports-buildsrc
-          path: |
-            android/buildSrc/build/reports/tests
-            android/buildSrc/build/test-results
-          if-no-files-found: ignore
-          retention-days: 7
 
   # Captures des écrans (données et images inventées), rendues sur la JVM par
   # Robolectric : de quoi juger l'interface sans installer l'app. Artefact
