@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -95,7 +96,8 @@ class DesignGuard {
     fun movieOnPlexIsNotRequested() {
         showDetail(entries = emptyList(), shown = SampleData.movieOnPlexDetail)
         rule.onAllNodesWithText("Ajouter").assertCountEquals(0)
-        val notice = rule.onNodeWithText("Sur Plex").getBoundsInRoot()
+        // La première : les titres similaires sur Plex portent aussi la pastille, plus bas.
+        val notice = rule.onAllNodesWithText("Sur Plex").onFirst().getBoundsInRoot()
         val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
         assertTrue("bande-annonce sous l'encart", trailer.top >= notice.bottom)
     }
