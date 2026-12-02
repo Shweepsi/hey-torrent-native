@@ -143,7 +143,8 @@ private fun Services(services: List<ServiceHealth>, qbit: ServiceHealth?) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val service = health?.service ?: MonitoredService.QBITTORRENT
-                serviceIcon(service)?.let { IconBadge(it) } ?: AiBadge()
+                val icon = serviceIcon(service)
+                if (icon != null) IconBadge(icon) else AiBadge()
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     HeyText(text = serviceName(service), style = HeyTheme.typography.label, maxLines = 1)
                     health?.let { serviceDetail(it) }?.let {
