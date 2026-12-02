@@ -106,8 +106,8 @@ enum class Tab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
  * par-dessus en plein écran. Découvrir garde ses données (son ViewModel vit avec
  * l'activité) et sa position de défilement (états sauvegardés par onglet) quand
  * on change d'onglet ou qu'on ouvre une fiche. Ces ViewModels sont rangés par
- * compte (et Découvrir aussi par mode Plex) : un autre compte sur le même
- * téléphone, ou une association, repart d'écrans neufs, sans rien du précédent.
+ * compte et par mode ([AccountScope]) : un autre compte sur le même téléphone,
+ * ou une association, repart d'écrans neufs, sans rien du précédent.
  *
  * Transitions sans clignotement : l'écran du dessus est toujours opaque, et
  * celui du dessous reste affiché tant qu'il bouge. À l'ouverture, le nouvel
@@ -127,12 +127,14 @@ fun MainScreen(
     var tab by rememberSaveable { mutableStateOf(Tab.Discover) }
     val savedStates = rememberSaveableStateHolder()
     val profile = state.profile
-    val navigator: DiscoverNavigator = viewModel(key = "navigator-${profile.id}", factory = DiscoverNavigator.Factory)
+    val accountScope: AccountScope = viewModel()
+    val owner = remember(accountScope, profile.id, profile.plexMode) { accountScope.owner("${profile.id}-${profile.plexMode}") }
+    val navigator: DiscoverNavigator = viewModel(viewModelStoreOwner = owner, factory = DiscoverNavigator.Factory)
     val discoverFactory = remember(catalog) { DiscoverViewModel.factory(catalog) }
-    val discover: DiscoverViewModel = viewModel(key = "discover-${profile.id}-${profile.plexMode}", factory = discoverFactory)
+    val discover: DiscoverViewModel = viewModel(viewModelStoreOwner = owner, factory = discoverFactory)
     // Partagée par l'onglet et les fiches : un ajout se voit partout.
     val watchlist: WatchlistViewModel = viewModel(
-        key = "watchlist-${profile.id}",
+        viewModelStoreOwner = owner,
         factory = remember(watchlistGateway) { WatchlistViewModel.factory(watchlistGateway) },
     )
     val stack by navigator.stack.collectAsStateWithLifecycle()

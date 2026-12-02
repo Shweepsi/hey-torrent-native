@@ -21,8 +21,8 @@ récentes sont en tête.
 - **Contact** (adresse `PRIVACY_CONTACT`, donnée par `/v1/config`) : bouton
   « Nous contacter » dans les Réglages, « Nous écrire » sur l'écran du compte
   suspendu, envoi du rapport de plantage par e-mail (Android).
-- Accès (APK admin) : recherche d'un compte par nom ou adresse
-  (`GET /v1/admin/members?q=`).
+- Accès (APK admin) : recherche d'un compte par nom ou adresse, sans tenir
+  compte de la casse ni des accents (`GET /v1/admin/members?q=`).
 - Migration `0014_remise_a_zero.sql` : **remise à zéro** avant l'ouverture au
   public. Tous les comptes sauf l'administrateur, toutes les watchlists et
   demandes sont effacés ; les réglages de l'administrateur restent. Le cercle
@@ -44,8 +44,10 @@ récentes sont en tête.
   l'état « Demandé » : la bibliothèque Plex et les ajouts récents étaient
   gardés par appareil et restaient après un changement de compte, et l'app
   supposait un compte en mode Plex tant que le profil n'était pas lu.
-- Changer de compte ou de mode recrée les écrans (Découvrir, watchlist) : plus
-  rien de l'ancien compte ne reste affiché.
+- Changer de compte ou de mode recrée les écrans (Découvrir, watchlist, fiches
+  ouvertes) : plus rien de l'ancien compte ne reste affiché ni en mémoire.
+- Une coupure de réseau ne fait plus disparaître l'écran de mise à jour ni les
+  boutons de contact : le cœur garde les derniers réglages lus.
 
 ### Supprimé
 

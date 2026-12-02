@@ -352,6 +352,14 @@ describe("accès des comptes", () => {
     expect(await search("%")).toEqual([]);
     expect(await search("Lina")).toContain("zoe.martin@example.com");
     expect((await search("")).length).toBeGreaterThan(2);
+    // Ni la casse ni les accents ne comptent, même hors ASCII.
+    await env.DB.prepare("UPDATE users SET display_name = 'Élodie' WHERE id = ?").bind(found.user.id).run();
+    expect(await search("élodie")).toEqual(["zoe.martin@example.com"]);
+    expect(await search("ELODIE")).toEqual(["zoe.martin@example.com"]);
+    expect(await search("élodie")).toEqual(await search("Elodie"));
+    expect(await search("*")).toEqual([]);
+    // Recherche longue : pas de motif LIKE ou GLOB, limités à 50 octets sur D1.
+    expect(await search("é".repeat(100))).toEqual([]);
     expect(found.user.plex_mode).toBe(false);
   });
 

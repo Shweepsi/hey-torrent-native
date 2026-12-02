@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.heywatchlist.appServices
@@ -51,6 +52,11 @@ fun AppRoot(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val service by viewModel.service.collectAsStateWithLifecycle()
+    // Version minimale et contact : relus à chaque arrivée dans l'app, quel que soit l'écran.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.readService()
+        onPauseOrDispose { }
+    }
     val animations = rememberAnimationsEnabled()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -512,10 +512,32 @@ function splitList(value: string | null): string[] {
   return value ? value.split(",").filter((item) => item.length > 0) : [];
 }
 
-/** Recherche dans `GET /v1/admin/members?q=` : motif `LIKE`, jokers échappés. */
-function memberPattern(request: Request): string {
-  const query = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, MAX_MEMBER_QUERY);
-  return query === "" ? "" : `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** Lettres accentuées du français, ramenées à leur lettre de base pour la recherche. */
+const FOLDED: ReadonlyArray<readonly [string, string]> = [
+  ..."àâäÀÂÄ".split("").map((c) => [c, "a"] as const),
+  ..."çÇ".split("").map((c) => [c, "c"] as const),
+  ..."éèêëÉÈÊË".split("").map((c) => [c, "e"] as const),
+  ..."îïÎÏ".split("").map((c) => [c, "i"] as const),
+  ..."ôöÔÖ".split("").map((c) => [c, "o"] as const),
+  ..."ùûüÙÛÜ".split("").map((c) => [c, "u"] as const),
+  ..."ÿŸ".split("").map((c) => [c, "y"] as const),
+  ..."œŒ".split("").map((c) => [c, "oe"] as const),
+];
+
+/**
+ * Expression SQL : `column` en minuscules ASCII, accents du français retirés.
+ * `lower()` de SQLite ne replie que l'ASCII (« élodie » ne trouvait pas
+ * « Élodie ») ; `LIKE` et `GLOB` sont limités à 50 octets de motif sur D1.
+ */
+function foldedSql(column: string): string {
+  return FOLDED.reduce((sql, [from, to]) => `replace(${sql}, '${from}', '${to}')`, `lower(${column})`);
+}
+
+/** La recherche `q`, repliée exactement comme [foldedSql] ; vide : pas de recherche. */
+function memberQuery(raw: string): string {
+  const query = raw.trim().normalize("NFC").slice(0, MAX_MEMBER_QUERY);
+  const lower = query.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return FOLDED.reduce((text, [from, to]) => text.split(from).join(to), lower);
 }
 
 /**
@@ -527,7 +549,7 @@ function memberPattern(request: Request): string {
  */
 async function listMembers(request: Request, env: Env, now: number): Promise<Response> {
   await requireAdmin(request, env, now);
-  const pattern = memberPattern(request);
+  const query = memberQuery(new URL(request.url).searchParams.get("q") ?? "");
   const rows = await env.DB.prepare(
     `SELECT u.id, u.role, u.display_name, u.status, u.plex_mode, u.created_at, u.status_changed_at,
        u.plex_account_id, u.plex_account_name, u.ai_consent_at,
@@ -545,12 +567,12 @@ async function listMembers(request: Request, env: Env, now: number): Promise<Res
         WHERE w.user_id = u.id AND w.deleted_at IS NULL AND r.status IN ('requested', 'in_progress')) AS waiting_count,
        (SELECT p.generated_at FROM picks p WHERE p.user_id = u.id) AS picks_at
      FROM users u
-     WHERE ?1 = '' OR u.display_name LIKE ?1 ESCAPE '\\'
-       OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.email LIKE ?1 ESCAPE '\\')
+     WHERE ?1 = '' OR instr(${foldedSql("u.display_name")}, ?1) > 0
+       OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND instr(${foldedSql("i.email")}, ?1) > 0)
      ORDER BY (u.role = 'admin') DESC, u.plex_mode DESC, u.created_at DESC
      LIMIT ${MAX_MEMBERS}`,
   )
-    .bind(pattern)
+    .bind(query)
     .all<MemberQueryRow>();
   const members: MemberRow[] = rows.results.map(({ providers, platforms, ai_consent_at, plex_mode, ...row }) => ({
     ...row,

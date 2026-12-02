@@ -571,6 +571,31 @@ async fn service_info_never_fails() {
     assert!(!offline.service_info().await.update_required);
 }
 
+#[tokio::test]
+async fn a_failed_read_keeps_the_last_service_info() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/config"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "min_app_version": "999.0.0",
+            "contact_email": "contact@exemple.fr",
+        })))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    let account = Account::new(server.uri(), Arc::new(MemoryStore::default())).unwrap();
+    let first = account.service_info().await;
+    assert!(first.update_required);
+
+    // Plus de réponse lisible : on garde ce qu'on savait.
+    Mock::given(method("GET"))
+        .and(path("/v1/config"))
+        .respond_with(ResponseTemplate::new(503).set_body_json(json!({ "error": "internal" })))
+        .mount(&server)
+        .await;
+    assert_eq!(account.service_info().await, first);
+}
+
 #[test]
 fn nonces_are_random_and_hashed_for_apple() {
     let a = heywatchlist_core::new_sign_in_nonce().unwrap();

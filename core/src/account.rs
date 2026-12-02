@@ -254,6 +254,8 @@ pub struct Account {
     http: reqwest::Client,
     store: Arc<dyn SessionStore>,
     session: Mutex<Option<Session>>,
+    /// Derniers réglages publics lus : un échec de lecture ne les efface pas.
+    service: Mutex<Option<ServiceInfo>>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -284,6 +286,7 @@ impl Account {
             http,
             store,
             session: Mutex::new(session),
+            service: Mutex::new(None),
         }))
     }
 
@@ -307,26 +310,31 @@ impl Account {
         })
     }
 
-    /// Réglages publics du service. Jamais d'échec : sans réponse lisible,
-    /// aucune mise à jour exigée et aucune adresse de contact.
+    /// Réglages publics du service. Jamais d'échec : sans réponse lisible, les
+    /// derniers lus pendant ce lancement (une coupure de réseau ne rouvre pas
+    /// l'app à une version refusée et n'efface pas le contact) ; sinon aucune
+    /// mise à jour exigée et aucune adresse de contact.
     pub async fn service_info(&self) -> ServiceInfo {
         let config = match self.http.get(self.base.join("/v1/config")).send().await {
             Ok(response) => api::read::<ConfigResponse>(response).await.ok(),
             Err(_) => None,
         };
+        let mut last = self.service.lock().await;
         let Some(config) = config else {
-            return ServiceInfo {
+            return last.clone().unwrap_or(ServiceInfo {
                 update_required: false,
                 contact_email: None,
-            };
+            });
         };
-        ServiceInfo {
+        let info = ServiceInfo {
             update_required: config
                 .min_app_version
                 .as_deref()
                 .is_some_and(|minimum| older_than(env!("CARGO_PKG_VERSION"), minimum)),
             contact_email: plausible_email(config.contact_email.as_deref()),
-        }
+        };
+        *last = Some(info.clone());
+        info
     }
 
     /// Affiches en tendance (adresses d'images TMDB), pour le décor de l'écran

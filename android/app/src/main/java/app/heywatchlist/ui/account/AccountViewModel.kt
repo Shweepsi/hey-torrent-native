@@ -50,12 +50,15 @@ class AccountViewModel(
 
     init {
         viewModelScope.launch { start() }
-        viewModelScope.launch { readService() }
         viewModelScope.launch { sessionExpired.collect { returnToWelcome() } }
     }
 
-    private suspend fun readService() {
-        _service.value = gateway.serviceInfo()
+    /**
+     * Relit la version minimale et le contact, à chaque arrivée dans l'app et
+     * quel que soit l'écran. Sans réponse, le cœur rend les derniers lus.
+     */
+    fun readService() {
+        viewModelScope.launch { _service.value = gateway.serviceInfo() }
     }
 
     private suspend fun start() {
@@ -88,10 +91,9 @@ class AccountViewModel(
     /**
      * Retour dans l'app : le profil est relu, pour voir ce que l'administrateur
      * a changé entre-temps (association, compte Plex relié, et donc la demande
-     * d'accord), ainsi que la version minimale.
+     * d'accord).
      */
     fun refreshProfile() {
-        viewModelScope.launch { readService() }
         if (_uiState.value !is AccountUiState.SignedIn) return
         viewModelScope.launch { refresh() }
     }

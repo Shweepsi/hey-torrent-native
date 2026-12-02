@@ -63,7 +63,7 @@ describe("routes publiques", () => {
     const { PRIVACY_CONTACT: _contact, ...withoutContact } = env;
     const unusable: [string, Cloudflare.Env][] = [
       ["absent", withoutContact],
-      ...["", "Le responsable, par courrier", "a b@example.org"].map((value): [string, Cloudflare.Env] => [
+      ...["", "Le responsable, par courrier", "a b@example.org", "admin@localhost", "a@.example.org", "a@example."].map((value): [string, Cloudflare.Env] => [
         value,
         { ...env, PRIVACY_CONTACT: value },
       ]),

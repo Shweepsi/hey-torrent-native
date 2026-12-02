@@ -45,7 +45,10 @@ fun CrashReportPanel(report: String, contactEmail: String?, onDismiss: () -> Uni
         GlassSurface(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HeyText(text = stringResource(R.string.crash_title), style = HeyTheme.typography.title)
-                HeyText(text = stringResource(R.string.crash_body), color = colors.onBackgroundMuted)
+                HeyText(
+                    text = stringResource(if (contactEmail != null) R.string.crash_body else R.string.crash_body_no_contact),
+                    color = colors.onBackgroundMuted,
+                )
                 HeyText(
                     text = report,
                     style = HeyTheme.typography.caption.copy(fontFamily = FontFamily.Monospace),

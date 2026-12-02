@@ -180,12 +180,13 @@ class AccountViewModelTest {
         // Rien d'imposé tant que le serveur n'a pas répondu.
         assertEquals(ServiceInfo(), viewModel.service.value)
         gateway.service = { ServiceInfo(updateRequired = true, contactEmail = "contact@example.org") }
+        viewModel.readService()
         advanceUntilIdle()
         assertEquals(ServiceInfo(updateRequired = true, contactEmail = "contact@example.org"), viewModel.service.value)
 
-        // Relu au retour dans l'app, même sans compte.
+        // Relu à chaque arrivée dans l'app, même sans compte.
         gateway.service = { ServiceInfo() }
-        viewModel.refreshProfile()
+        viewModel.readService()
         advanceUntilIdle()
         assertEquals(ServiceInfo(), viewModel.service.value)
     }

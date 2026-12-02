@@ -226,6 +226,7 @@
 
     <string name="crash_title">L’app s’est arrêtée la dernière fois</string>
     <string name="crash_body">Envoyez-nous ce rapport : il aide à corriger le problème. Rien n’est envoyé sans vous.</string>
+    <string name="crash_body_no_contact">Copiez ce rapport si vous voulez le transmettre : il aide à corriger le problème. Rien n’est envoyé sans vous.</string>
     <string name="crash_send">Envoyer par e-mail</string>
     <string name="crash_subject">HeyWatchlist : rapport de plantage</string>
     <string name="crash_copy">Copier le rapport</string>
