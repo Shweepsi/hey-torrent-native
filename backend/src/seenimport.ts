@@ -1,0 +1,74 @@
+/**
+ * Import de l'historique Plex en « Vu » (2026-12-02), pour les comptes en mode
+ * Plex dont l'administrateur a relié un compte Plex (`history.ts`).
+ *
+ * Passage horaire : parmi les titres « vus en entier » de `plex_history`
+ * (`seen_all` : un film de l'historique, une série dont tous les épisodes
+ * présents sur Plex sont lus), ceux que la watchlist du compte ne dit pas déjà
+ * « Vu » passent en « Vu » (`importSeen`), avec la date de la lecture. Rien
+ * n'est remis en cause ensuite : un titre que la personne a retiré de sa
+ * watchlist (même « Vu ») n'y revient jamais par l'import. Rien ne part chez
+ * Anthropic : l'import ne dépend pas de l'accord pour l'IA.
+ *
+ * TMDB est lu par le cache du Worker : au plus `MAX_IMPORTS_PER_RUN` titres
+ * par passage (la première lecture d'un gros historique s'étale sur quelques
+ * heures). Aucun titre n'est journalisé.
+ */
+import type { FetchLike } from "./apple";
+import type { Env } from "./env";
+import { ApiError } from "./http";
+import { importSeen, type MediaType } from "./watchlist";
+
+/** Titres importés au plus par passage, tous comptes confondus. */
+export const MAX_IMPORTS_PER_RUN = 40;
+/** Après un titre introuvable chez TMDB, pas de nouvel essai avant 24 h. */
+export const IMPORT_RETRY = 86_400;
+/** Échecs de TMDB d'affilée (service en panne) qui arrêtent le passage. */
+const MAX_FAILURES = 3;
+
+interface Candidate {
+  user_id: string;
+  media_type: MediaType;
+  tmdb_id: number;
+  viewed_at: number;
+}
+
+/**
+ * Titres vus à importer : sans entrée « Vu » dans la watchlist et jamais
+ * retirés par la personne. Les plus récents d'abord.
+ */
+const CANDIDATES = `
+  SELECT h.user_id, h.media_type, h.tmdb_id, h.viewed_at
+  FROM plex_history h
+  JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.plex_account_id IS NOT NULL
+  WHERE h.seen_all = 1
+    AND (h.import_tried_at IS NULL OR h.import_tried_at <= ?1)
+    AND NOT EXISTS (
+      SELECT 1 FROM watchlist_items w
+      WHERE w.user_id = h.user_id AND w.media_type = h.media_type AND w.tmdb_id = h.tmdb_id
+        AND (w.deleted_at IS NOT NULL OR w.watched_at IS NOT NULL)
+    )
+  ORDER BY h.viewed_at DESC
+  LIMIT ?2`;
+
+export async function seenImportDue(env: Env, fetcher: FetchLike, now: number): Promise<void> {
+  const { results } = await env.DB.prepare(CANDIDATES).bind(now - IMPORT_RETRY, MAX_IMPORTS_PER_RUN).all<Candidate>();
+  let failures = 0;
+  for (const candidate of results) {
+    try {
+      await importSeen(env, fetcher, candidate.user_id, candidate.media_type, candidate.tmdb_id, candidate.viewed_at, now);
+      failures = 0;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "not_found") {
+        // TMDB ne connaît pas ce titre : on n'insiste pas avant demain.
+        await env.DB.prepare("UPDATE plex_history SET import_tried_at = ? WHERE user_id = ? AND media_type = ? AND tmdb_id = ?")
+          .bind(now, candidate.user_id, candidate.media_type, candidate.tmdb_id)
+          .run();
+        continue;
+      }
+      console.warn("seen import failed", error instanceof Error ? error.name : typeof error);
+      failures += 1;
+      if (failures >= MAX_FAILURES) return;
+    }
+  }
+}

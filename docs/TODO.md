@@ -82,7 +82,12 @@ appareil.
 - [ ] Vérifier sur le serveur Plex du propriétaire : la liste des comptes
       s'affiche dans Accès, l'historique d'un invité relié est bien lu (les
       titres vus sortent de « Pour toi »), puis « Choisi pour toi » apparaît
-      dans la journée après l'accord.
+      dans la journée après l'accord. Depuis v0.27.0, vérifier aussi l'import
+      en « Vu » : les films de l'historique arrivent dans « Déjà vus » en
+      quelques heures, une série seulement quand tous ses épisodes sont lus
+      (le Worker lit `/library/metadata/{clé}/children` ; si Plex ne donne pas
+      `leafCount` par saison, aucune série n'est importée). Une lecture
+      commencée puis abandonnée peut-elle figurer dans l'historique ?
 - [ ] Régler le Liquid Glass et le contraste des affiches claires sur appareil
       (allers et retours TestFlight) ; vérifier R8 avec Coil (`assemblePublicRelease`).
 - [ ] Vérifier sur iOS 26 : `.searchable` dans `Tab(role: .search)`, transition

@@ -30,6 +30,7 @@ import { sha256Hex } from "./crypto";
 import type { Env } from "./env";
 import { ApiError } from "./http";
 import { picksDue, syncHistory } from "./history";
+import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
 import { wantedSeasons } from "./seasons";
 import type { PushSender } from "./push";
@@ -278,7 +279,7 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
     .bind(now, sync.status, sync.items)
     .run();
   // L'historique se ramène à TMDB par `library` : lu juste après elle.
-  if (sync.status === "ok") await syncHistory(env, fetcher, settings.plex);
+  if (sync.status === "ok") await syncHistory(env, fetcher, settings.plex, now);
 }
 
 /** Un passage planifié. Chaque partie est indépendante : l'échec de l'une n'arrête pas les autres. */
@@ -297,6 +298,7 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
   if (!settings) return;
   const parts: [string, () => Promise<void>][] = [
     ["plex", () => plexDue(env, fetcher, sender, settings, now)],
+    ["seen", () => seenImportDue(env, fetcher, now)],
     ["picks", () => picksDue(env, fetcher, settings, now)],
   ];
   if (automationEnabled(settings)) {

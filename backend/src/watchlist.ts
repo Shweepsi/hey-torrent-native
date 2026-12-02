@@ -220,6 +220,7 @@ function itemUpsert(
          WHEN ?9 = 0 OR watchlist_items.deleted_at IS NOT NULL THEN excluded.watched_at
          WHEN ?9 = 1 THEN COALESCE(watchlist_items.watched_at, excluded.watched_at)
          ELSE watchlist_items.watched_at END,
+       watched_source = CASE WHEN watchlist_items.deleted_at IS NULL THEN watchlist_items.watched_source END,
        updated_at = excluded.updated_at,
        deleted_at = NULL`,
   ).bind(
@@ -233,6 +234,42 @@ function itemUpsert(
     now,
     watched === undefined ? null : watched ? 1 : 0,
   );
+}
+
+/**
+ * Import de l'historique Plex (`seenimport.ts`) : le titre, vu sur Plex à
+ * `viewedAt`, passe en « Vu » dans la watchlist de ce compte, comme s'il
+ * l'avait marqué lui-même : il quitte sa demande (une demande que plus
+ * personne n'attend disparaît). Une entrée déjà « Vu », ou retirée par la
+ * personne, n'est pas touchée. Une entrée créée par l'import porte
+ * `watched_source = 'plex'` ; un titre déjà dans la watchlist devient « Vu » sans
+ * cette marque. `not_found` si TMDB ne connaît pas le titre.
+ */
+export async function importSeen(
+  env: Env,
+  fetcher: FetchLike,
+  userId: string,
+  mediaType: MediaType,
+  tmdbId: number,
+  viewedAt: number,
+  now: number,
+): Promise<void> {
+  const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
+  const scopeBefore = mediaType === "tv" ? await seriesScope(env, tmdbId) : null;
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at, deleted_at, watched_at, watched_source)
+       VALUES (?1, ?2, ?3, NULL, NULL, ?4, ?5, ?6, ?7, ?8, NULL, ?7, 'plex')
+       ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET
+         request_id = NULL,
+         title = excluded.title, poster_path = excluded.poster_path, year = excluded.year,
+         watched_at = excluded.watched_at,
+         updated_at = excluded.updated_at
+       WHERE watchlist_items.deleted_at IS NULL AND watchlist_items.watched_at IS NULL`,
+    ).bind(userId, mediaType, tmdbId, tmdb.title, tmdb.posterPath, tmdb.year, viewedAt, now),
+    orphanRequestsDelete(env, mediaType, tmdbId),
+  ]);
+  if (mediaType === "tv") await researchIfScopeChanged(env, tmdbId, scopeBefore);
 }
 
 /** Crée la demande du titre s'il n'y en a pas (sinon rafraîchit son titre, son affiche et son année). */

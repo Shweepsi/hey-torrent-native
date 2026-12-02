@@ -566,6 +566,38 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   dessiné par nous (« peu convaincant ») et le cerveau système (« pas beau »,
   v0.26.0, propriétaire).
 
+## Décidé le 2026-12-02 : import de l'historique Plex en « Vu »
+
+- **Qui** : les comptes en mode Plex dont l'administrateur a relié un compte
+  Plex (Accès). Les apps ne changent pas : les titres arrivent comme s'ils
+  avaient été marqués « Vu » (pastille, section « Déjà vus », absents de
+  Découvrir), à la prochaine lecture de la watchlist.
+- **Ce qui compte comme vu** : un **film** présent dans l'historique du compte
+  Plex ; une **série** quand la personne a lu **tous ses épisodes présents sur
+  Plex** (choix du propriétaire, parmi « dès le premier épisode » et « films
+  seulement »). Les épisodes spéciaux (saison 0) ne comptent pas. Une série
+  commencée reste comme elle est ; une fois vue en entier, elle le reste même
+  si Plex reçoit de nouveaux épisodes.
+- **Quand** : le Worker relit l'historique après chaque lecture de la
+  bibliothèque (6 h), puis importe au plus 40 titres par heure (les plus
+  récents d'abord, pour ne pas surcharger TMDB). Un compte déjà relié est relu
+  en entier une fois, pour compter aussi les épisodes. L'historique de Plex est
+  lu sur 5 000 lectures au plus.
+- **Date** : celle de la dernière lecture sur Plex.
+- **Jamais de retour en arrière** : un titre déjà « Vu », ou que la personne a
+  retiré de sa watchlist, n'est pas touché ; un titre à voir (ou en demande)
+  que la personne a vu sur Plex passe en « Vu » et quitte sa demande, comme
+  si elle l'avait marqué elle-même.
+- **Changer de compte Plex** (autre compte, pas un simple renommage) retire les
+  entrées créées par l'import (elles ne sont plus les siennes) et repart de
+  zéro ; retirer le lien Plex ou repasser en compte libre garde les « Vu ».
+- **Limite connue** : l'historique de Plex peut compter une lecture commencée
+  et abandonnée (selon la version du serveur) ; un film ainsi marqué se corrige
+  avec « Retirer ». Les points d'accès Plex de l'historique et des saisons ne
+  sont pas encore vérifiés sur le vrai serveur du propriétaire (voir
+  `TODO.md`).
+- Rien ne part chez Anthropic pour cet import, et il ne dépend pas de l'accord
+  pour l'IA (l'historique est déjà lu pour « Pour toi »).
 ## Décidé le 2026-12-02 : audit de simplicité
 
 Audit à regard neuf (compte libre puis invité Plex), rapport :

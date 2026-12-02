@@ -39,6 +39,22 @@ Audit de simplicité (coupes 2, 3, 5 et 6, choisies par le propriétaire).
   « Demandé » ou « En cours », le bouton « Vu » est caché (fiche et
   watchlist) ; « Retirer » reste. Il revient une fois le titre arrivé ou
   refusé.
+## [0.27.0] - 2026-12-02
+
+### Ajouté
+
+- **Import de l'historique Plex en « Vu »** pour les comptes en mode Plex dont
+  un compte Plex est relié (Worker, aucune mise à jour d'app) : les films de
+  l'historique, et les séries dont tous les épisodes présents sur Plex ont été
+  lus (hors épisodes spéciaux, choix du propriétaire), arrivent dans « Déjà
+  vus », avec la pastille « Vu » et hors de Découvrir, à la date de la dernière
+  lecture. Un titre déjà « Vu », ou retiré par la personne, n'est pas touché ; un
+  titre à voir ou en demande, vu sur Plex, passe en « Vu » et quitte sa
+  demande. L'historique est relu après chaque lecture de la bibliothèque
+  (6 h), 40 titres au plus sont importés par heure, un compte déjà relié est
+  relu en entier une fois (pour compter les épisodes). Changer de compte Plex
+  retire les entrées que l'import avait créées ; retirer le lien garde les
+  « Vu ». Migration `0016` sans effacement.
 
 ## [0.26.1] - 2026-12-02
 
