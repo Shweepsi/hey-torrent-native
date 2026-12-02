@@ -79,10 +79,10 @@ struct AccountModelTests {
     @Test func nothingIsImposedUntilTheServerAnswers() async {
         let client = FakeAccountClient()
         let model = AccountModel(client: client)
-        #expect(model.service == ServiceInfo())
+        #expect(model.service == ServiceStatus())
         #expect(!model.service.updateRequired)
 
-        await client.set(service: ServiceInfo(updateRequired: true, contactEmail: "contact@example.invalid"))
+        await client.set(service: ServiceStatus(updateRequired: true, contactEmail: "contact@example.invalid"))
         await model.readService()
         #expect(model.service.updateRequired)
         #expect(model.service.contactEmail == "contact@example.invalid")

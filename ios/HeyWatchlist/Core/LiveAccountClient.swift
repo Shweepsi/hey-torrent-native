@@ -118,10 +118,10 @@ actor LiveAccountClient: AccountClient {
         try await call { try await $0.welcomePosters() }.compactMap(URL.init(string:))
     }
 
-    func serviceInfo() async -> ServiceInfo {
-        guard let account = try? await source.account() else { return ServiceInfo() }
+    func serviceInfo() async -> ServiceStatus {
+        guard let account = try? await source.account() else { return ServiceStatus() }
         let info = await account.serviceInfo()
-        return ServiceInfo(updateRequired: info.updateRequired, contactEmail: info.contactEmail)
+        return ServiceStatus(updateRequired: info.updateRequired, contactEmail: info.contactEmail)
     }
 }
 

@@ -32,7 +32,7 @@ struct Profile: Equatable, Sendable {
 }
 
 /// Ce que le serveur dit aux apps, même sans compte.
-struct ServiceInfo: Equatable, Sendable {
+struct ServiceStatus: Equatable, Sendable {
     /// Cette version de l'app n'est plus acceptée : seul l'écran de mise à jour s'affiche.
     var updateRequired = false
     /// Adresse de contact (Réglages, compte suspendu).
@@ -98,5 +98,5 @@ protocol AccountClient: Sendable {
     /// Affiches en tendance pour le décor de l'accueil, sans compte.
     func welcomePosters() async throws -> [URL]
     /// Version minimale et contact, sans compte. Jamais en échec : sans réponse, rien n'est imposé.
-    func serviceInfo() async -> ServiceInfo
+    func serviceInfo() async -> ServiceStatus
 }

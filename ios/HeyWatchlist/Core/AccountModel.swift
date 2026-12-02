@@ -36,7 +36,7 @@ final class AccountModel {
     private(set) var welcomePosters: [URL] = []
     private var postersRequested = false
     /// Mise à jour obligatoire et adresse de contact ; rien d'imposé tant que le serveur n'a pas répondu.
-    private(set) var service = ServiceInfo()
+    private(set) var service = ServiceStatus()
 
     private let client: any AccountClient
 

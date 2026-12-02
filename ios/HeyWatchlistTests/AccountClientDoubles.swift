@@ -28,7 +28,7 @@ actor FakeAccountClient: AccountClient {
     private(set) var postersReads = 0
     private(set) var deletedWithCode: String??
     private(set) var signedOut = false
-    private var serviceResult = ServiceInfo()
+    private var serviceResult = ServiceStatus()
 
     init(stored: Profile? = nil) {
         self.stored = stored
@@ -41,7 +41,7 @@ actor FakeAccountClient: AccountClient {
     func set(googleIosClient: Bool) { self.googleIosClient = googleIosClient }
     func set(consent: Result<Profile, AccountFailure>) { consentResult = consent }
     func set(posters: Result<[URL], AccountFailure>) { postersResult = posters }
-    func set(service: ServiceInfo) { serviceResult = service }
+    func set(service: ServiceStatus) { serviceResult = service }
 
     func coreVersion() async -> String { "0.2.0" }
     func currentUser() async throws -> Profile? { stored }
@@ -84,7 +84,7 @@ actor FakeAccountClient: AccountClient {
         return try consentResult.get()
     }
 
-    func serviceInfo() async -> ServiceInfo { serviceResult }
+    func serviceInfo() async -> ServiceStatus { serviceResult }
 
     func welcomePosters() async throws -> [URL] {
         postersReads += 1

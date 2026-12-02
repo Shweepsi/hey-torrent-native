@@ -103,9 +103,12 @@ class FreeAccountGuard {
             )
         }
         assertNoPlex()
-        for (word in listOf("Demand", "En attente", "Refusé", "Disponible")) {
+        for (word in listOf("Demand", "Refusé", "Disponible", "En cours")) {
             rule.onAllNodes(hasText(word, substring = true)).assertCountEquals(0)
         }
+        // « En attente » seul est la pastille des demandes ; « En attente d’envoi »
+        // (changement pas encore synchronisé) vaut pour tous les comptes.
+        rule.onAllNodesWithText("En attente").assertCountEquals(0)
     }
 
     @Test

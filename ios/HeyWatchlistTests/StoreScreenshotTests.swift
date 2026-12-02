@@ -246,7 +246,7 @@ private actor StoreAccountClient: AccountClient {
     func signOut() async {}
     func deleteAccount(appleAuthorizationCode: String?) async throws {}
     func setAiConsent(_ granted: Bool) async throws -> Profile { profile }
-    func serviceInfo() async -> ServiceInfo { ServiceInfo() }
+    func serviceInfo() async -> ServiceStatus { ServiceStatus() }
     func welcomePosters() async throws -> [URL] { [] }
 }
 
