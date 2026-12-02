@@ -76,7 +76,7 @@
     <string name="search_placeholder">Rechercher un film ou une série</string>
     <string name="search_label">Recherche de films et de séries</string>
     <string name="search_clear">Effacer la recherche</string>
-    <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez l’étoile pour demander à l’IA.</string>
+    <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez le bouton «&#160;IA&#160;», à droite de la recherche, pour demander à l’IA.</string>
     <string name="ai_mark">IA</string>
     <string name="search_ask">Demander à l’IA</string>
     <string name="search_ask_caption">Proposés par l’IA</string>

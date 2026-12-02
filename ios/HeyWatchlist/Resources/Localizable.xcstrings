@@ -1220,7 +1220,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les résultats s’affichent pendant la frappe. Ou décrivez une envie (« un thriller nordique ») et demandez à l’IA avec le bouton en haut."
+            "value" : "Les résultats s’affichent pendant la frappe. Ou décrivez une envie (« un thriller nordique ») et demandez à l’IA avec le bouton « IA » en haut."
           }
         }
       }
