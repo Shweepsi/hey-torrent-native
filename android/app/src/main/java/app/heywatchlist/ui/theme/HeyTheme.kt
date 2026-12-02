@@ -168,7 +168,7 @@ val CardRadius = 28.dp
 /**
  * Forme d'un élément posé dans un parent arrondi à [padding] de son bord :
  * rayon du parent moins la marge, pour que l'écart reste égal dans les coins
- * (choix du propriétaire, v0.29.0).
+ * (choix du propriétaire, v0.28.1).
  */
 fun concentric(parentRadius: Dp, padding: Dp): RoundedCornerShape =
     RoundedCornerShape(concentricRadius(parentRadius, padding))

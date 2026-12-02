@@ -289,12 +289,11 @@ private fun GroupTitle(group: DownloadGroup) {
 @Composable
 private fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
     val colors = HeyTheme.colors
-    val radius = GroupRadius
     val shape = RoundedCornerShape(
-        topStart = if (first) radius else 0.dp,
-        topEnd = if (first) radius else 0.dp,
-        bottomStart = if (last) radius else 0.dp,
-        bottomEnd = if (last) radius else 0.dp,
+        topStart = if (first) GroupRadius else 0.dp,
+        topEnd = if (first) GroupRadius else 0.dp,
+        bottomStart = if (last) GroupRadius else 0.dp,
+        bottomEnd = if (last) GroupRadius else 0.dp,
     )
     Column(modifier = Modifier.fillMaxWidth().clip(shape).background(colors.glassFill)) {
         if (!first) {

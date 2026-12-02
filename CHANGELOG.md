@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.29.0] - 2026-12-02
+## [0.28.1] - 2026-12-02
 
 ### Modifié
 

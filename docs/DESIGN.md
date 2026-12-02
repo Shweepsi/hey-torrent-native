@@ -121,7 +121,7 @@ lancés avec les captures d'écran de la CI Android.
   « Vu », marque-page pour « Dans ma watchlist », lecture pour « Sur Plex » ;
   la coche ne sert plus qu'à confirmer. Sur un titre demandé ou en cours,
   pas de « Marquer comme vu ». Le reste du design validé ne change pas.
-- **Coins concentriques (v0.29.0)**, demandés par le propriétaire : un
+- **Coins concentriques (v0.28.1)**, demandés par le propriétaire : un
   élément arrondi posé dans un parent arrondi à petite marge prend le rayon du
   parent moins la marge (`concentric` sur Android, `ConcentricRectangle` et
   `containerShape` sur iPhone). Aujourd'hui : l'affiche d'une ligne de la
