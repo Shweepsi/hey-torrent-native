@@ -105,8 +105,27 @@
 
     <!-- Suivi -->
     <string name="admin_downloads_none">Aucun téléchargement dans les catégories de HeyWatchlist.</string>
-    <string name="admin_downloads_in_progress">En cours (%1$d)</string>
-    <string name="admin_downloads_completed">Terminés (%1$d)</string>
+    <string name="admin_downloads_no_match">Aucun téléchargement ne correspond.</string>
+    <string name="admin_downloads_search">Rechercher un titre</string>
+    <string name="admin_downloads_search_clear">Effacer la recherche</string>
+    <string name="admin_downloads_kind_all">Tout</string>
+    <string name="admin_downloads_kind_movies">Films</string>
+    <string name="admin_downloads_kind_series">Séries</string>
+    <string name="admin_downloads_in_progress_title">En cours</string>
+    <string name="admin_downloads_completed_title">Terminés</string>
+    <string name="admin_downloads_today">Aujourd’hui</string>
+    <string name="admin_downloads_this_week">Cette semaine</string>
+    <string name="admin_downloads_older">Plus ancien</string>
+    <string name="admin_downloads_group_total">%1$d · %2$s</string>
+    <string name="admin_downloads_show_more">Afficher les %1$d autres</string>
+    <string name="admin_downloads_yesterday">hier</string>
+    <string name="admin_downloads_episode">S%1$d · É%2$d</string>
+    <string name="admin_downloads_season">S%1$d</string>
+    <string name="admin_downloads_retry">Réessayer</string>
+    <string name="admin_downloads_deleted_freed">« %1$s » supprimé · %2$s libérés</string>
+    <string name="admin_downloads_removed">« %1$s » retiré de qBittorrent</string>
+    <string name="admin_quality_4k" translatable="false">4K</string>
+    <string name="admin_quality_dv" translatable="false">DV</string>
     <string name="admin_download_downloading">En cours</string>
     <string name="admin_download_stalled">En attente de sources</string>
     <string name="admin_download_queued">En file d’attente</string>
@@ -120,7 +139,7 @@
     <string name="admin_delete">Supprimer</string>
     <string name="admin_delete_title">Supprimer ce téléchargement ?</string>
     <string name="admin_delete_keep_files">Retirer de qBittorrent, garder les fichiers</string>
-    <string name="admin_delete_with_files">Supprimer aussi les fichiers</string>
+    <string name="admin_delete_with_files_size">Supprimer aussi les fichiers (%1$s)</string>
     <string name="admin_percent">%1$d %%</string>
     <string name="admin_speed">%1$s/s</string>
     <string name="admin_eta_minutes">%1$d min</string>

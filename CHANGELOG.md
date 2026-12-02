@@ -5,7 +5,7 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
-## [0.25.0] - 2026-12-02
+## [0.26.0] - 2026-12-02
 
 ### Ajouté
 
@@ -39,6 +39,31 @@ récentes sont en tête.
   était refusé) ; `GET /v1/watchlist?watched=1` rend aussi les titres vus d'un
   compte associé (`status: "saved"`).
 - « Vider les demandes » (Serveurs, Données) garde les titres « Vu ».
+
+## [0.25.0] - 2026-12-02
+
+### Modifié
+
+- Espace admin, onglet **Suivi** refait (maquette « piste A » validée) : une
+  ligne compacte par téléchargement au lieu d'une grande carte, avec
+  l'affiche, un **titre lisible** (celui de la demande, sinon lu dans le nom
+  du fichier : titre, année, saison et épisode), la qualité en petites
+  étiquettes (4K, DV, HDR, 1080p…) et la taille. Les terminés sont rangés par
+  **Aujourd'hui**, **Cette semaine** et **Plus ancien**, avec le nombre et la
+  taille de chaque groupe ; les groupes longs montrent dix lignes puis
+  « Afficher les N autres ». Recherche (accents et casse ignorés, titre ou nom
+  du fichier) et filtre Tout / Films / Séries.
+- Supprimer : on glisse la ligne vers la gauche (ou on la touche), ou appui
+  long ; TalkBack propose « Supprimer » dans les actions de la ligne. La
+  confirmation montre le nom brut du fichier et la place libérée ; un message
+  confirme la suppression. En cours : bouton rond pause, reprise ou nouvel essai
+  (erreur en rouge).
+- Cœur : `Download` porte `title`, `year`, `season`, `episode`, `media_type`,
+  `poster_url`, `resolution`, `dynamic_range` et `completed_at`
+  (`completion_on` de qBittorrent). Les demandes servant au titre et à
+  l'affiche sont relues au plus toutes les 10 minutes (une minute si une
+  demande inconnue apparaît), pas à chaque relecture de la liste ; si elles
+  ne se lisent pas, la liste s'affiche quand même.
 
 ## [0.24.0] - 2026-12-02
 

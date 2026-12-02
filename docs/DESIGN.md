@@ -50,7 +50,7 @@ lancés avec les captures d'écran de la CI Android.
   neutre, pleine largeur) ; passage animé au choix des saisons (fondu et
   agrandissement, rien si les animations sont coupées) ; feuille d'accord
   « Choisi pour toi » ouverte d'elle-même ; adresse et compte Plex sous le rôle
-  dans Réglages ; dans Rechercher, un bouton « Demander à l'IA » (une étoile, remplacée par un cerveau en v0.25.0) et une
+  dans Réglages ; dans Rechercher, un bouton « Demander à l'IA » (une étoile, remplacée par un cerveau en v0.26.0) et une
   légende au-dessus de ses résultats ; dans Serveurs (APK admin),
   « Notifications Plex » réduit à une ligne qui ouvre une feuille.
 - **Ajouts de la v0.16.2** (demandés par le propriétaire) : plus de rôle
@@ -86,7 +86,7 @@ lancés avec les captures d'écran de la CI Android.
   prévenu) ;
   pendant la première lecture de « Pour toi », sa rangée est réservée
   (affiches en pulsation, nom masqué).
-- **Ajouts de la v0.25.0** (demandés par le propriétaire) : pastille « Vu »
+- **Ajouts de la v0.26.0** (demandés par le propriétaire) : pastille « Vu »
   (œil et texte, même style que « Sur Plex ») sur les affiches des titres vus,
   en icône seule sur les vignettes de liste ; elle l'emporte sur « Sur Plex ».
   Un compte libre a en plus un petit marque-page rond (même fond sombre) sur

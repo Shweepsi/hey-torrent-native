@@ -5,24 +5,22 @@ import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.AiCost
 import uniffi.heywatchlist_core.AiUse
 import uniffi.heywatchlist_core.AiUseCost
-import uniffi.heywatchlist_core.CircleStats
-import uniffi.heywatchlist_core.MonitoredService
-import uniffi.heywatchlist_core.PeriodStats
-import uniffi.heywatchlist_core.QueueStats
-import uniffi.heywatchlist_core.ServiceHealth
-import uniffi.heywatchlist_core.ServiceState
-import uniffi.heywatchlist_core.TopTitle
+import uniffi.heywatchlist_core.AllowedEmail
 import uniffi.heywatchlist_core.AudioLanguage
 import uniffi.heywatchlist_core.AutomationStatus
+import uniffi.heywatchlist_core.CircleStats
 import uniffi.heywatchlist_core.ClearedRequests
 import uniffi.heywatchlist_core.Download
 import uniffi.heywatchlist_core.DownloadState
-import uniffi.heywatchlist_core.AllowedEmail
-import uniffi.heywatchlist_core.Member
-import uniffi.heywatchlist_core.PlexAccount
+import uniffi.heywatchlist_core.DynamicRange
 import uniffi.heywatchlist_core.MediaType
+import uniffi.heywatchlist_core.Member
+import uniffi.heywatchlist_core.MonitoredService
+import uniffi.heywatchlist_core.PeriodStats
+import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.PlexSettings
 import uniffi.heywatchlist_core.QbitSettings
+import uniffi.heywatchlist_core.QueueStats
 import uniffi.heywatchlist_core.Recommendation
 import uniffi.heywatchlist_core.Release
 import uniffi.heywatchlist_core.ReleaseInfo
@@ -34,7 +32,10 @@ import uniffi.heywatchlist_core.Resolution
 import uniffi.heywatchlist_core.SearchOutcome
 import uniffi.heywatchlist_core.SearchQuery
 import uniffi.heywatchlist_core.ServerSettings
+import uniffi.heywatchlist_core.ServiceHealth
+import uniffi.heywatchlist_core.ServiceState
 import uniffi.heywatchlist_core.SourceFailure
+import uniffi.heywatchlist_core.TopTitle
 import uniffi.heywatchlist_core.TorznabSource
 import uniffi.heywatchlist_core.VideoCodec
 
@@ -261,6 +262,15 @@ fun download(hash: String = "h1", state: DownloadState = DownloadState.DOWNLOADI
     etaSeconds = 600uL,
     requestId = "r1",
     addedAt = 1_700_000_000L,
+    completedAt = if (state == DownloadState.COMPLETED) 1_700_000_600L else null,
+    title = "Le Voyage de Chihiro",
+    year = 2001u,
+    season = null,
+    episode = null,
+    mediaType = MediaType.MOVIE,
+    posterUrl = null,
+    resolution = Resolution.FULL_HD,
+    dynamicRange = DynamicRange.STANDARD,
 )
 
 /** Statistiques inventées : tous les services, quelques titres. */

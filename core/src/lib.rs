@@ -26,8 +26,8 @@ pub use account::{
 #[cfg(feature = "admin")]
 pub use admin::{
     AdminError, AdminRequest, AdminSpace, AllowedEmail, AssistantStatus, AudioLanguage,
-    AutoSourceReport, AutomationStatus, ClearedRequests, Download, DownloadState, Member,
-    PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release,
+    AutoSourceReport, AutomationStatus, ClearedRequests, Download, DownloadState, DynamicRange,
+    Member, PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release,
     ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, Resolution, SearchObserver,
     SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport, TorznabSource,
     VideoCodec,
