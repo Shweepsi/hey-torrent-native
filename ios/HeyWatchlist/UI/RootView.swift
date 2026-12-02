@@ -1,31 +1,45 @@
 import SwiftUI
 
-/// Racine de l'interface : accueil tant qu'on n'est pas connecté, écran
-/// d'attente tant que l'accès n'est pas accepté, sinon les onglets.
+/// Racine de l'interface : mise à jour obligatoire si le serveur n'accepte
+/// plus cette version, accueil tant qu'on n'est pas connecté, écran « compte
+/// suspendu » si l'accès est retiré, sinon les onglets.
 struct RootView: View {
     let model: AccountModel
     let catalog: any CatalogClient
     let watchlist: any WatchlistClient
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         ZStack {
             HeyBackground()
-            switch model.state {
-            case .starting:
-                // Lecture locale très courte : on garde le décor seul.
-                Color.clear
-            case .signedOut(let state):
-                WelcomeView(model: model, state: state)
-            case .signedIn(let state) where state.profile.access != .active:
-                WaitingView(model: model, state: state)
-            case .signedIn(let state):
-                // Notifications « disponible » : seulement pour un compte associé (mode Plex).
-                MainTabView(model: model, state: state, catalog: catalog, watchlist: watchlist)
-                    .task(id: state.profile.plexMode) {
-                        if state.profile.plexMode { await PushCenter.shared.start() }
-                    }
+            if model.service.updateRequired {
+                UpdateRequiredView(model: model)
+            } else {
+                switch model.state {
+                case .starting:
+                    // Lecture locale très courte : on garde le décor seul.
+                    Color.clear
+                case .signedOut(let state):
+                    WelcomeView(model: model, state: state)
+                case .signedIn(let state) where state.profile.access != .active:
+                    SuspendedView(model: model, state: state)
+                case .signedIn(let state):
+                    // Un autre compte, ou le même passé en mode Plex ou libre : onglets neufs, rien
+                    // de l'ancien (badges, watchlist, choix) ne reste affiché.
+                    MainTabView(model: model, state: state, catalog: catalog, watchlist: watchlist)
+                        .id("\(state.profile.id)-\(state.profile.plexMode)")
+                        // Notifications « disponible » : seulement pour un compte associé (mode Plex).
+                        .task(id: state.profile.plexMode) {
+                            if state.profile.plexMode { await PushCenter.shared.start() }
+                        }
+                }
             }
         }
         .task { await model.start() }
+        .task { await model.readService() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.readService() } }
+        }
     }
 }

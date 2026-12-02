@@ -27,7 +27,7 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
   D1 à chaque appel.
 - **Premier administrateur** : un compte connecté envoie le code du secret
   `BOOTSTRAP_CODE` à `POST /v1/auth/bootstrap` tant qu'aucun administrateur
-  n'existe (écran d'attente de l'APK admin). Ensuite, ce code ne sert plus à
+  n'existe (carte des Réglages de l'APK admin). Ensuite, ce code ne sert plus à
   rien.
 - **Compte de démonstration** : `POST /v1/auth/demo` `{code}` avec le code du
   secret `DEMO_CODE` (12 caractères au moins, sinon fermé) ouvre une session
@@ -103,7 +103,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/health` | libre | `{"status":"ok"}` |
 | `GET /confidentialite` | libre | Politique de confidentialité (HTML), liée depuis les Réglages et les fiches des stores |
 | `GET /suppression-du-compte` | libre | Comment supprimer son compte (HTML), demandé par Google Play |
-| `GET /v1/config` | libre | Identifiants publics des clients Google (`google_web_client_id`, `google_ios_client_id`, ou `null`) |
+| `GET /v1/config` | libre | Identifiants publics des clients Google (`google_web_client_id`, `google_ios_client_id`, ou `null`), version minimale de l'app (`min_app_version`, constante `MIN_APP_VERSION` de `src/index.ts` : en dessous, l'app n'affiche que l'écran de mise à jour) et adresse de contact (`contact_email`, celle de `PRIVACY_CONTACT`, ou `null`) |
 | `GET /v1/posters` | libre | Chemins des affiches en tendance de la semaine (`{"posters": ["/abc.jpg", …]}`, 24 au plus), pour le décor de l’écran de connexion ; même cache d’une heure que le relais TMDB |
 | `POST /v1/auth/sign-in` | libre | `{provider, id_token, nonce, given_name?}` → jetons et profil (nouveau compte : compte libre, `plex_mode: false`) |
 | `GET /v1/auth/bootstrap` | jeton d'accès, tout état | `{claimable}` : vrai tant qu'aucun administrateur n'existe (l'APK admin n'affiche le code qu'alors) |
@@ -132,7 +132,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `POST /v1/admin/requests/<id>/refuse` | administrateur | `{reason?}` (200 caractères au plus) : refuse la demande |
 | `POST /v1/admin/requests/<id>/reopen` | administrateur | Remet une demande en cours ou refusée « demandée » |
 | `GET`, `PUT`, `DELETE /v1/admin/settings` | administrateur | Réglages des serveurs de l'administrateur, `{settings}` (texte opaque produit par le cœur), chiffrés avec `CREDENTIALS_KEY` |
-| `GET /v1/admin/members` | administrateur | `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `plex_mode`, `role`, dates, `plex_account_id` et `plex_account_name` ; l'administrateur, puis le mode Plex, puis les comptes libres, les plus récents d'abord |
+| `GET /v1/admin/members` | administrateur | `?q=` facultatif (100 caractères au plus) : seulement les comptes dont le nom ou l'adresse contient ce texte, sans tenir compte de la casse ni des accents. `{members}` : comptes avec `display_name`, `email` vérifiée, `status`, `plex_mode`, `role`, dates, `plex_account_id` et `plex_account_name` ; l'administrateur, puis le mode Plex, puis les comptes libres, les plus récents d'abord |
 | `GET /v1/admin/plex/accounts` | administrateur | `{accounts: [{id, name}]}` : comptes du serveur Plex, lus avec la connexion Plex des réglages ; sans elle ou Plex injoignable : `plex_unreachable` |
 | `PUT /v1/admin/members/<id>/plex` | administrateur | `{account_id, account_name}` : relie le compte (en mode Plex) à ce compte Plex (204) ; compte Plex déjà pris, ou compte libre : `409 conflict` ; changer de compte efface l'historique gardé |
 | `DELETE /v1/admin/members/<id>/plex` | administrateur | Retire le lien, l'historique et les choix gardés (204) |
@@ -146,7 +146,7 @@ font partie des réglages chiffrés de l'administrateur.
 
 Les erreurs sont `{"error": "<code>"}`, avec un code stable que le cœur traduit
 en type d'erreur : `invalid_request` (400), `invalid_token`,
-`unauthorized`, `session_expired` (401), `access_pending`,
+`unauthorized`, `session_expired` (401),
 `access_refused`, `forbidden` (403), `not_found` (404), `conflict` (409,
 la demande a changé entre-temps),
 `provider_unavailable` (503), `internal` (500). Aucun texte affiché.
@@ -182,9 +182,11 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
 - Le Worker impose `language=fr-FR` partout, `include_adult=false` (tendances,
   listes, `discover`, recherche), `region=FR` (listes de films et de séries),
   `watch_region=FR` (`discover`), et pour une fiche
-  `append_to_response=credits,videos,similar,recommendations` et
-  `include_video_language=fr,en,null`.
-- Réponse : le JSON de TMDB, tel quel (200). TMDB répond 404 : `404 not_found`.
+  `append_to_response=credits,videos,similar,recommendations,watch/providers` et
+  `include_video_language=fr,en,null`. De `watch/providers` (plateformes de
+  JustWatch, tous pays), le Worker ne garde que la France avant le cache et la
+  réponse ; un corps illisible passe tel quel.
+- Réponse : le JSON de TMDB, tel quel (200), sauf la fiche allégée ci-dessus. TMDB répond 404 : `404 not_found`.
   Tout autre échec (429, 5xx, autre refus, délai de 10 s dépassé, réseau, JSON
   illisible, clé `TMDB_API_KEY` absente) : `503 provider_unavailable`, sans
   jamais mettre en cache. Pas de nouveau code d'erreur.
@@ -246,7 +248,12 @@ l'administrateur. Le jalon 6 (`0004_notifications.sql`) ajoute `devices`
 crée `allowed_emails` et supprime `invitations`. L'ouverture à tous
 (`0013_ouverte_a_tous.sql`) ajoute `users.plex_mode` (les comptes actifs
 existants passent en mode Plex, ceux en attente deviennent des comptes
-libres), et le titre, l'affiche et l'année sur `watchlist_items`. Les tables des jalons suivants arriveront avec leur jalon,
+libres), et le titre, l'affiche et l'année sur `watchlist_items`. La remise
+à zéro d'avant l'ouverture au public (`0014_remise_a_zero.sql`, choix du
+propriétaire le 2026-12-02) efface tous les comptes sauf l'administrateur,
+ainsi que les watchlists, les demandes et ce qui en dépend ; les réglages de
+l'administrateur (serveurs, clé Claude, jeton du webhook Plex, coût de Claude)
+restent. C'est la dernière : les migrations suivantes gardent les données. Les tables des jalons suivants arriveront avec leur jalon,
 dans de nouvelles migrations, rattachées à `users` par `ON DELETE CASCADE`.
 
 ## Secrets du Worker
@@ -266,7 +273,7 @@ le dépôt.
 | `APPLE_TEAM_ID`, `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` | avant la publication | Clé « Sign in with Apple » : révocation à la suppression d'un compte |
 | `FCM_SERVICE_ACCOUNT` | pour les push Android | Compte de service Google (JSON) limité à FCM ; déjà posé |
 | `APNS_KEY_ID`, `APNS_PRIVATE_KEY` (et `APPLE_TEAM_ID`) | pour les push iPhone | Clé « Apple Push Notifications service » (`.p8`) |
-| `PRIVACY_CONTACT` | avant la publication | Contact du responsable des données (e-mail ou texte), affiché par `/confidentialite` et `/suppression-du-compte` ; posé par hey-kit. Sans lui, les pages renvoient vers « l’administrateur du serveur ». |
+| `PRIVACY_CONTACT` | avant la publication | Contact du responsable des données (e-mail ou texte), affiché par `/confidentialite` et `/suppression-du-compte` ; posé par hey-kit. Sans lui, les pages renvoient vers « l’administrateur du serveur ». Une adresse e-mail est aussi donnée aux apps (`/v1/config`) pour leurs boutons de contact. |
 
 `APPLE_CLIENT_ID` (l'identifiant de l'app iPhone) est une variable publique de
 `wrangler.toml`.

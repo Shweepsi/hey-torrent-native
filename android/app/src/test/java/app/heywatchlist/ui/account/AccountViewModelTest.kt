@@ -7,6 +7,7 @@ import app.heywatchlist.core.AccountFailureException
 import app.heywatchlist.core.AccountGateway
 import app.heywatchlist.core.IdentityCredential
 import app.heywatchlist.core.Profile
+import app.heywatchlist.core.ServiceInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,7 +39,7 @@ class AccountViewModelTest {
     private class FakeGateway(
         var stored: Profile? = null,
         var refreshed: () -> Profile = { throw AccountFailureException(AccountFailure.Network) },
-        var signInAnswer: () -> Profile = { Profile(firstName = "Camille", isAdmin = false, access = Access.Pending) },
+        var signInAnswer: () -> Profile = { Profile(firstName = "Camille", isAdmin = false, access = Access.Refused) },
         var deleteAnswer: () -> Unit = {},
         var demoAnswer: (String) -> Profile = { Profile(firstName = "Démo", isAdmin = false) },
         var clientId: String? = "web.apps.googleusercontent.com",
@@ -46,6 +47,7 @@ class AccountViewModelTest {
         var consentAnswer: (Boolean) -> Profile = { granted ->
             Profile(firstName = "Camille", isAdmin = false, plexLinked = true, aiConsent = granted)
         },
+        var service: () -> ServiceInfo = { ServiceInfo() },
     ) : AccountGateway {
         val consents = mutableListOf<Boolean>()
         var signedOut = false
@@ -59,6 +61,7 @@ class AccountViewModelTest {
             posterCalls++
             return posters()
         }
+        override suspend fun serviceInfo() = service()
         override suspend fun newNonce() = "nonce"
         override suspend fun signIn(credential: IdentityCredential): Profile = signInAnswer()
         override suspend fun signInWithDemoCode(code: String): Profile = demoAnswer(code)
@@ -141,15 +144,15 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun aNewAccountWaitsThenGetsInOnceAccepted() = runTest(dispatcher) {
-        val pending = camille.copy(access = Access.Pending)
+    fun aSuspendedAccountGetsBackInOnceUnblocked() = runTest(dispatcher) {
+        val suspended = camille.copy(access = Access.Refused)
         val gateway = FakeGateway()
         val viewModel = AccountViewModel(gateway)
         advanceUntilIdle()
 
         viewModel.signInWithGoogle(google)
         advanceUntilIdle()
-        assertEquals(AccountUiState.SignedIn(pending, "0.2.0"), viewModel.uiState.value)
+        assertEquals(AccountUiState.SignedIn(suspended, "0.2.0"), viewModel.uiState.value)
 
         gateway.refreshed = { camille }
         viewModel.checkAccess()
@@ -158,29 +161,34 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun aGrantedNotificationRereadsTheProfile() = runTest(dispatcher) {
-        val accessChanged = MutableSharedFlow<Unit>()
-        val gateway = FakeGateway(stored = camille.copy(access = Access.Pending))
-        val viewModel = AccountViewModel(gateway, accessChanged = accessChanged)
-        advanceUntilIdle()
-
-        gateway.refreshed = { camille }
-        accessChanged.emit(Unit)
-        advanceUntilIdle()
-        assertEquals(AccountUiState.SignedIn(camille, "0.2.0"), viewModel.uiState.value)
-    }
-
-    @Test
-    fun aFailedCheckKeepsWaitingAndExplains() = runTest(dispatcher) {
-        val pending = camille.copy(access = Access.Pending)
-        val viewModel = AccountViewModel(FakeGateway(stored = pending))
+    fun aFailedCheckStaysSuspendedAndExplains() = runTest(dispatcher) {
+        val suspended = camille.copy(access = Access.Refused)
+        val viewModel = AccountViewModel(FakeGateway(stored = suspended))
         advanceUntilIdle()
         viewModel.checkAccess()
         advanceUntilIdle()
         assertEquals(
-            AccountUiState.SignedIn(pending, "0.2.0", errorRes = R.string.error_network),
+            AccountUiState.SignedIn(suspended, "0.2.0", errorRes = R.string.error_network),
             viewModel.uiState.value,
         )
+    }
+
+    @Test
+    fun theServerSaysWhenToUpdateAndWhomToContact() = runTest(dispatcher) {
+        val gateway = FakeGateway()
+        val viewModel = AccountViewModel(gateway)
+        // Rien d'imposé tant que le serveur n'a pas répondu.
+        assertEquals(ServiceInfo(), viewModel.service.value)
+        gateway.service = { ServiceInfo(updateRequired = true, contactEmail = "contact@example.org") }
+        viewModel.readService()
+        advanceUntilIdle()
+        assertEquals(ServiceInfo(updateRequired = true, contactEmail = "contact@example.org"), viewModel.service.value)
+
+        // Relu à chaque arrivée dans l'app, même sans compte.
+        gateway.service = { ServiceInfo() }
+        viewModel.readService()
+        advanceUntilIdle()
+        assertEquals(ServiceInfo(), viewModel.service.value)
     }
 
     @Test

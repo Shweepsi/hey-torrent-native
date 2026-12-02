@@ -50,33 +50,42 @@ struct AccountModelTests {
         #expect(model.state == .signedOut(.init(failure: .signedOut)))
     }
 
-    @Test func aNewAppleAccountWaitsThenGetsInOnceAccepted() async {
+    @Test func aNewAppleAccountGetsInRightAway() async {
         let client = FakeAccountClient()
         let model = AccountModel(client: client)
         await model.start()
-
         await model.completeApple(idToken: "jeton-apple", givenName: "Camille")
-        #expect(model.state == .signedIn(.init(profile: .camillePending, coreVersion: "0.2.0")))
+        #expect(model.state == .signedIn(.init(profile: .camille, coreVersion: "0.2.0")))
+    }
+
+    @Test func aSuspendedAccountGetsBackInOnceUnblocked() async {
+        let client = FakeAccountClient(stored: .camilleSuspended)
+        let model = AccountModel(client: client)
+        await model.start()
+        #expect(model.state == .signedIn(.init(profile: .camilleSuspended, coreVersion: "0.2.0")))
 
         await client.set(refresh: .success(.camille))
         await model.checkAccess()
         #expect(model.state == .signedIn(.init(profile: .camille, coreVersion: "0.2.0")))
     }
 
-    @Test func aFailedCheckKeepsWaitingAndExplains() async {
-        let model = AccountModel(client: FakeAccountClient(stored: .camillePending))
+    @Test func aFailedCheckKeepsTheSuspensionAndExplains() async {
+        let model = AccountModel(client: FakeAccountClient(stored: .camilleSuspended))
         await model.start()
         await model.checkAccess()
-        #expect(model.state == .signedIn(.init(profile: .camillePending, coreVersion: "0.2.0", failure: .network)))
+        #expect(model.state == .signedIn(.init(profile: .camilleSuspended, coreVersion: "0.2.0", failure: .network)))
     }
 
-    @Test func aRefusedAccountStaysSignedIn() async {
-        let client = FakeAccountClient(stored: .camillePending)
-        let refused = Profile(firstName: "Camille", isAdmin: false, hasApple: true, access: .refused)
-        await client.set(refresh: .success(refused))
+    @Test func nothingIsImposedUntilTheServerAnswers() async {
+        let client = FakeAccountClient()
         let model = AccountModel(client: client)
-        await model.start()
-        #expect(model.state == .signedIn(.init(profile: refused, coreVersion: "0.2.0")))
+        #expect(model.service == ServiceStatus())
+        #expect(!model.service.updateRequired)
+
+        await client.set(service: ServiceStatus(updateRequired: true, contactEmail: "contact@example.invalid"))
+        await model.readService()
+        #expect(model.service.updateRequired)
+        #expect(model.service.contactEmail == "contact@example.invalid")
     }
 
     @Test func closingTheGoogleWindowShowsNoError() async {

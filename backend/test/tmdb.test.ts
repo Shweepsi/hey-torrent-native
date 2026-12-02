@@ -230,7 +230,7 @@ describe("paramètres", () => {
     "language=en-US&include_adult=true&region=US&watch_region=US&include_video_language=de" +
     "&append_to_response=account_states&api_key=evil&session_id=s&foo=bar";
   const DETAIL = {
-    append_to_response: "credits,videos,similar,recommendations",
+    append_to_response: "credits,videos,similar,recommendations,watch/providers",
     include_video_language: "fr,en,null",
     language: "fr-FR",
   };
@@ -556,6 +556,22 @@ describe("cache D1", () => {
     expect(await (await relay("tv/1399")).text()).toBe(raw);
     expect((await cacheRows())[0]?.body).toBe(raw);
     expect(fetchCalls).toHaveLength(1);
+  });
+
+  it("ne garde de « Où regarder » que la France, dans le cache comme dans la réponse", async () => {
+    const offers = { link: "https://example.org/fr", flatrate: [{ provider_id: 8, provider_name: "Abonnement" }] };
+    const raw = JSON.stringify({
+      id: 603,
+      title: "Matrix",
+      "watch/providers": { results: { US: { flatrate: [] }, FR: offers, DE: { buy: [] } } },
+    });
+    replyToFetch(() => new Response(raw, { status: 200 }));
+    const body = JSON.parse(await (await relay("movie/603")).text()) as Record<string, unknown>;
+    expect(body).toEqual({ id: 603, title: "Matrix", "watch/providers": { results: { FR: offers } } });
+    expect(JSON.parse((await cacheRows())[0]?.body ?? "")).toEqual(body);
+
+    replyToFetch(() => new Response('{"id":2,"watch/providers":{"results":{"US":{}}}}', { status: 200 }));
+    expect(JSON.parse(await (await relayFresh("movie/2")).text())).toEqual({ id: 2, "watch/providers": { results: {} } });
   });
 
   it("clé = chemin et paramètres triés, sans clé d'API", async () => {

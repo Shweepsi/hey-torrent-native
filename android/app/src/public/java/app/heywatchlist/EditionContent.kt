@@ -12,10 +12,5 @@ object EditionContent {
     /** Sous la carte du compte, dans Réglages. */
     @Composable
     @Suppress("UNUSED_PARAMETER")
-    fun SettingsExtras(gateway: AccountGateway, isAdmin: Boolean) = Unit
-
-    /** Sur l'écran d'attente de validation. */
-    @Composable
-    @Suppress("UNUSED_PARAMETER")
-    fun WaitingExtras(gateway: AccountGateway, onProfileChanged: (Profile) -> Unit) = Unit
+    fun SettingsExtras(gateway: AccountGateway, isAdmin: Boolean, onProfileChanged: (Profile) -> Unit) = Unit
 }

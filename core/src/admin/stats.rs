@@ -12,9 +12,10 @@ use crate::watchlist::RequestStatus;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, uniffi::Record)]
 #[serde(default)]
 pub struct CircleStats {
+    /// Comptes actifs : associés (mode Plex, administrateur compris) et libres.
     pub members: u32,
-    /// Comptes qui attendent d'être acceptés.
-    pub pending: u32,
+    pub associated: u32,
+    pub free: u32,
     pub new_30_days: u32,
     /// Comptes qui ont ouvert l'app ces 7 et 30 derniers jours.
     pub active_7_days: u32,
@@ -322,7 +323,7 @@ mod tests {
     fn reads_the_worker_answer_and_skips_unreadable_entries() {
         let body = serde_json::json!({
             "generated_at": 1_800_000_000,
-            "circle": { "members": 9, "pending": 1, "active_30_days": 7, "android": 6, "ios": "deux" },
+            "circle": { "members": 9, "associated": 7, "free": 2, "active_30_days": 7, "android": 6, "ios": "deux" },
             "queue": { "waiting": 4, "waiting_long": 1 },
             "periods": {
                 "last_30_days": {

@@ -169,8 +169,8 @@ class FakeAdminGateway : AdminGateway {
 
     var membersResult: List<Member> = emptyList()
 
-    override suspend fun members(): List<Member> {
-        calls += "members"
+    override suspend fun members(query: String): List<Member> {
+        calls += if (query.isEmpty()) "members" else "members:$query"
         return membersResult
     }
 
@@ -280,7 +280,7 @@ fun sampleStats(): AdminStats {
         ServiceHealth(service = service, state = state, since = since, checkedAt = 1_790_000_000L)
     return AdminStats(
         generatedAt = 1_790_000_000L,
-        circle = CircleStats(members = 11u, pending = 1u, new30Days = 2u, active7Days = 7u, active30Days = 9u, android = 8u, ios = 2u),
+        circle = CircleStats(members = 11u, associated = 6u, free = 5u, new30Days = 2u, active7Days = 7u, active30Days = 9u, android = 8u, ios = 2u),
         queue = QueueStats(waiting = 5u, inProgress = 2u, waitingLong = 1u, withoutRelease = 2u, searchFailed = 0u),
         last30Days = PeriodStats(
             added = 4u, addedMovies = 3u, addedSeries = 1u, available = 3u, refused = 0u,

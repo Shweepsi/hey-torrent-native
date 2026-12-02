@@ -1,11 +1,9 @@
 import Foundation
 
-/// Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le bloquer.
+/// Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le suspendre.
 enum Access: Equatable, Sendable {
     case active
-    /// État inconnu d'une version future du serveur : écran d'attente.
-    case pending
-    /// Compte bloqué par l'administrateur.
+    /// Compte suspendu par l'administrateur, ou état inconnu d'une version future du serveur.
     case refused
 }
 
@@ -17,8 +15,8 @@ struct Profile: Equatable, Sendable {
     let hasApple: Bool
     var access: Access = .active
     /// Compte associé par l'administrateur (mode Plex) : watchlist = demandes,
-    /// « Sur Plex », notifications. Faux : compte libre, rien de Plex.
-    var plexMode = true
+    /// « Sur Plex », notifications. Faux, par défaut : compte libre, rien de Plex.
+    var plexMode = false
     /// L'administrateur a relié ce compte à un compte Plex.
     var plexLinked = false
     /// Accord pour confier la watchlist (et l'historique Plex) à l'assistant.
@@ -29,6 +27,16 @@ struct Profile: Equatable, Sendable {
     var email: String?
     /// Nom du compte Plex relié par l'administrateur.
     var plexAccountName: String?
+    /// Identifiant du compte : un autre compte, c'est un autre écran Découvrir.
+    var id = ""
+}
+
+/// Ce que le serveur dit aux apps, même sans compte.
+struct ServiceStatus: Equatable, Sendable {
+    /// Cette version de l'app n'est plus acceptée : seul l'écran de mise à jour s'affiche.
+    var updateRequired = false
+    /// Adresse de contact (Réglages, compte suspendu).
+    var contactEmail: String?
 }
 
 /// Fournisseur d'identité. Distinct de l'`IdentityProvider` du cœur, compilé
@@ -78,7 +86,7 @@ protocol AccountClient: Sendable {
     func newAppleNonce() async throws -> AppleNonce
     func beginGoogle() async throws -> GoogleAttempt
     func completeGoogle(_ attempt: GoogleAttempt, callback: URL) async throws -> IdentityCredential
-    /// Une personne inconnue du serveur obtient un compte en attente (`.pending`).
+    /// Une personne inconnue du serveur obtient un compte libre, actif tout de suite.
     func signIn(_ credential: IdentityCredential) async throws -> Profile
     /// Compte de démonstration, avec le code donné aux relecteurs des stores.
     func signIn(demoCode: String) async throws -> Profile
@@ -89,4 +97,6 @@ protocol AccountClient: Sendable {
     func setAiConsent(_ granted: Bool) async throws -> Profile
     /// Affiches en tendance pour le décor de l'accueil, sans compte.
     func welcomePosters() async throws -> [URL]
+    /// Version minimale et contact, sans compte. Jamais en échec : sans réponse, rien n'est imposé.
+    func serviceInfo() async -> ServiceStatus
 }

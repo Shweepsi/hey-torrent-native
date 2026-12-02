@@ -41,6 +41,8 @@ interface Route {
   accepted: Record<string, Param>;
   /** Paramètres imposés par le Worker ; ils l'emportent sur ceux du client. */
   fixed: Record<string, string>;
+  /** Allège le corps de TMDB avant le cache et la réponse. */
+  trim?: (body: string) => string;
 }
 
 function parsePage(value: string): string | null {
@@ -76,6 +78,30 @@ function parseExternalSource(value: string): string | null {
 }
 
 const PAGE: Param = { parse: parsePage, fallback: "1" };
+
+/** Pays des plateformes « Où regarder » : l'app ne sert que la France. */
+export const WATCH_REGION = "FR";
+
+/**
+ * Fiche d'un titre : de `watch/providers`, seule la France est gardée (TMDB
+ * renvoie tous les pays, la fiche en serait dix fois plus lourde). Un corps
+ * illisible passe tel quel : l'app l'ignore.
+ */
+export function keepFrenchProviders(body: string): string {
+  let root: unknown;
+  try {
+    root = JSON.parse(body);
+  } catch {
+    return body;
+  }
+  if (typeof root !== "object" || root === null) return body;
+  const providers = (root as Record<string, unknown>)["watch/providers"];
+  if (typeof providers !== "object" || providers === null) return body;
+  const results = (providers as { results?: unknown }).results;
+  const france = typeof results === "object" && results !== null ? (results as Record<string, unknown>)[WATCH_REGION] : undefined;
+  const kept = france === undefined ? {} : { [WATCH_REGION]: france };
+  return JSON.stringify({ ...root, "watch/providers": { results: kept } });
+}
 
 function route(path: string, ttl: number, accepted: Record<string, Param>, fixed: Record<string, string> = {}): Route {
   return { path, ttl, accepted, fixed: { language: "fr-FR", ...fixed } };
@@ -122,10 +148,11 @@ function resolve(path: string): Route | null {
       return route(path, 6 * HOUR, { page: PAGE }, { include_adult: "false", region: "FR" });
     }
     if (parts.length === 2 && NUMBER.test(second)) {
-      return route(`${first}/${Number(second)}`, DAY, {}, {
-        append_to_response: "credits,videos,similar,recommendations",
+      const detail = route(`${first}/${Number(second)}`, DAY, {}, {
+        append_to_response: "credits,videos,similar,recommendations,watch/providers",
         include_video_language: "fr,en,null",
       });
+      return { ...detail, trim: keepFrenchProviders };
     }
     const isSeason = first === "tv" && parts.length === 4 && third === "season";
     if (isSeason && NUMBER.test(second) && SEASON_NUMBER.test(fourth)) {
@@ -278,7 +305,8 @@ export async function cachedTmdb(
     const cached = await readCache(env, cacheKey, now);
     if (cached !== null) return cached;
   }
-  const body = await fetchTmdb(env, fetcher, found.path, params);
+  const fetched = await fetchTmdb(env, fetcher, found.path, params);
+  const body = found.trim ? found.trim(fetched) : fetched;
   if (found.ttl > 0) await writeCache(env, cacheKey, body, found.ttl, now);
   return body;
 }

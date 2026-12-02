@@ -41,7 +41,7 @@ struct MainTabView: View {
         _selection = State(initialValue: initialTab)
         _discover = State(initialValue: DiscoverModel(client: catalog))
         _search = State(initialValue: search ?? SearchModel(client: catalog))
-        _watchlist = State(initialValue: WatchlistModel(client: watchlist))
+        _watchlist = State(initialValue: WatchlistModel(client: watchlist, plexMode: state.profile.plexMode))
     }
 
     var body: some View {
@@ -73,11 +73,10 @@ struct MainTabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
-        // Le mode du compte change les textes de la watchlist.
-        .task(id: state.profile.plexMode) { watchlist.plexMode = state.profile.plexMode }
-        // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse.
+        // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse. Un compte
+        // libre ne le voit qu'après son premier ajout : avant, l'IA n'aurait rien sur quoi s'appuyer.
         .sheet(isPresented: Binding(
-            get: { !state.profile.aiConsentAnswered && !consentLater },
+            get: { !state.profile.aiConsentAnswered && !consentLater && (state.profile.plexLinked || !watchlist.entries.isEmpty) },
             set: { shown in if !shown { consentLater = true } }
         )) {
             AiConsentSheet(plexLinked: state.profile.plexLinked, busy: state.busy) { granted in

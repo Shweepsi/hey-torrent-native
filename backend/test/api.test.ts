@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { exportPKCS8, generateKeyPair } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
+import { MIN_APP_VERSION } from "../src/index";
 import { verifyIdToken } from "../src/providers";
 import { REFRESH_GRACE_SECONDS } from "../src/sessions";
 import {
@@ -51,11 +52,26 @@ describe("routes publiques", () => {
     expect(await response.json()).toEqual({ status: "ok" });
   });
 
-  it("donne les identifiants publics de Google", async () => {
-    expect(await (await call("GET", "/v1/config")).json()).toEqual({
+  it("donne les identifiants publics de Google, la version minimale et le contact", async () => {
+    const config = (workerEnv: Cloudflare.Env) => call("GET", "/v1/config", undefined, undefined, workerEnv);
+    expect(await (await config({ ...env, PRIVACY_CONTACT: " contact@example.org " })).json()).toEqual({
       google_web_client_id: env.GOOGLE_WEB_CLIENT_ID,
       google_ios_client_id: env.GOOGLE_IOS_CLIENT_ID,
+      min_app_version: MIN_APP_VERSION,
+      contact_email: "contact@example.org",
     });
+    const { PRIVACY_CONTACT: _contact, ...withoutContact } = env;
+    const unusable: [string, Cloudflare.Env][] = [
+      ["absent", withoutContact],
+      ...["", "Le responsable, par courrier", "a b@example.org", "admin@localhost", "a@.example.org", "a@example."].map((value): [string, Cloudflare.Env] => [
+        value,
+        { ...env, PRIVACY_CONTACT: value },
+      ]),
+    ];
+    for (const [label, workerEnv] of unusable) {
+      const body = (await (await config(workerEnv)).json()) as { contact_email: unknown };
+      expect(body.contact_email, label).toBeNull();
+    }
   });
 
   it("refuse une route ou une méthode inconnue", async () => {

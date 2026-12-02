@@ -84,10 +84,29 @@ data class TitleDetail(
     val stale: Boolean,
     /** Autres films de la même saga, par date de sortie ; vide hors saga. */
     val collection: List<Title> = emptyList(),
+    /**
+     * « Où regarder » en France, pour un compte libre seulement ; `null` : pas
+     * de section (compte en mode Plex, ou fiche lue sans les plateformes).
+     */
+    val watch: WatchOptions? = null,
 ) {
     /** La vidéo à proposer : une bande-annonce, à défaut un teaser. */
     val trailer: Video?
         get() = videos.firstOrNull { it.kind == VideoKind.Trailer } ?: videos.firstOrNull { it.kind == VideoKind.Teaser }
+}
+
+/** Une plateforme de streaming, de location ou d'achat. */
+data class WatchProvider(val id: Long, val name: String, val logoUrl: String?)
+
+/** Plateformes d'un titre en France, par type d'offre ; tout vide : pas en streaming pour le moment. */
+data class WatchOptions(
+    val subscription: List<WatchProvider> = emptyList(),
+    /** Gratuit, avec ou sans publicité. */
+    val free: List<WatchProvider> = emptyList(),
+    val rentOrBuy: List<WatchProvider> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = subscription.isEmpty() && free.isEmpty() && rentOrBuy.isEmpty()
 }
 
 data class Episode(

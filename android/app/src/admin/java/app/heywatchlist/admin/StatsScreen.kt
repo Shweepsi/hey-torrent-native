@@ -280,10 +280,11 @@ private fun Circle(stats: AdminStats) {
     val circle = stats.circle
     Figures(
         circle.members.toString() to stringResource(R.string.admin_stats_members),
+        circle.associated.toString() to stringResource(R.string.admin_stats_associated),
+        circle.free.toString() to stringResource(R.string.admin_stats_free),
         circle.active7Days.toString() to stringResource(R.string.admin_stats_active_7_days),
         circle.active30Days.toString() to stringResource(R.string.admin_stats_active_30_days),
         circle.new30Days.toString() to stringResource(R.string.admin_stats_new_30_days),
-        circle.pending.toString() to stringResource(R.string.admin_stats_pending),
         stringResource(R.string.admin_stats_platforms_value, circle.android.toInt(), circle.ios.toInt()) to
             stringResource(R.string.admin_stats_platforms),
     )

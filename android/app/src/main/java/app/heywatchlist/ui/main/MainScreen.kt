@@ -105,7 +105,9 @@ enum class Tab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
  * bas. Les écrans ouverts depuis Découvrir (recherche, fiche, genre) passent
  * par-dessus en plein écran. Découvrir garde ses données (son ViewModel vit avec
  * l'activité) et sa position de défilement (états sauvegardés par onglet) quand
- * on change d'onglet ou qu'on ouvre une fiche.
+ * on change d'onglet ou qu'on ouvre une fiche. Ces ViewModels sont rangés par
+ * compte et par mode ([AccountScope]) : un autre compte sur le même téléphone,
+ * ou une association, repart d'écrans neufs, sans rien du précédent.
  *
  * Transitions sans clignotement : l'écran du dessus est toujours opaque, et
  * celui du dessous reste affiché tant qu'il bouge. À l'ouverture, le nouvel
@@ -124,35 +126,43 @@ fun MainScreen(
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Discover) }
     val savedStates = rememberSaveableStateHolder()
-    val navigator: DiscoverNavigator = viewModel(factory = DiscoverNavigator.Factory)
+    val profile = state.profile
+    val accountScope: AccountScope = viewModel()
+    val owner = remember(accountScope, profile.id, profile.plexMode) { accountScope.owner("${profile.id}-${profile.plexMode}") }
+    val navigator: DiscoverNavigator = viewModel(viewModelStoreOwner = owner, factory = DiscoverNavigator.Factory)
     val discoverFactory = remember(catalog) { DiscoverViewModel.factory(catalog) }
-    val discover: DiscoverViewModel = viewModel(factory = discoverFactory)
+    val discover: DiscoverViewModel = viewModel(viewModelStoreOwner = owner, factory = discoverFactory)
     // Partagée par l'onglet et les fiches : un ajout se voit partout.
-    val watchlist: WatchlistViewModel = viewModel(factory = remember(watchlistGateway) { WatchlistViewModel.factory(watchlistGateway) })
+    val watchlist: WatchlistViewModel = viewModel(
+        viewModelStoreOwner = owner,
+        factory = remember(watchlistGateway) { WatchlistViewModel.factory(watchlistGateway) },
+    )
     val stack by navigator.stack.collectAsStateWithLifecycle()
     // Après une reconnexion ou une rotation, ce qui avait échoué se relit.
     LaunchedEffect(discover) { discover.reloadFailed() }
     // À chaque arrivée sur les onglets (connexion, retour de l'app) : copie locale, puis synchronisation.
     LaunchedEffect(watchlist) { watchlist.open() }
     WatchlistMessages(watchlist)
-    // Retour dans l'app : le profil est relu (l'administrateur a pu relier le compte à Plex entre-temps).
+    // Retour dans l'app : le profil est relu (l'administrateur a pu associer le compte, ou le relier à Plex).
     LifecycleResumeEffect(accountViewModel) {
         accountViewModel.refreshProfile()
         onPauseOrDispose { }
     }
-    // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse.
+    val watchlistState by watchlist.uiState.collectAsStateWithLifecycle()
+    // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse, mais seulement
+    // quand l'IA a de quoi travailler (un titre dans la watchlist, ou l'historique Plex relié).
     var consentLater by rememberSaveable { mutableStateOf(false) }
-    if (!state.profile.aiConsentAnswered && !consentLater) {
+    val consentUseful = profile.plexLinked || watchlistState.entries.isNotEmpty()
+    if (!profile.aiConsentAnswered && !consentLater && consentUseful) {
         AiConsentSheet(
-            plexLinked = state.profile.plexLinked,
+            plexLinked = profile.plexLinked,
             busy = state.busy,
             onAnswer = accountViewModel::setAiConsent,
             onLater = { consentLater = true },
         )
     }
     // Titres demandés pas encore disponibles : pastille « En attente » sur leurs affiches.
-    val watchlistState by watchlist.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(state.profile.plexMode) { watchlist.setPlexMode(state.profile.plexMode) }
+    LaunchedEffect(watchlist, profile.plexMode) { watchlist.setPlexMode(profile.plexMode) }
     val waiting = remember(watchlistState.entries) {
         watchlistState.entries
             .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }
@@ -211,6 +221,8 @@ fun MainScreen(
                         when (shownTab) {
                             Tab.Discover -> DiscoverScreen(
                                 viewModel = discover,
+                                // Watchlist vide : une carte invite à l'alimenter pour recevoir des suggestions.
+                                emptyWatchlist = watchlistState.loaded && watchlistState.entries.isEmpty(),
                                 onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
                                 onOpenSearch = { navigator.open(DiscoverDestination.Search) },
                                 onOpenGenre = { navigator.open(DiscoverDestination.GenreTitles(it)) },

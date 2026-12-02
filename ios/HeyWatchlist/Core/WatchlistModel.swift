@@ -17,13 +17,15 @@ final class WatchlistModel {
     /// Échec à montrer une fois, puis remis à `nil` par la vue.
     var message: WatchlistFailure?
     /// Compte associé (mode Plex), lu dans le profil : la watchlist fait des
-    /// demandes. Faux : compte libre, les textes parlent d'ajout et non de demande.
-    var plexMode = true
+    /// demandes. Faux, par défaut : compte libre, les textes parlent d'ajout et
+    /// non de demande. Les onglets sont recréés quand le mode change.
+    let plexMode: Bool
 
     private let client: any WatchlistClient
 
-    init(client: any WatchlistClient) {
+    init(client: any WatchlistClient, plexMode: Bool = false) {
         self.client = client
+        self.plexMode = plexMode
     }
 
     func entry(for ref: TitleRef) -> WatchlistEntry? {

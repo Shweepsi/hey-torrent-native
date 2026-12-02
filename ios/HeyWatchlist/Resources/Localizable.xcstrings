@@ -241,6 +241,42 @@
         }
       }
     },
+    "contact.subject" : {
+      "comment" : "Objet de l’e-mail écrit depuis les Réglages.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HeyWatchlist"
+          }
+        }
+      }
+    },
+    "contact.unavailable" : {
+      "comment" : "Alerte quand aucune app d’e-mail n’ouvre l’adresse de contact.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune app d’e-mail pour écrire."
+          }
+        }
+      }
+    },
+    "contact.write" : {
+      "comment" : "Bouton qui ouvre l’app d’e-mail vers l’adresse de contact.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous écrire"
+          }
+        }
+      }
+    },
     "delete.appleHint" : {
       "comment" : "Pourquoi Apple est redemandé avant la suppression.",
       "extractionState" : "manual",
@@ -541,6 +577,78 @@
         }
       }
     },
+    "detail.watch" : {
+      "comment" : "Titre de la section des plateformes en France, sur la fiche (compte libre).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où regarder"
+          }
+        }
+      }
+    },
+    "detail.watch.credit" : {
+      "comment" : "Mention imposée par TMDB sous les plateformes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponibilités fournies par JustWatch."
+          }
+        }
+      }
+    },
+    "detail.watch.free" : {
+      "comment" : "Plateformes gratuites, avec ou sans publicité.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratuit"
+          }
+        }
+      }
+    },
+    "detail.watch.none" : {
+      "comment" : "Aucune plateforme connue en France pour ce titre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas disponible en streaming en France pour le moment."
+          }
+        }
+      }
+    },
+    "detail.watch.rentOrBuy" : {
+      "comment" : "Plateformes de location ou d’achat.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location ou achat"
+          }
+        }
+      }
+    },
+    "detail.watch.subscription" : {
+      "comment" : "Plateformes incluses dans un abonnement.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec un abonnement"
+          }
+        }
+      }
+    },
     "discover.genres" : {
       "comment" : "Titre de la rangée des genres.",
       "extractionState" : "manual",
@@ -693,6 +801,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À venir"
+          }
+        }
+      }
+    },
+    "discover.start.body" : {
+      "comment" : "Texte de la carte de Découvrir quand la watchlist est vide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez quelques titres à votre watchlist pour recevoir des suggestions faites pour vous."
+          }
+        }
+      }
+    },
+    "discover.start.title" : {
+      "comment" : "Titre de la carte de Découvrir quand la watchlist est vide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos suggestions"
           }
         }
       }
@@ -861,42 +993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune série ne correspond à ce genre."
-          }
-        }
-      }
-    },
-    "push_access_granted" : {
-      "comment" : "Corps d’une notification, clé envoyée par le serveur (loc-key) : ne pas renommer.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre accès est validé. Bienvenue !"
-          }
-        }
-      }
-    },
-    "push_access_request" : {
-      "comment" : "Corps d’une notification pour l’administrateur, clé envoyée par le serveur (loc-key) : ne pas renommer.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelle demande d’accès à valider."
-          }
-        }
-      }
-    },
-    "push_access_request_named" : {
-      "comment" : "Corps d’une notification pour l’administrateur, avec le prénom ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ demande l’accès à HeyWatchlist."
           }
         }
       }
@@ -1141,6 +1237,18 @@
         }
       }
     },
+    "settings.contact" : {
+      "comment" : "Bouton des Réglages qui ouvre l’app d’e-mail vers l’adresse de contact.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous contacter"
+          }
+        }
+      }
+    },
     "settings.delete" : {
       "comment" : "Bouton de suppression du compte.",
       "extractionState" : "manual",
@@ -1285,6 +1393,78 @@
         }
       }
     },
+    "suspended.body" : {
+      "comment" : "Texte du compte suspendu, sans adresse de contact.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut plus utiliser HeyWatchlist pour le moment."
+          }
+        }
+      }
+    },
+    "suspended.bodyContact" : {
+      "comment" : "Texte du compte suspendu, avec le bouton pour écrire.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut plus utiliser HeyWatchlist pour le moment. Si vous pensez que c’est une erreur, écrivez-nous."
+          }
+        }
+      }
+    },
+    "suspended.check" : {
+      "comment" : "Bouton du compte suspendu : relit l’accès.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier à nouveau"
+          }
+        }
+      }
+    },
+    "suspended.checking" : {
+      "comment" : "Bouton du compte suspendu pendant la relecture de l’accès.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
+          }
+        }
+      }
+    },
+    "suspended.subject" : {
+      "comment" : "Objet de l’e-mail écrit depuis l’écran du compte suspendu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HeyWatchlist : compte suspendu"
+          }
+        }
+      }
+    },
+    "suspended.title" : {
+      "comment" : "Titre de l’écran du compte suspendu par l’administrateur.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte suspendu"
+          }
+        }
+      }
+    },
     "tab.discover" : {
       "comment" : "Onglet Découvrir.",
       "extractionState" : "manual",
@@ -1357,170 +1537,26 @@
         }
       }
     },
-    "waiting.body" : {
-      "comment" : "Écran d’attente : explication.",
+    "update.body" : {
+      "comment" : "Texte de l’écran de mise à jour obligatoire.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre proche doit valider votre accès. Vous serez prévenu par une notification dès que c’est fait. Vous pouvez fermer l’app en attendant."
+            "value" : "Cette version de HeyWatchlist n’est plus prise en charge. Installez la dernière version depuis l’App Store pour continuer."
           }
         }
       }
     },
-    "waiting.check" : {
-      "comment" : "Écran d’attente : relire l’accès.",
+    "update.title" : {
+      "comment" : "Titre de l’écran de mise à jour obligatoire.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vérifier maintenant"
-          }
-        }
-      }
-    },
-    "waiting.checking" : {
-      "comment" : "Écran d’attente : relecture en cours.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification…"
-          }
-        }
-      }
-    },
-    "waiting.refusedBody" : {
-      "comment" : "Accès refusé ou retiré : explication.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La personne qui gère ce serveur n’a pas validé votre accès. Si c’est une erreur, contactez-la directement."
-          }
-        }
-      }
-    },
-    "waiting.refusedTitle" : {
-      "comment" : "Accès refusé ou retiré : titre.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès non accordé"
-          }
-        }
-      }
-    },
-    "waiting.step.access" : {
-      "comment" : "Étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès à toute l’app"
-          }
-        }
-      }
-    },
-    "waiting.step.account" : {
-      "comment" : "Étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compte créé"
-          }
-        }
-      }
-    },
-    "waiting.step.current" : {
-      "comment" : "État d’une étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En attente"
-          }
-        }
-      }
-    },
-    "waiting.step.done" : {
-      "comment" : "État d’une étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminé"
-          }
-        }
-      }
-    },
-    "waiting.step.next" : {
-      "comment" : "État d’une étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À venir"
-          }
-        }
-      }
-    },
-    "waiting.step.review" : {
-      "comment" : "Étape de l’attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Validation par votre proche"
-          }
-        }
-      }
-    },
-    "waiting.title" : {
-      "comment" : "Écran d’attente : titre, sans prénom connu.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demande d’accès envoyée"
-          }
-        }
-      }
-    },
-    "waiting.titleNamed %@" : {
-      "comment" : "Écran d’attente : titre avec le prénom.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merci %@, votre demande est envoyée"
-          }
-        }
-      }
-    },
-    "waiting.withdraw" : {
-      "comment" : "Écran d’attente : supprimer le compte en attente.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer ma demande"
+            "value" : "Mise à jour nécessaire"
           }
         }
       }

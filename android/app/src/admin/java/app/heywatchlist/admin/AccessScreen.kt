@@ -31,6 +31,7 @@ import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPullToRefresh
+import app.heywatchlist.ui.components.HeySearchField
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.HeyTextField
 import app.heywatchlist.ui.components.StatusPill
@@ -69,6 +70,15 @@ fun AccessScreen(viewModel: AccessViewModel) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(key = "search") {
+                    HeySearchField(
+                        value = state.query,
+                        onValueChange = viewModel::search,
+                        placeholder = stringResource(R.string.admin_access_search),
+                        label = stringResource(R.string.admin_access_search),
+                        clearLabel = stringResource(R.string.admin_access_search_clear),
+                    )
+                }
                 state.actionFailure?.let { failure -> item { AdminCard { FailureText(failure) } } }
                 val failure = state.failure
                 when {
@@ -76,12 +86,16 @@ fun AccessScreen(viewModel: AccessViewModel) {
                     state.loading && state.members.isEmpty() -> item { LoadingRow(stringResource(R.string.status_loading)) }
                 }
                 // Une ligne par compte, dans un seul bloc par section ; la ligne ouvre la feuille du compte.
+                val searching = state.query.isNotBlank()
+                if (searching && state.members.isEmpty() && !state.loading && failure == null) {
+                    item { EmptyText(stringResource(R.string.admin_access_search_none)) }
+                }
                 item { SectionTitle(stringResource(R.string.admin_access_members_title)) }
                 if (circle.isNotEmpty()) {
                     item(key = "circle") { MemberGroup(circle, onOpen = { opened = it.id }) }
                 }
                 item { SectionTitle(stringResource(R.string.admin_access_free_title)) }
-                if (free.isEmpty() && !state.loading) {
+                if (free.isEmpty() && !state.loading && !searching) {
                     item { EmptyText(stringResource(R.string.admin_access_free_none)) }
                 }
                 if (free.isNotEmpty()) {

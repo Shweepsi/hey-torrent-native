@@ -11,6 +11,7 @@ import app.heywatchlist.core.AccountFailureException
 import app.heywatchlist.core.AccountGateway
 import app.heywatchlist.core.IdentityCredential
 import app.heywatchlist.core.Profile
+import app.heywatchlist.core.ServiceInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,16 +25,14 @@ import kotlinx.coroutines.launch
 typealias GoogleCredentialRequester = suspend (serverClientId: String, nonce: String) -> IdentityCredential
 
 /**
- * Connexion, attente de validation, déconnexion et suppression du compte.
- * [sessionExpired] émet quand le catalogue constate que la session n'est plus
- * valable : on revient alors à l'accueil, comme quand le renouvellement du
- * profil échoue. [accessChanged] émet quand une notification annonce que
- * l'accès a été accepté : le profil est relu.
+ * Connexion, compte suspendu, déconnexion et suppression du compte, et ce que
+ * le serveur dit à toutes les versions de l'app ([service]). [sessionExpired]
+ * émet quand le catalogue constate que la session n'est plus valable : on
+ * revient alors à l'accueil, comme quand le renouvellement du profil échoue.
  */
 class AccountViewModel(
     val gateway: AccountGateway,
     sessionExpired: Flow<Unit> = emptyFlow(),
-    accessChanged: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<AccountUiState>(AccountUiState.Starting)
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
@@ -44,10 +43,22 @@ class AccountViewModel(
     val welcomePosters: StateFlow<List<String>> = _welcomePosters.asStateFlow()
     private var postersRequested = false
 
+    private val _service = MutableStateFlow(ServiceInfo())
+
+    /** Mise à jour obligatoire et adresse de contact ; rien d'imposé tant que le serveur n'a pas répondu. */
+    val service: StateFlow<ServiceInfo> = _service.asStateFlow()
+
     init {
         viewModelScope.launch { start() }
         viewModelScope.launch { sessionExpired.collect { returnToWelcome() } }
-        viewModelScope.launch { accessChanged.collect { refresh() } }
+    }
+
+    /**
+     * Relit la version minimale et le contact, à chaque arrivée dans l'app et
+     * quel que soit l'écran. Sans réponse, le cœur rend les derniers lus.
+     */
+    fun readService() {
+        viewModelScope.launch { _service.value = gateway.serviceInfo() }
     }
 
     private suspend fun start() {
@@ -79,7 +90,8 @@ class AccountViewModel(
 
     /**
      * Retour dans l'app : le profil est relu, pour voir ce que l'administrateur
-     * a changé entre-temps (compte Plex relié, et donc la demande d'accord).
+     * a changé entre-temps (association, compte Plex relié, et donc la demande
+     * d'accord).
      */
     fun refreshProfile() {
         if (_uiState.value !is AccountUiState.SignedIn) return
@@ -107,7 +119,7 @@ class AccountViewModel(
         _uiState.value = AccountUiState.SignedIn(profile, coreVersionOrEmpty())
     }
 
-    /** Écran d'attente : la personne demande si son accès a été accepté. */
+    /** Compte suspendu : la personne demande si son accès est revenu. */
     fun checkAccess() {
         val start = _uiState.value as? AccountUiState.SignedIn ?: return
         if (start.busy || start.checking) return
@@ -230,7 +242,7 @@ class AccountViewModel(
                 val application = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
                 // Le compte du cœur est partagé avec le catalogue : un seul par processus.
                 val services = (application as HeyWatchlistApp).services
-                AccountViewModel(services.account, services.sessionExpired, services.accessChanged)
+                AccountViewModel(services.account, services.sessionExpired)
             }
         }
     }

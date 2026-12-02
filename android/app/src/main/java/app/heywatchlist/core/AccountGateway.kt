@@ -3,14 +3,11 @@ package app.heywatchlist.core
 import androidx.annotation.StringRes
 import app.heywatchlist.R
 
-/** Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le bloquer. */
+/** Accès à l'app : tout nouveau compte est actif ; l'administrateur peut le suspendre. */
 enum class Access {
     Active,
 
-    /** État inconnu d'une version future du serveur : écran d'attente. */
-    Pending,
-
-    /** Compte bloqué par l'administrateur. */
+    /** Compte suspendu par l'administrateur, ou état inconnu d'une version future du serveur. */
     Refused,
 }
 
@@ -21,9 +18,9 @@ data class Profile(
     val access: Access = Access.Active,
     /**
      * Compte associé par l'administrateur (mode Plex) : watchlist = demandes,
-     * « Sur Plex », notifications. Faux : compte libre, rien de Plex.
+     * « Sur Plex », notifications. Faux, par défaut : compte libre, rien de Plex.
      */
-    val plexMode: Boolean = true,
+    val plexMode: Boolean = false,
     /** L'administrateur a relié ce compte à un compte Plex : l'accord ci-dessous peut se donner. */
     val plexLinked: Boolean = false,
     /** Accord donné pour l'envoi de la watchlist (et de l'historique Plex) à Claude. */
@@ -34,6 +31,16 @@ data class Profile(
     val email: String? = null,
     /** Nom du compte Plex relié par l'administrateur. */
     val plexAccountName: String? = null,
+    /** Identifiant du compte : un autre compte, c'est un autre écran Découvrir. */
+    val id: String = "",
+)
+
+/** Ce que le serveur dit aux apps, même sans compte. */
+data class ServiceInfo(
+    /** Cette version de l'app n'est plus acceptée : seul l'écran de mise à jour s'affiche. */
+    val updateRequired: Boolean = false,
+    /** Adresse de contact (Réglages, compte suspendu, rapport de plantage). */
+    val contactEmail: String? = null,
 )
 
 /** Jeton d'identité obtenu de Google, à faire vérifier par le serveur. */
@@ -90,10 +97,13 @@ interface AccountGateway {
     /** Affiches en tendance (adresses d'images) pour le décor de l'accueil ; sans compte. */
     suspend fun welcomePosters(): List<String>
 
+    /** Version minimale et contact ; sans compte. Jamais en échec : sans réponse, rien n'est imposé. */
+    suspend fun serviceInfo(): ServiceInfo
+
     /** Nonce brut pour une nouvelle connexion. */
     suspend fun newNonce(): String
 
-    /** Une personne inconnue du serveur obtient un compte en attente ([Access.Pending]). */
+    /** Une personne inconnue du serveur obtient un compte libre, actif tout de suite. */
     suspend fun signIn(credential: IdentityCredential): Profile
 
     /** Compte de démonstration, avec le code donné aux relecteurs des stores. */

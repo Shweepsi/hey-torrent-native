@@ -11,11 +11,11 @@ import type { VerifiedIdentity } from "./providers";
 import type { Role } from "./sessions";
 
 /**
- * `refused` : compte bloqué par l'administrateur. `pending` ne se rencontre
- * plus depuis l'ouverture à tous (migration 0013) ; la valeur reste permise
- * par la base.
+ * `refused` : compte bloqué par l'administrateur. L'attente d'acceptation a
+ * disparu avec l'ouverture à tous (migration 0013) : la base permet encore
+ * `pending`, le Worker ne l'écrit plus et le traite comme un blocage.
  */
-export type AccessStatus = "active" | "pending" | "refused";
+export type AccessStatus = "active" | "refused";
 
 export interface User {
   id: string;

@@ -49,7 +49,8 @@ class DesignGuard {
                 AppBackdrop {
                     DetailContent(
                         state = DetailUiState.Loaded(shown),
-                        watchlist = WatchlistUiState(entries = entries, loaded = true),
+                        // Design validé en mode Plex (v0.13.9).
+                        watchlist = WatchlistUiState(entries = entries, loaded = true, plexMode = true),
                         onBack = {},
                         onOpenTitle = {},
                         onRetry = {},

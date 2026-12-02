@@ -73,7 +73,7 @@ fn session_body() -> serde_json::Value {
         "access_token": "acces-1",
         "access_expires_in": 900,
         "refresh_token": "refresh-1",
-        "user": { "id": "u-1", "role": "member", "display_name": "Camille", "providers": ["apple"] },
+        "user": { "id": "u-1", "role": "member", "display_name": "Camille", "providers": ["apple"], "plex_mode": true },
     })
 }
 

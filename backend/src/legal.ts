@@ -26,11 +26,22 @@ function escape(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
+/**
+ * Adresse e-mail de `PRIVACY_CONTACT`, si c'en est une : les apps la proposent.
+ * Même règle que le cœur (`plausible_email`) : une seule `@`, un point dans le
+ * domaine, ni au début ni à la fin, aucun blanc.
+ */
+export function contactEmail(env: Env): string | null {
+  const value = env.PRIVACY_CONTACT?.trim();
+  const plain = /^[^\s@\p{Cc}]+@(?!\.)[^\s@\p{Cc}]*\.[^\s@\p{Cc}]*(?<!\.)$/u;
+  return value && value.length <= 254 && plain.test(value) ? value : null;
+}
+
 function contact(env: Env): string {
   const value = env.PRIVACY_CONTACT?.trim();
   if (!value) return "l’administrateur du service";
   const safe = escape(value);
-  return value.includes("@") && !value.includes(" ") ? `<a href="mailto:${safe}">${safe}</a>` : safe;
+  return contactEmail(env) ? `<a href="mailto:${safe}">${safe}</a>` : safe;
 }
 
 function page(title: string, body: string): Response {

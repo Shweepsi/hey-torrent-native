@@ -12,6 +12,7 @@ struct DiscoverView: View {
     let catalog: any CatalogClient
 
     @Namespace private var zoom
+    @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
 
     var body: some View {
         NavigationStack {
@@ -33,6 +34,11 @@ struct DiscoverView: View {
                                 retry: {},
                                 titleKnown: false
                             )
+                        }
+                        // Rien à proposer faute de watchlist : la place des rangées personnelles explique comment en avoir.
+                        if emptyWatchlist, !model.forYouPending, !model.personalRows.contains(.forYou) {
+                            StartCard()
+                                .padding(.horizontal, 20)
                         }
                         // Une rangée lue mais vide disparaît (comme Android) au lieu d'un titre sans rien dessous.
                         ForEach(model.personalRows.filter { !(model.personal[$0] ?? []).isEmpty }, id: \.self) { row in
@@ -68,6 +74,12 @@ struct DiscoverView: View {
                 GenreView(route: route, client: catalog, zoom: zoom)
             }
         }
+    }
+
+    /// Watchlist lue et vide.
+    private var emptyWatchlist: Bool {
+        guard let watchlist else { return false }
+        return watchlist.loaded && watchlist.entries.isEmpty
     }
 
     private func isEmpty(_ state: Loadable<TitleList>) -> Bool {
@@ -110,6 +122,22 @@ struct DiscoverView: View {
                     .padding(.horizontal, 20)
             }
         }
+    }
+}
+
+/// Watchlist vide : comment recevoir des suggestions.
+private struct StartCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("discover.start.title")
+                .font(.headline)
+            Text("discover.start.body")
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .accessibilityElement(children: .combine)
     }
 }
 

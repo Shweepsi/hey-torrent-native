@@ -28,7 +28,8 @@ import app.heywatchlist.ui.main.TabsScaffold
 import app.heywatchlist.ui.settings.SettingsContent
 import app.heywatchlist.ui.watchlist.WatchlistContent
 import app.heywatchlist.ui.watchlist.WatchlistUiState
-import app.heywatchlist.ui.welcome.WaitingContent
+import app.heywatchlist.ui.welcome.SuspendedContent
+import app.heywatchlist.ui.welcome.UpdateRequiredScreen
 import app.heywatchlist.ui.welcome.WelcomeContent
 import org.junit.Before
 import org.junit.Rule
@@ -86,9 +87,10 @@ class PublicScreenshots {
     private val posters = SampleData.titles(16).mapNotNull { it.posterUrl }
 
     @Test
-    fun attente() = Screenshots.capture(rule, "03-attente") {
-        WaitingContent(
-            state = signedIn.copy(profile = signedIn.profile.copy(access = Access.Pending)),
+    fun suspendu() = Screenshots.capture(rule, "03-compte-suspendu") {
+        SuspendedContent(
+            state = signedIn.copy(profile = signedIn.profile.copy(access = Access.Refused)),
+            contactEmail = "contact@exemple.invalid",
             onCheck = {},
             onSignOut = {},
             onDelete = {},
@@ -98,7 +100,27 @@ class PublicScreenshots {
     }
 
     @Test
+    fun miseAJour() = Screenshots.capture(rule, "03b-mise-a-jour") { UpdateRequiredScreen(posters = posters) }
+
+    @Test
     fun decouvrir() = Screenshots.capture(rule, "04-decouvrir") { Tabs(Tab.Discover) { DiscoverScene() } }
+
+    // Compte libre, watchlist vide : la carte qui explique comment recevoir des suggestions.
+    @Test
+    fun decouvrirDepart() = Screenshots.capture(rule, "04b-decouvrir-depart", act = { scrollDown() }) {
+        Tabs(Tab.Discover) {
+            DiscoverContent(
+                state = discover.copy(personal = emptyMap(), forYouPending = false),
+                emptyWatchlist = true,
+                onRefresh = {},
+                onRetryShelf = {},
+                onRetryGenres = {},
+                onOpenTitle = {},
+                onOpenSearch = {},
+                onOpenGenre = {},
+            )
+        }
+    }
 
     @Test
     fun decouvrirSombre() = Screenshots.capture(rule, "05-decouvrir-sombre", dark = true) { Tabs(Tab.Discover) { DiscoverScene() } }
@@ -137,11 +159,24 @@ class PublicScreenshots {
         DetailScene(entries = emptyList(), detail = SampleData.movieOnPlexDetail)
     }
 
+    // Compte libre : « Où regarder » sous le synopsis.
+    @Test
+    fun ficheOuRegarder() = Screenshots.capture(rule, "06g-fiche-ou-regarder", act = { scrollDown() }) {
+        DetailScene(entries = emptyList(), detail = SampleData.freeMovieDetail)
+    }
+
+    @Test
+    fun ficheOuRegarderSombre() = Screenshots.capture(rule, "06h-fiche-ou-regarder-sombre", dark = true, act = { scrollDown() }) {
+        DetailScene(entries = emptyList(), detail = SampleData.freeMovieDetail)
+    }
+
     @Composable
     private fun DetailScene(entries: List<WatchlistEntry> = SampleData.watchlist, detail: TitleDetail = SampleData.seriesDetail) {
+        // Compte libre si la fiche a « Où regarder » (le cœur ne la donne qu'à lui), sinon mode Plex.
+        val plexMode = detail.watch == null
         DetailContent(
             state = DetailUiState.Loaded(detail),
-            watchlist = WatchlistUiState(entries = entries, loaded = true),
+            watchlist = WatchlistUiState(entries = entries, loaded = true, plexMode = plexMode),
             onBack = {},
             onOpenTitle = {},
             onRetry = {},
@@ -182,6 +217,7 @@ class PublicScreenshots {
             SettingsContent(
                 state = signedIn,
                 privacyUrl = "https://exemple.invalid/confidentialite",
+                contactEmail = "contact@exemple.invalid",
                 onSignOut = {},
                 onDelete = {},
                 onConfirmDelete = {},
@@ -203,7 +239,7 @@ class PublicScreenshots {
 
     @Composable
     private fun WatchlistScene() = WatchlistContent(
-        state = WatchlistUiState(entries = SampleData.watchlist, loaded = true),
+        state = WatchlistUiState(entries = SampleData.watchlist, loaded = true, plexMode = true),
         onRefresh = {},
         onOpenTitle = {},
     )

@@ -25,7 +25,7 @@ struct LiveCatalogClientTests {
         TitleDetail(
             summary: summary, tagline: nil, genres: [], runtimeMinutes: nil, status: nil,
             seasonsCount: nil, episodesCount: nil, seasons: [], cast: [], directors: [],
-            videos: videos, similar: [], collection: [], stale: false
+            videos: videos, similar: [], collection: [], watch: nil, stale: false
         )
     }
 
@@ -68,6 +68,11 @@ struct LiveCatalogClientTests {
             ],
             similar: [summary],
             collection: [summary],
+            watch: WatchOptions(
+                subscription: [WatchProvider(id: 8, name: "Plateforme A", logoUrl: "https://image.tmdb.org/t/p/w92/a.jpg")],
+                free: [],
+                rentOrBuy: [WatchProvider(id: 2, name: "Plateforme B", logoUrl: nil)]
+            ),
             stale: false
         )
         let sheet = TitleSheet(core: detail)
@@ -81,6 +86,15 @@ struct LiveCatalogClientTests {
         #expect(sheet.trailerURL?.absoluteString == "https://www.youtube.com/watch?v=abc_DEF-1")
         #expect(sheet.similar.count == 1)
         #expect(sheet.collection.map(\.onPlex) == [true])
+        #expect(sheet.watch?.subscription.map(\.name) == ["Plateforme A"])
+        #expect(sheet.watch?.subscription.first?.logoURL?.absoluteString == "https://image.tmdb.org/t/p/w92/a.jpg")
+        #expect(sheet.watch?.free.isEmpty == true)
+        #expect(sheet.watch?.rentOrBuy.map(\.id) == [2])
+        #expect(sheet.watch?.isEmpty == false)
+    }
+
+    @Test func anAccountInPlexModeHasNoWatchSection() {
+        #expect(TitleSheet(core: makeDetail(videos: [])).watch == nil)
     }
 
     @Test func withoutATrailerATeaserIsUsed() {

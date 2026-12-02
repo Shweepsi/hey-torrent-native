@@ -336,6 +336,33 @@ describe("accès des comptes", () => {
     });
   });
 
+  it("cherche un compte par son prénom ou son adresse", async () => {
+    const found = await stranger("cherche-1", "zoe.martin@example.com");
+    await stranger("cherche-2", "zoe_dupont@example.org");
+    const search = async (q: string) =>
+      (
+        (await (
+          await call("GET", `/v1/admin/members?q=${encodeURIComponent(q)}`, undefined, admin.access_token)
+        ).json()) as { members: MemberRow[] }
+      ).members.map((m) => m.email);
+    expect(await search("ZOE.MARTIN")).toEqual(["zoe.martin@example.com"]);
+    expect((await search("  zoe ")).sort()).toEqual(["zoe.martin@example.com", "zoe_dupont@example.org"]);
+    // `_` et `%` sont cherchés tels quels, jamais comme jokers.
+    expect(await search("zoe_")).toEqual(["zoe_dupont@example.org"]);
+    expect(await search("%")).toEqual([]);
+    expect(await search("Lina")).toContain("zoe.martin@example.com");
+    expect((await search("")).length).toBeGreaterThan(2);
+    // Ni la casse ni les accents ne comptent, même hors ASCII.
+    await env.DB.prepare("UPDATE users SET display_name = 'Élodie' WHERE id = ?").bind(found.user.id).run();
+    expect(await search("élodie")).toEqual(["zoe.martin@example.com"]);
+    expect(await search("ELODIE")).toEqual(["zoe.martin@example.com"]);
+    expect(await search("élodie")).toEqual(await search("Elodie"));
+    expect(await search("*")).toEqual([]);
+    // Recherche longue : pas de motif LIKE ou GLOB, limités à 50 octets sur D1.
+    expect(await search("é".repeat(100))).toEqual([]);
+    expect(found.user.plex_mode).toBe(false);
+  });
+
   it("donne l'activité de chaque compte pour sa fiche", async () => {
     await env.DB.prepare("UPDATE requests SET status = 'available' WHERE id = ?").bind(MOVIE_ID).run();
     await env.DB.prepare("UPDATE users SET ai_consent_at = ? WHERE id = ?").bind(NOW, member.user.id).run();

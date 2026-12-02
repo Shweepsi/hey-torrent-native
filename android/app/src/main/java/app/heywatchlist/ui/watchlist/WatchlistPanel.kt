@@ -88,7 +88,7 @@ fun WatchlistPanel(
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
     plexLink: PlexLinks? = null,
     loading: Boolean = false,
-    plexMode: Boolean = true,
+    plexMode: Boolean = false,
 ) {
     WatchlistHaptics(inList = entry != null)
     if (loading) {
