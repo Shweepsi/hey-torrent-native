@@ -198,6 +198,19 @@ describe("séries", () => {
     expect(list.map((item) => [item.media_type, item.tmdb_id, item.title, item.watched_at])).toEqual([["tv", 4242, "La Série", NOW + 3_000]]);
   });
 
+  it("compte les épisodes par clé Plex quand Plex ne donne pas les numéros, sans doubler une relecture", async () => {
+    await saveSettings({ plex: PLEX });
+    await link(member, 7, "Zoé");
+    const bare = (ratingKey: string, viewedAt: number) => ({ type: "episode", ratingKey, grandparentRatingKey: "21", accountID: 7, viewedAt });
+    // Trois épisodes sur trois, dont un lu deux fois : il ne compte qu'une fois.
+    history = [bare("301", NOW - 100), bare("302", NOW - 200), bare("301", NOW - 300)];
+    await run();
+    expect(await seenIds(member)).toEqual([]);
+    history = [bare("303", NOW + 500), ...history];
+    await runAgain(NOW + 600);
+    expect(await seenIds(member)).toEqual(["tv:4242"]);
+  });
+
   it("relit tout l'historique une fois, pour un compte relié avant l'import", async () => {
     await saveSettings({ plex: PLEX });
     await link(member, 7, "Zoé");
