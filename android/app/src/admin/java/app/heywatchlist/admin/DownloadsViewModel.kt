@@ -45,9 +45,6 @@ data class DownloadsUiState(
     val completed: List<Download> get() = shown
         .filter { it.state == DownloadState.COMPLETED }
         .sortedByDescending { it.finishedAt }
-
-    /** Une recherche ou un filtre est actif. */
-    val filtering: Boolean get() = query.isNotBlank() || kind != DownloadKind.All
 }
 
 /** Ce qui vient d'être supprimé : titre, et place libérée si les fichiers ont été effacés. */

@@ -305,9 +305,9 @@ private fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -
 private val DeleteWidth = 96.dp
 
 /**
- * Ligne qu'on glisse vers la gauche pour faire apparaître « Supprimer ». Un
- * appui long ouvre directement la confirmation ; les lecteurs d'écran ont
- * « Supprimer » dans les actions de la ligne.
+ * Ligne qu'on glisse vers la gauche (ou qu'on touche) pour faire apparaître
+ * « Supprimer ». Un appui long ouvre directement la confirmation ; les
+ * lecteurs d'écran ont « Supprimer » dans les actions de la ligne.
  */
 @Composable
 private fun SwipeToDelete(
@@ -369,7 +369,8 @@ private fun SwipeToDelete(
                     onLongClickLabel = deleteLabel,
                     // Le retour haptique de l'appui long est celui de combinedClickable.
                     onLongClick = onDelete,
-                    onClick = { if (revealed) onReveal(false) },
+                    // Un toucher montre ou cache « Supprimer », pour qui ne pense pas à glisser.
+                    onClick = { onReveal(!revealed) },
                 )
                 .semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) },
         ) {
@@ -492,7 +493,7 @@ private fun QualityTag(text: String, accent: Boolean = false) {
     val shape = RoundedCornerShape(5.dp)
     HeyText(
         text = text,
-        style = HeyTheme.typography.caption.copy(fontSize = 10.sp, lineHeight = 12.sp, fontFamily = FontFamily.SansSerif),
+        style = HeyTheme.typography.caption.copy(fontSize = 10.sp, lineHeight = 12.sp),
         color = tint,
         maxLines = 1,
         modifier = Modifier

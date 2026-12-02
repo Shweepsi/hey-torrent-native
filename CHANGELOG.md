@@ -18,10 +18,10 @@ récentes sont en tête.
   taille de chaque groupe ; les groupes longs montrent dix lignes puis
   « Afficher les N autres ». Recherche (accents et casse ignorés, titre ou nom
   du fichier) et filtre Tout / Films / Séries.
-- Supprimer : on glisse la ligne vers la gauche, ou appui long ; TalkBack
-  propose « Supprimer » dans les actions de la ligne. La confirmation montre le
-  nom brut du fichier et la place libérée ; un message confirme la
-  suppression. En cours : bouton rond pause, reprise ou nouvel essai
+- Supprimer : on glisse la ligne vers la gauche (ou on la touche), ou appui
+  long ; TalkBack propose « Supprimer » dans les actions de la ligne. La
+  confirmation montre le nom brut du fichier et la place libérée ; un message
+  confirme la suppression. En cours : bouton rond pause, reprise ou nouvel essai
   (erreur en rouge).
 - Cœur : `Download` porte `title`, `year`, `season`, `episode`, `media_type`,
   `poster_url`, `resolution`, `dynamic_range` et `completed_at`
