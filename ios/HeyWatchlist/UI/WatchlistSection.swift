@@ -8,7 +8,8 @@ import SwiftUI
 /// saisons attend). `hasPlexLink` : la fiche montre « Ouvrir dans Plex » (à
 /// côté de la bande-annonce), qui remplace alors « Disponible sur Plex ».
 /// « Marquer comme vu » sous l'ajout ; un titre vu passe dans les « Déjà vus »
-/// de la watchlist (en mode Plex, il quitte sa demande), et se remet à voir.
+/// de la watchlist (en mode Plex, il quitte sa demande) et n'a plus que
+/// « Retirer » : le remettre à voir, c'est le retirer puis le rajouter.
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
@@ -28,7 +29,7 @@ struct WatchlistSection: View {
     var body: some View {
         VStack(spacing: 12) {
             requestArea
-            watchedButton
+            if entry?.watched != true { watchedButton }
         }
         // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
         .sensoryFeedback(trigger: entry != nil) { was, now in
@@ -68,17 +69,13 @@ struct WatchlistSection: View {
         }
     }
 
-    /// « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu.
+    /// « Marquer comme vu » ; un titre déjà vu n'a que « Retirer » (dans son encart).
     private var watchedButton: some View {
-        let watched = entry?.watched == true
-        return Button {
-            Task { await watchlist.setWatched(title, watched: !watched) }
+        Button {
+            Task { await watchlist.setWatched(title, watched: true) }
         } label: {
-            Label(
-                watched ? LocalizedStringKey("watchlist.unmarkWatched") : "watchlist.markWatched",
-                systemImage: watched ? "bookmark" : "checkmark"
-            )
-            .frame(maxWidth: .infinity)
+            Label("watchlist.markWatched", systemImage: "checkmark")
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
         .controlSize(.large)

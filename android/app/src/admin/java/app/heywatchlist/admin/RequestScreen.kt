@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
-import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyTag
 import app.heywatchlist.ui.components.HeyText
@@ -439,7 +438,7 @@ private fun ReleaseRow(release: Release, enabled: Boolean, onClick: () -> Unit, 
             StatusPill(
                 text = stringResource(if (advice.automatic) R.string.admin_advice_found else R.string.admin_advice_badge),
                 tone = StatusTone.Success,
-                icon = HeyIcons.Brain,
+                aiMark = true,
             )
             if (advice.reason.isNotBlank()) HeyText(text = advice.reason, style = HeyTheme.typography.label)
         }

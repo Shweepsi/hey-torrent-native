@@ -5,6 +5,32 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.26.1] - 2026-12-02
+
+### Modifié
+
+- **Le libellé « IA » remplace le cerveau** (choix du propriétaire) : les deux
+  lettres, en Plus Jakarta Sans ExtraBold, marquent tout ce que fait l'IA,
+  pareil sur Android et iPhone : le bouton « Demander à l'IA » de la
+  recherche, la pastille « Conseillée par Claude » d'une demande, l'assistant
+  des Serveurs et des Statistiques (APK admin). Pendant la recherche avec l'IA,
+  le libellé s'éclaircit puis se rallume, sans autre mouvement (rien sous
+  « Réduire les animations »). Plus aucune icône d'IA. Le texte de la page de
+  recherche vide dit aussi de toucher le bouton « IA » (il parlait de l'étoile
+  sur Android).
+- **Un titre déjà vu n'a plus que « Retirer »** sur sa fiche (Android et
+  iPhone) : le bouton « Remettre à voir » doublait « Retirer ». Pour le remettre
+  à voir, on le retire puis on le rajoute.
+
+### Corrigé
+
+- **Le compte « Démo » se passe enfin en mode libre** (Accès, APK admin) : son
+  identifiant fixe (`demo`) n'est pas un UUID, et le cœur comme le Worker
+  refusaient tout chemin de compte qui n'en était pas un. L'écran répondait
+  « Cette demande n'existe plus. » à chaque essai (associer, dissocier,
+  approuver, refuser, relier à un compte Plex). Il faut la nouvelle version de
+  l'APK admin : le refus partait de l'app, avant tout envoi au Worker.
+
 ## [0.26.0] - 2026-12-02
 
 ### Ajouté

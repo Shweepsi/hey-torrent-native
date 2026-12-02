@@ -29,8 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -42,6 +40,7 @@ import app.heywatchlist.ui.components.CinemaBackdrop
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.theme.BrandFont
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
@@ -119,7 +118,7 @@ internal fun Wordmark(name: String, modifier: Modifier = Modifier) {
             },
             style = HeyTheme.typography.display.copy(
                 color = colors.onBackground,
-                fontFamily = WordmarkFont,
+                fontFamily = BrandFont,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.02).em,
             ),
@@ -128,8 +127,6 @@ internal fun Wordmark(name: String, modifier: Modifier = Modifier) {
 }
 
 private const val WORDMARK_PREFIX = "Hey"
-
-private val WordmarkFont = FontFamily(Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold))
 
 /** Une promesse de l'app : icône dans une pastille teintée, et une phrase. */
 @Composable

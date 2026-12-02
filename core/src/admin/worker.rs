@@ -417,6 +417,19 @@ fn path_id(id: &str) -> Result<&str, AdminError> {
     }
 }
 
+/// Identifiant fixe du compte de démonstration du Worker : le seul qui n'est pas un UUID.
+const DEMO_MEMBER_ID: &str = "demo";
+
+/// Comme [`path_id`], pour un compte : le compte de démonstration est admis
+/// (il se passe en mode libre ou Plex comme les autres).
+fn member_path_id(id: &str) -> Result<&str, AdminError> {
+    if id == DEMO_MEMBER_ID {
+        Ok(id)
+    } else {
+        path_id(id)
+    }
+}
+
 /// Filtre de la file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum RequestFilter {
@@ -542,7 +555,7 @@ pub(crate) async fn members(account: &Account, query: &str) -> Result<Vec<Member
 /// Débloque (`granted`) ou bloque un compte.
 pub(crate) async fn decide(account: &Account, id: &str, granted: bool) -> Result<(), AdminError> {
     let verb = if granted { "approve" } else { "refuse" };
-    let target = format!("/v1/admin/members/{}/{verb}", path_id(id)?);
+    let target = format!("/v1/admin/members/{}/{verb}", member_path_id(id)?);
     call(
         account,
         reqwest::Method::POST,
@@ -561,7 +574,7 @@ pub(crate) async fn set_plex_mode(
     on: bool,
 ) -> Result<u32, AdminError> {
     let verb = if on { "associate" } else { "dissociate" };
-    let target = format!("/v1/admin/members/{}/{verb}", path_id(id)?);
+    let target = format!("/v1/admin/members/{}/{verb}", member_path_id(id)?);
     let bytes = call(
         account,
         reqwest::Method::POST,
@@ -907,7 +920,7 @@ pub(crate) async fn set_plex_account(
     member_id: &str,
     plex: Option<&PlexAccount>,
 ) -> Result<(), AdminError> {
-    let target = format!("/v1/admin/members/{}/plex", path_id(member_id)?);
+    let target = format!("/v1/admin/members/{}/plex", member_path_id(member_id)?);
     let result = match plex {
         Some(plex) => {
             let body =
@@ -947,6 +960,14 @@ mod tests {
         assert!(path_id("11111111-1111-4111-8111-111111111111").is_ok());
         assert!(path_id("../settings").is_err());
         assert!(path_id("").is_err());
+    }
+
+    #[test]
+    fn the_demo_account_is_a_member_but_never_a_request() {
+        assert_eq!(member_path_id("demo").unwrap(), "demo");
+        assert!(member_path_id("11111111-1111-4111-8111-111111111111").is_ok());
+        assert!(member_path_id("demo/../settings").is_err());
+        assert!(path_id("demo").is_err());
     }
 
     #[test]

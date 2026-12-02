@@ -76,7 +76,8 @@
     <string name="search_placeholder">Rechercher un film ou une série</string>
     <string name="search_label">Recherche de films et de séries</string>
     <string name="search_clear">Effacer la recherche</string>
-    <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez l’étoile pour demander à l’IA.</string>
+    <string name="search_hint">Saisissez un titre. Ou décrivez une envie («&#160;un thriller nordique&#160;») et touchez le bouton «&#160;IA&#160;», à droite de la recherche, pour demander à l’IA.</string>
+    <string name="ai_mark">IA</string>
     <string name="search_ask">Demander à l’IA</string>
     <string name="search_ask_caption">Proposés par l’IA</string>
     <string name="search_ask_no_results">L’IA n’a rien trouvé pour «&#160;%1$s&#160;».</string>
@@ -128,7 +129,6 @@
     <string name="watchlist_watched">Déjà vu</string>
     <string name="watchlist_mark_watched">Marquer comme vu</string>
     <string name="watchlist_mark_watched_title">Marquer «&#160;%1$s&#160;» comme vu</string>
-    <string name="watchlist_unmark_watched">Remettre à voir</string>
     <string name="watchlist_section_watched">Déjà vus</string>
     <string name="watchlist_remove">Retirer</string>
     <string name="watchlist_remove_long">Retirer de ma watchlist</string>
