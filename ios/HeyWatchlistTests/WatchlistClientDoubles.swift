@@ -6,10 +6,11 @@ extension WatchlistEntry {
     static func sample(
         _ id: Int,
         kind: TitleKind = .movie,
-        state: RequestState = .requested,
+        state: RequestState? = .requested,
         seasons: [Int]? = nil,
         pending: Bool = false,
-        refusalReason: String? = nil
+        refusalReason: String? = nil,
+        watchedAt: Date? = nil
     ) -> WatchlistEntry {
         WatchlistEntry(
             ref: TitleRef(kind: kind, id: id),
@@ -20,7 +21,8 @@ extension WatchlistEntry {
             addedAt: Date(timeIntervalSince1970: 1_800_000_000),
             state: state,
             refusalReason: refusalReason,
-            pending: pending
+            pending: pending,
+            watchedAt: watchedAt
         )
     }
 }

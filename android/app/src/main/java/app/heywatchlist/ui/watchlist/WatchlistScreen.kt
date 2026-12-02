@@ -47,6 +47,7 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
+import app.heywatchlist.ui.components.SeenMark
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.barsPadding
 import app.heywatchlist.ui.components.glassEdge
@@ -200,11 +201,14 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HeyPoster(
-            url = entry.posterUrl,
-            modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
-            shape = RoundedCornerShape(14.dp),
-        )
+        Box {
+            HeyPoster(
+                url = entry.posterUrl,
+                modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
+                shape = RoundedCornerShape(14.dp),
+            )
+            if (entry.watched) SeenMark(modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HeyText(
                 text = entry.title,

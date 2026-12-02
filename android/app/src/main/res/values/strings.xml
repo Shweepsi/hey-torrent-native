@@ -60,6 +60,7 @@
     <string name="shelf_recently_on_plex">Arrivé récemment sur Plex</string>
     <string name="badge_on_plex">Sur Plex</string>
     <string name="badge_waiting">En attente</string>
+    <string name="badge_seen">Vu</string>
     <string name="shelf_trending">Tendances</string>
     <string name="shelf_now_playing">Au cinéma</string>
     <string name="shelf_upcoming">À venir</string>

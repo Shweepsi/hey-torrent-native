@@ -69,9 +69,11 @@ import app.heywatchlist.ui.components.BottomFade
 import app.heywatchlist.ui.components.GlassTab
 import app.heywatchlist.ui.components.GlassTabBar
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.LocalPosterShortcuts
 import app.heywatchlist.ui.components.LocalTabBarSpace
 import app.heywatchlist.ui.components.LocalWaitingTitles
+import app.heywatchlist.ui.components.PosterMarks
 import app.heywatchlist.ui.components.PosterShortcuts
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.discover.DetailScreen
@@ -173,6 +175,15 @@ fun MainScreen(
             .filter { it.state == RequestState.Requested || it.state == RequestState.InProgress }
             .mapTo(mutableSetOf()) { it.key }
     }
+    // Compte libre : « Vu » et petit marque-page sur les affiches, d'après sa watchlist personnelle.
+    val marks = remember(watchlistState.entries, profile.plexMode) {
+        if (profile.plexMode) {
+            PosterMarks()
+        } else {
+            val (seen, toSee) = watchlistState.entries.partition { it.watched }
+            PosterMarks(seen = seen.mapTo(mutableSetOf()) { it.key }, saved = toSee.mapTo(mutableSetOf()) { it.key })
+        }
+    }
     // Appui long sur une affiche : ajouter ou retirer de la watchlist, comme sur iPhone.
     val shortcuts = remember(watchlistState.entries, watchlist) {
         PosterShortcuts(
@@ -208,7 +219,11 @@ fun MainScreen(
     // Convention Android : depuis un autre onglet, retour revient à Découvrir avant de quitter l'app.
     if (stack.isEmpty() && tab != Tab.Discover) BackHandler { tab = Tab.Discover }
     val animations = rememberAnimationsEnabled()
-    CompositionLocalProvider(LocalWaitingTitles provides waiting, LocalPosterShortcuts provides shortcuts) {
+    CompositionLocalProvider(
+        LocalWaitingTitles provides waiting,
+        LocalPosterShortcuts provides shortcuts,
+        LocalPosterMarks provides marks,
+    ) {
         rememberTransition(stackState, label = "stack").AnimatedContent(
             contentKey = { it.entry?.id },
             transitionSpec = { stackTransition(forward = targetState.depth > initialState.depth, animations = animations) },

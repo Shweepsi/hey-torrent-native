@@ -108,6 +108,8 @@ private struct HeroCard: View {
             OnPlexBadge().padding(12)
         } else if title.isWaiting(in: watchlist) {
             PosterBadge(text: "badge.waiting", systemImage: "clock").padding(12)
+        } else if let mark = title.posterMark(in: watchlist) {
+            PosterMarkView(mark: mark).padding(12)
         }
     }
 

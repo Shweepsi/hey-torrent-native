@@ -79,6 +79,7 @@ import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.LocalWaitingTitles
 import app.heywatchlist.ui.components.OnPlexBadge
 import app.heywatchlist.ui.components.OnScrim
+import app.heywatchlist.ui.components.PosterMark
 import app.heywatchlist.ui.components.Scrim
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.StaleBanner
@@ -376,6 +377,7 @@ private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier =
         when {
             title.onPlex -> OnPlexBadge(modifier = badge)
             title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
+            else -> PosterMark(title.key, modifier = badge)
         }
         // Reflet du verre sur le bord de la carte, par-dessus l'image.
         Box(modifier = Modifier.matchParentSize().border(1.dp, HeroEdge, shape))

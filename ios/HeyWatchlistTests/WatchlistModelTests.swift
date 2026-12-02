@@ -98,6 +98,28 @@ struct WatchlistModelTests {
         #expect(model.busy.isEmpty)
     }
 
+    @Test func titlesOfAFreeWatchlistCarryTheirMark() async {
+        let client = FakeWatchlistClient()
+        await client.set(stored: [
+            .sample(603, state: nil),
+            .sample(604, state: nil, watchedAt: Date(timeIntervalSince1970: 1_800_000_100)),
+        ])
+        let model = WatchlistModel(client: client)
+        await model.open()
+        #expect(Title.sample(603).posterMark(in: model) == .saved)
+        #expect(Title.sample(604).posterMark(in: model) == .seen)
+        #expect(Title.sample(605).posterMark(in: model) == nil)
+        #expect(Title.sample(603).posterMark(in: nil) == nil)
+    }
+
+    @Test func aPlexAccountHasNoMarkOnItsPosters() async {
+        let client = FakeWatchlistClient()
+        await client.set(stored: [.sample(603)])
+        let model = WatchlistModel(client: client, plexMode: true)
+        await model.open()
+        #expect(Title.sample(603).posterMark(in: model) == nil)
+    }
+
     @Test func aFailedRefreshKeepsWhatIsShown() async {
         let client = FakeWatchlistClient()
         await client.set(stored: [.sample(603)])

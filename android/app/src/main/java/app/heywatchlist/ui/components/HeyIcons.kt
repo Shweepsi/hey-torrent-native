@@ -177,6 +177,31 @@ object HeyIcons {
         }
     }
 
+    /** Titre de la watchlist, sur une affiche : le même marque-page, plein. */
+    val BookmarkFilled: ImageVector by lazy {
+        filled("BookmarkFilled") {
+            moveTo(6.5f, 4f)
+            lineTo(17.5f, 4f)
+            lineTo(17.5f, 20f)
+            lineTo(12f, 16.2f)
+            lineTo(6.5f, 20f)
+            close()
+        }
+    }
+
+    /** Titre déjà vu : un œil. */
+    val Eye: ImageVector by lazy {
+        stroked("Eye") {
+            moveTo(2.5f, 12f)
+            curveTo(5f, 7.5f, 8.3f, 5.5f, 12f, 5.5f)
+            curveTo(15.7f, 5.5f, 19f, 7.5f, 21.5f, 12f)
+            curveTo(19f, 16.5f, 15.7f, 18.5f, 12f, 18.5f)
+            curveTo(8.3f, 18.5f, 5f, 16.5f, 2.5f, 12f)
+            close()
+            circle(12f, 12f, 3f)
+        }
+    }
+
     /** Onglet Réglages : des curseurs. */
     val Sliders: ImageVector by lazy {
         stroked("Sliders") {

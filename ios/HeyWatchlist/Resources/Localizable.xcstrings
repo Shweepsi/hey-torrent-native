@@ -25,6 +25,18 @@
         }
       }
     },
+    "badge.seen" : {
+      "comment" : "Pastille sur l’affiche d’un titre déjà vu (compte libre).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vu"
+          }
+        }
+      }
+    },
     "badge.waiting" : {
       "comment" : "Pastille sur l'affiche d'un titre demandé, pas encore sur Plex.",
       "extractionState" : "manual",

@@ -103,7 +103,7 @@ private struct WatchlistRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            PosterView(url: entry.posterURL)
+            PosterView(url: entry.posterURL, mark: entry.watched ? .seen : nil, compactMark: true)
                 .frame(width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: entry.name)

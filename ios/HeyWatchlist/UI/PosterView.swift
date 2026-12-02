@@ -78,12 +78,17 @@ struct RemoteImage: View {
 }
 
 /// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
-/// seule la pastille « Sur Plex » (ou « En attente »), sur son fond sombre opaque.
+/// seule une pastille (« Sur Plex », « En attente », « Vu »), sur son fond
+/// sombre opaque, ou le petit marque-page d'un titre de la watchlist.
 struct PosterView: View {
     let url: URL?
     var onPlex = false
     /// Titre demandé, pas encore disponible.
     var waiting = false
+    /// Compte libre : titre déjà vu, ou dans sa watchlist.
+    var mark: PosterMark?
+    /// La marque en icône seule (vignette d'une liste, trop étroite pour le mot).
+    var compactMark = false
 
     private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
@@ -98,9 +103,54 @@ struct PosterView: View {
                     OnPlexBadge().padding(6)
                 } else if waiting {
                     PosterBadge(text: "badge.waiting", systemImage: "clock").padding(6)
+                } else if let mark {
+                    PosterMarkView(mark: mark, compact: compactMark).padding(compactMark ? 4 : 6)
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Ce qu'un compte libre (watchlist personnelle, sans demande) voit sur
+/// l'affiche d'un titre : « Vu » s'il est déjà vu, un marque-page s'il est
+/// dans sa watchlist. Jamais en mode Plex, où « Sur Plex » et « En attente »
+/// parlent.
+enum PosterMark: Equatable {
+    case seen
+    case saved
+
+    /// Le mot que VoiceOver dit à la place de l'affiche, muette.
+    var spokenLabel: LocalizedStringKey {
+        switch self {
+        case .seen: "badge.seen"
+        case .saved: "watchlist.inList"
+        }
+    }
+}
+
+/// Pastille « Vu » (icône et texte), ou, pour une vignette ou un titre à voir,
+/// une petite pastille ronde sans texte : le marque-page de la watchlist.
+struct PosterMarkView: View {
+    let mark: PosterMark
+    var compact = false
+
+    var body: some View {
+        switch mark {
+        case .seen where !compact:
+            PosterBadge(text: "badge.seen", systemImage: "eye")
+        case .seen:
+            dot(systemImage: "eye")
+        case .saved:
+            dot(systemImage: "bookmark.fill")
+        }
+    }
+
+    private func dot(systemImage: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(Color(red: 0.05, green: 0.05, blue: 0.06), in: Circle())
     }
 }
 
@@ -113,6 +163,13 @@ extension Title {
         guard !onPlex else { return false }
         guard let state = watchlist?.entry(for: ref)?.state else { return false }
         return state == .requested || state == .inProgress
+    }
+
+    /// Compte libre : la marque de ce titre, d'après sa watchlist personnelle.
+    @MainActor
+    func posterMark(in watchlist: WatchlistModel?) -> PosterMark? {
+        guard let watchlist, !watchlist.plexMode, let entry = watchlist.entry(for: ref) else { return nil }
+        return entry.watched ? .seen : .saved
     }
 }
 
@@ -163,12 +220,13 @@ struct PosterCard: View {
     @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
 
     private var waiting: Bool { title.isWaiting(in: watchlist) }
+    private var mark: PosterMark? { title.posterMark(in: watchlist) }
 
     var body: some View {
         let route = TitleRoute(title, in: context)
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 8) {
-                PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting)
+                PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting, mark: mark)
                     .matchedTransitionSource(id: route.source, in: zoom)
                 // Hauteur fixe (deux lignes de titre, une de légende) : la rangée ne
                 // saute pas. L'année suit le titre, la place libre reste en bas.
@@ -215,11 +273,15 @@ struct PosterCard: View {
                 }
             }
         } preview: {
-            PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting)
+            PosterView(url: title.posterURL, onPlex: title.onPlex, waiting: waiting, mark: mark)
                 .frame(width: 240)
         }
-        // L'affiche est muette pour VoiceOver : la présence sur Plex se dit ici.
-        .accessibilityValue(title.onPlex ? Text("badge.onPlex") : waiting ? Text("badge.waiting") : Text(verbatim: ""))
+        // L'affiche est muette pour VoiceOver : la pastille se dit ici.
+        .accessibilityValue(
+            title.onPlex ? Text("badge.onPlex")
+                : waiting ? Text("badge.waiting")
+                : mark.map { Text($0.spokenLabel) } ?? Text(verbatim: "")
+        )
     }
 }
 

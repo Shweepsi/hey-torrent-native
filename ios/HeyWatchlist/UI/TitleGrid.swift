@@ -78,11 +78,14 @@ private struct TitleRow: View {
     let context: String
     let zoom: Namespace.ID
 
+    @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
+
     var body: some View {
         let route = TitleRoute(title, in: context)
+        let mark = title.posterMark(in: watchlist)
         NavigationLink(value: route) {
             HStack(alignment: .top, spacing: 12) {
-                PosterView(url: title.posterURL)
+                PosterView(url: title.posterURL, mark: mark, compactMark: true)
                     .frame(width: TitleRows.posterWidth)
                     .matchedTransitionSource(id: route.source, in: zoom)
                 VStack(alignment: .leading, spacing: 4) {
@@ -108,7 +111,9 @@ private struct TitleRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(title.onPlex ? Text("badge.onPlex") : Text(verbatim: ""))
+        .accessibilityValue(
+            title.onPlex ? Text("badge.onPlex") : mark.map { Text($0.spokenLabel) } ?? Text(verbatim: "")
+        )
     }
 }
 
