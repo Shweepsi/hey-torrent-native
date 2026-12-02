@@ -151,18 +151,20 @@ async function checkTitle(env: Env, fetcher: FetchLike, sender: PushSender, titl
 
 /**
  * Passage horaire : au plus `MAX_ALERTS_PER_RUN` titres suivis par des comptes
- * libres actifs et pas relus depuis `ALERT_INTERVAL`, les jamais relus d'abord. Un film déjà vu de tous
- * ses suiveurs n'a plus rien à annoncer : il n'est plus relu. Un titre en
- * échec n'arrête pas le passage.
+ * libres actifs et pas relus depuis `ALERT_INTERVAL`, les jamais relus
+ * d'abord. Un film déjà vu de tous ses suiveurs n'a plus rien à annoncer : il
+ * n'est plus relu. Un titre en échec n'arrête pas le passage.
  */
 export async function alertsDue(env: Env, fetcher: FetchLike, sender: PushSender, now: number): Promise<void> {
-  // Titres que plus aucun compte libre ne suit : leur état oublié, un nouvel
-  // ajout repart d'un état relu, sans annoncer ce qui est sorti entre-temps.
+  // Titres que plus aucun compte libre ne suit (ou film vu de tous) : leur
+  // état oublié, un nouvel ajout (ou un « à voir ») repart d'un état relu,
+  // sans annoncer ce qui est sorti entre-temps.
   await env.DB.prepare(
     `DELETE FROM title_alerts WHERE NOT EXISTS (
        SELECT 1 FROM watchlist_items w JOIN users u ON u.id = w.user_id
        WHERE w.media_type = title_alerts.media_type AND w.tmdb_id = title_alerts.tmdb_id
-         AND w.deleted_at IS NULL AND u.plex_mode = 0 AND u.status = 'active')`,
+         AND w.deleted_at IS NULL AND u.plex_mode = 0 AND u.status = 'active'
+         AND (w.media_type = 'tv' OR w.watched_at IS NULL))`,
   ).run();
   const { results: due } = await env.DB.prepare(
     `SELECT w.media_type, w.tmdb_id, MAX(w.title) AS title, a.streaming, a.last_season, a.streaming_notified_at

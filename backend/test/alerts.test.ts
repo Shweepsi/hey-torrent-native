@@ -201,6 +201,21 @@ describe("passage", () => {
     expect(fetchCalls).toEqual([]);
   });
 
+  it("repart d'un état relu quand un film vu redevient à voir", async () => {
+    const alex = await freeAccount();
+    await add(alex.session, `movie/${MATRIX}`);
+    await run(NOW);
+    await add(alex.session, `movie/${MATRIX}`, { watched: true });
+    await run(NOW + ALERT_INTERVAL);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM title_alerts").first<{ n: number }>()).toEqual({ n: 0 });
+    // Arrivé en streaming pendant qu'il était « Vu » : pas une nouvelle.
+    fiches[`/3/movie/${MATRIX}`] = movie({ flatrate: [provider("Plateforme A", 1)] });
+    setNow(NOW); // Session encore valable.
+    await add(alex.session, `movie/${MATRIX}`, { watched: false });
+    await run(NOW + 2 * ALERT_INTERVAL);
+    expect(pushes).toEqual([]);
+  });
+
   it("garde l'état connu quand TMDB est en panne, et n'envoie rien", async () => {
     const alex = await freeAccount();
     await add(alex.session, `movie/${MATRIX}`);
