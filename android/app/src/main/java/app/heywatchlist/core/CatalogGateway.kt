@@ -11,11 +11,9 @@ enum class MediaKind { Movie, Tv }
 enum class Shelf {
     /** Films et séries mêlés. */
     TrendingWeek,
-    PopularMovies,
     NowPlayingMovies,
     UpcomingMovies,
     TopRatedMovies,
-    PopularSeries,
     OnTheAirSeries,
     TopRatedSeries,
 }
@@ -45,7 +43,7 @@ data class Title(
 /** Une page de titres. [stale] : lue dans le cache de l'appareil faute de réseau. */
 data class TitlePage(val items: List<Title>, val page: Int, val totalPages: Int, val stale: Boolean)
 
-/** Titres proposés au compte. [byAssistant] : choisis par Claude (« Choisi pour toi »), sinon par TMDB (« Pour toi »). */
+/** Titres proposés au compte. [byAssistant] : choisis par Claude, sinon par TMDB (la rangée « Pour vous » ne les distingue pas). */
 data class ForYou(val titles: TitlePage, val byAssistant: Boolean)
 
 data class Genre(val id: Int, val name: String)
@@ -212,7 +210,7 @@ interface CatalogGateway {
 }
 
 /**
- * Liens « Ouvrir dans Plex » : [app], lien `plex:` de l'app Plex, essayé
+ * Liens « Sur Plex » : [app], lien `plex:` de l'app Plex, essayé
  * d'abord ; [web] (app.plex.tv, dans le navigateur) si l'app n'est pas là.
  */
 data class PlexLinks(val web: String, val app: String?)

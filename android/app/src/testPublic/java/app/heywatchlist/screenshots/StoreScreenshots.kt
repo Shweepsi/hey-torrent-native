@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  * affiches inventées. Rien de Plex : ni badge ni bouton « Sur Plex », ni
  * rangée Plex, ni Réglages (qui parlent des notifications Plex) ; aucun
  * état de demande (pas d'écran Watchlist) ; aucun écran admin. L'IA en
- * avant : « Choisi pour toi » et la recherche avec l'IA.
+ * avant : « Pour vous » et la recherche avec l'IA.
  * Lancées avec les autres captures (`-Pscreenshots`).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -55,9 +55,8 @@ class StoreScreenshots {
                         shelf to ShelfState.Loaded(StoreData.titles(i * 3 + 1), stale = false)
                     }.toMap(),
                     genres = GenresState.Loaded(StoreData.genres),
-                    // « Choisi pour toi » par l'IA, sans Plex.
+                    // « Pour vous », sans Plex.
                     personal = mapOf(PersonalRow.ForYou to StoreData.titles(6)),
-                    chosenByAssistant = true,
                 ),
                 onRefresh = {},
                 onRetryShelf = {},

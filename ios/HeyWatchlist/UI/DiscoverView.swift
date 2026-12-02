@@ -27,12 +27,11 @@ struct DiscoverView: View {
                         genreSection
                         if model.forYouPending, !model.personalRows.contains(.forYou) {
                             ShelfRow(
-                                title: PersonalRow.forYou.title(chosenByAssistant: false),
+                                title: PersonalRow.forYou.title,
                                 context: "personal.forYou",
                                 state: .loading,
                                 zoom: zoom,
-                                retry: {},
-                                titleKnown: false
+                                retry: {}
                             )
                         }
                         // Rien à proposer faute de watchlist : la place des rangées personnelles explique comment en avoir.
@@ -43,7 +42,7 @@ struct DiscoverView: View {
                         // Une rangée lue mais vide disparaît (comme Android) au lieu d'un titre sans rien dessous.
                         ForEach(model.personalRows.filter { !unseenPersonal($0).isEmpty }, id: \.self) { row in
                             ShelfRow(
-                                title: row.title(chosenByAssistant: model.chosenByAssistant),
+                                title: row.title,
                                 context: "personal.\(row)",
                                 state: .loaded(TitleList(items: unseenPersonal(row), totalPages: 1, stale: false)),
                                 zoom: zoom,
@@ -163,14 +162,11 @@ private struct ShelfRow: View {
     let zoom: Namespace.ID
     let retry: () -> Void
     var caption: (Title) -> String = \.caption
-    /// Faux : nom pas encore connu (« Pour toi » ou « Choisi pour toi »), masqué.
-    var titleKnown = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.title2.bold())
-                .redacted(reason: titleKnown ? [] : .placeholder)
                 .padding(.horizontal, 20)
                 .accessibilityAddTraits(.isHeader)
             switch state {

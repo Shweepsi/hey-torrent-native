@@ -156,7 +156,8 @@ private fun WatchlistList(
                             entry = entry,
                             busy = entry.key in state.busy,
                             onClick = { onOpenTitle(entry.toTitle()) },
-                            onMarkWatched = { onMarkWatched(entry) },
+                            // Une demande qui attend ne se marque pas « Vu » : cela la retirerait.
+                            onMarkWatched = { onMarkWatched(entry) }.takeUnless { entry.requestPending },
                         )
                     }
                     if (watched.isNotEmpty()) {
@@ -227,7 +228,7 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
         }
         if (onMarkWatched != null) {
             HeyIconButton(
-                icon = HeyIcons.Check,
+                icon = HeyIcons.Eye,
                 contentDescription = stringResource(R.string.watchlist_mark_watched_title, entry.title),
                 onClick = { if (!busy) onMarkWatched() },
             )

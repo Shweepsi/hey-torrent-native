@@ -10,8 +10,6 @@ val DiscoverShelves: List<Shelf> = listOf(
     Shelf.TrendingWeek,
     Shelf.NowPlayingMovies,
     Shelf.UpcomingMovies,
-    Shelf.PopularMovies,
-    Shelf.PopularSeries,
     Shelf.OnTheAirSeries,
     Shelf.TopRatedMovies,
     Shelf.TopRatedSeries,
@@ -49,8 +47,6 @@ data class DiscoverUiState(
     val shelves: Map<Shelf, ShelfState> = DiscoverShelves.associateWith { ShelfState.Loading },
     /** Titres des rangées personnelles ; une rangée absente, vide ou en échec ne s'affiche pas. */
     val personal: Map<PersonalRow, List<Title>> = emptyMap(),
-    /** Les titres de [PersonalRow.ForYou] ont été choisis par Claude : la rangée s'appelle « Choisi pour toi ». */
-    val chosenByAssistant: Boolean = false,
     /**
      * La première lecture de [PersonalRow.ForYou], sans copie gardée sur
      * l'appareil, est en cours : sa place est réservée, sinon elle s'insérerait après coup

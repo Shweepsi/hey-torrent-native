@@ -15,7 +15,7 @@ struct SettingsView: View {
                     GlassEffectContainer(spacing: 12) {
                         VStack(alignment: .leading, spacing: 16) {
                             accountCard
-                            // Même ordre qu'Android : « Choisi pour toi » avant les notifications.
+                            // Même ordre qu'Android : « Suggestions de l’IA » avant les notifications.
                             assistantCard
                             NotificationsCard(plexMode: state.profile.plexMode)
                             if let failure = state.failure {
@@ -79,7 +79,7 @@ struct SettingsView: View {
     }
 
     /// Accord pour les choix de l'assistant, proposé aux comptes reliés à Plex.
-    /// « Choisi pour toi » sur une rangée : le nom, une phrase et l'interrupteur.
+    /// « Suggestions de l’IA » sur une rangée : le nom, une phrase et l'interrupteur.
     private var assistantCard: some View {
         Toggle(isOn: Binding(
             get: { state.profile.aiConsent },

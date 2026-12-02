@@ -3,7 +3,7 @@ import Observation
 
 /// État de l'écran Découvrir : une rangée par liste du catalogue, plus les
 /// genres. Chaque rangée se charge seule : l'échec de l'une ne bloque pas les
-/// autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
+/// autres. Les rangées personnelles (« Pour vous », « Arrivé récemment sur
 /// Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Le modèle vit aussi longtemps que les onglets, donc les données
 /// survivent au changement d'onglet.
 ///
@@ -22,9 +22,7 @@ final class DiscoverModel {
     )
     /// Titres des rangées personnelles déjà lues.
     private(set) var personal: [PersonalRow: [Title]] = [:]
-    /// La rangée « Pour toi » vient de l'assistant : elle change de titre.
-    private(set) var chosenByAssistant = false
-    /// Première lecture de « Pour toi » en cours, sans copie gardée sur
+    /// Première lecture de « Pour vous » en cours, sans copie gardée sur
     /// l'appareil : sa place est réservée, sinon elle s'insérerait après coup
     /// au-dessus des rangées déjà affichées depuis l'appareil, qui sauteraient.
     private(set) var forYouPending = true
@@ -100,9 +98,8 @@ final class DiscoverModel {
         var keptShown = false
         if showingKept, personal[row] == nil,
            let kept = await client.keptPersonal(row), personal[row] == nil {
-            // Titres et nom de la rangée d'un coup, à la place réservée : rien ne saute.
+            // Titres d'un coup, à la place réservée : rien ne saute.
             personal[row] = kept.items
-            if row == .forYou { chosenByAssistant = kept.byAssistant }
             keptShown = true
         }
         // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
@@ -110,7 +107,6 @@ final class DiscoverModel {
         let list = try? await client.personal(row)
         if let list, !keptShown {
             personal[row] = list.items
-            if row == .forYou { chosenByAssistant = list.byAssistant }
         }
         if row == .forYou { forYouPending = false }
     }

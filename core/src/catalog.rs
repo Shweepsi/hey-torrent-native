@@ -58,11 +58,9 @@ impl MediaType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Shelf {
     TrendingWeek,
-    PopularMovies,
     NowPlayingMovies,
     UpcomingMovies,
     TopRatedMovies,
-    PopularSeries,
     OnTheAirSeries,
     TopRatedSeries,
 }
@@ -73,11 +71,9 @@ impl Shelf {
     fn route(self) -> (&'static str, Option<MediaType>) {
         match self {
             Self::TrendingWeek => ("trending/all/week", None),
-            Self::PopularMovies => ("movie/popular", Some(MediaType::Movie)),
             Self::NowPlayingMovies => ("movie/now_playing", Some(MediaType::Movie)),
             Self::UpcomingMovies => ("movie/upcoming", Some(MediaType::Movie)),
             Self::TopRatedMovies => ("movie/top_rated", Some(MediaType::Movie)),
-            Self::PopularSeries => ("tv/popular", Some(MediaType::Tv)),
             Self::OnTheAirSeries => ("tv/on_the_air", Some(MediaType::Tv)),
             Self::TopRatedSeries => ("tv/top_rated", Some(MediaType::Tv)),
         }

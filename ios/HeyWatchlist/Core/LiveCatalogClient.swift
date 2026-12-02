@@ -186,8 +186,6 @@ extension DiscoverShelf {
         case .trending: .trendingWeek
         case .nowPlaying: .nowPlayingMovies
         case .upcoming: .upcomingMovies
-        case .popularMovies: .popularMovies
-        case .popularSeries: .popularSeries
         case .onTheAirSeries: .onTheAirSeries
         case .topRatedMovies: .topRatedMovies
         case .topRatedSeries: .topRatedSeries

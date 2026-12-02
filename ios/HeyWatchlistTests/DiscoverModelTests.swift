@@ -31,26 +31,13 @@ struct DiscoverModelTests {
         await client.set(personal: { row in row == .forYou ? .sample([7, 8]) : .sample([]) })
         let model = DiscoverModel(client: client)
         #expect(model.personalRows.isEmpty)
-        // Place réservée à « Pour toi » jusqu'à sa première lecture.
+        // Place réservée à « Pour vous » jusqu'à sa première lecture.
         #expect(model.forYouPending)
         await model.start()
         #expect(!model.forYouPending)
         #expect(model.personalRows == [.forYou])
         #expect(model.personal[.forYou]?.map(\.ref.id) == [7, 8])
         #expect(Set(await client.personalCalls) == Set(PersonalRow.allCases))
-    }
-
-    @Test func theForYouRowSaysWhenTheAssistantChoseIt() async {
-        let client = FakeCatalogClient()
-        await client.set(personal: { _ in
-            var list = TitleList.sample([4])
-            list.byAssistant = true
-            return list
-        })
-        let model = DiscoverModel(client: client)
-        #expect(!model.chosenByAssistant)
-        await model.start()
-        #expect(model.chosenByAssistant)
     }
 
     @Test func aFailingPersonalRowStaysHiddenAndKeepsWhatWasShown() async {
@@ -86,7 +73,7 @@ struct DiscoverModelTests {
         await model.start()
         #expect(model.state(of: .upcoming) == .failed(.unavailable))
         #expect(model.state(of: .trending).value?.ids == [1])
-        #expect(model.state(of: .popularSeries).value?.ids == [1])
+        #expect(model.state(of: .onTheAirSeries).value?.ids == [1])
         #expect(model.genres.value != nil)
     }
 
@@ -200,7 +187,7 @@ struct DiscoverModelTests {
         #expect(!model.isStale)
         #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [3])
         // Une rangée sans copie gardée attend sa lecture.
-        #expect(model.state(of: .popularMovies) == .loading)
+        #expect(model.state(of: .nowPlaying) == .loading)
 
         // La lecture est faite (elle met à jour la copie de l'appareil) sans rien changer à l'écran.
         await gate.open()
@@ -210,7 +197,7 @@ struct DiscoverModelTests {
         #expect(model.genres.value?.map(\.name) == ["Drame"])
         #expect(await client.shelfCalls.count == DiscoverShelf.allCases.count)
         // Sans copie gardée, la lecture s'affiche.
-        #expect(model.state(of: .popularMovies).value?.ids == [9])
+        #expect(model.state(of: .nowPlaying).value?.ids == [9])
 
         // Tirer pour rafraîchir affiche la lecture.
         await model.refresh()
@@ -233,7 +220,7 @@ struct DiscoverModelTests {
         #expect(model.state(of: .upcoming) == .failed(.server))
     }
 
-    @Test func theKeptChosenForYouRowShowsAtOnceAndStaysOnScreen() async {
+    @Test func theKeptForYouRowShowsAtOnceAndStaysOnScreen() async {
         let client = FakeCatalogClient()
         let gate = Gate()
         var kept = TitleList.sample([5, 6])
@@ -248,12 +235,11 @@ struct DiscoverModelTests {
         let model = DiscoverModel(client: client)
         let loading = Task { await model.start() }
 
-        // Titres et nom « Choisi pour toi » d'un coup, avant la réponse du serveur.
+        // Les titres gardés d'un coup, avant la réponse du serveur.
         while model.personal[.forYou] == nil {
             await Task.yield()
         }
         #expect(model.personal[.forYou]?.map(\.ref.id) == [5, 6])
-        #expect(model.chosenByAssistant)
 
         await gate.open()
         await loading.value
@@ -275,7 +261,6 @@ struct DiscoverModelTests {
         let model = DiscoverModel(client: client)
         await model.start()
         #expect(model.personal[.forYou]?.map(\.ref.id) == [5])
-        #expect(model.chosenByAssistant)
         #expect(!model.forYouPending)
     }
 }

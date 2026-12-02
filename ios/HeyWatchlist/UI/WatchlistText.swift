@@ -30,6 +30,10 @@ extension WatchlistEntry {
         }
     }
 
+    /// Demande qui attend encore (demandée ou en cours) : pas de « Vu », qui la
+    /// retirerait. Un titre arrivé, refusé ou sans demande se marque « Vu ».
+    var requestPending: Bool { state == .requested || state == .inProgress }
+
     /// Icône de l'état, comme Android.
     var stateSymbol: String {
         if pending { return "clock" }
@@ -37,7 +41,7 @@ extension WatchlistEntry {
         case nil: return "checkmark"
         case .requested: return "clock"
         case .inProgress: return "arrow.down"
-        case .available: return "checkmark"
+        case .available: return "play.fill"
         case .refused: return "xmark"
         }
     }

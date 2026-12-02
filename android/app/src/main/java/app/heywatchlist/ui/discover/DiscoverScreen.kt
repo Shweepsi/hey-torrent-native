@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -99,7 +98,6 @@ private val CardWidth = 124.dp
 private const val HERO_COUNT = 6
 private const val HERO_ASPECT_RATIO = 16f / 10f
 private const val SKELETON_CARDS = 6
-private val HeadingSkeletonWidth = 140.dp
 
 /**
  * Onglet Découvrir : recherche, carrousel des tendances, genres, puis les
@@ -247,7 +245,7 @@ private fun DiscoverList(
         item(key = "genres") { GenresSection(state.genres, onOpenGenre, onRetryGenres) }
         if (state.forYouPending && PersonalRow.ForYou !in personal) {
             item(key = PersonalRow.ForYou.name) {
-                ShelfRow(heading = null, state = ShelfState.Loading, onOpen = onOpenTitle, onRetry = {}, caption = ::mixedCaption)
+                ShelfRow(heading = stringResource(R.string.shelf_for_you), state = ShelfState.Loading, onOpen = onOpenTitle, onRetry = {}, caption = ::mixedCaption)
             }
         }
         // Rien à proposer faute de watchlist : la place des rangées personnelles explique comment en avoir.
@@ -256,7 +254,7 @@ private fun DiscoverList(
         }
         items(personal, key = { it.name }) { row ->
             ShelfRow(
-                heading = stringResource(personalTitleRes(row, state.chosenByAssistant)),
+                heading = stringResource(personalTitleRes(row)),
                 state = ShelfState.Loaded(personalTitles.getValue(row), stale = false),
                 onOpen = onOpenTitle,
                 onRetry = {},
@@ -428,22 +426,14 @@ private fun GenresSection(state: GenresState, onOpenGenre: (Genre) -> Unit, onRe
 /** Une rangée de titres. [caption] : légende d'un titre, à partir de son type en toutes lettres. */
 @Composable
 private fun ShelfRow(
-    /** Nul : nom pas encore connu (« Pour toi » ou « Choisi pour toi »), une barre le remplace. */
-    heading: String?,
+    heading: String,
     state: ShelfState,
     onOpen: (Title) -> Unit,
     onRetry: () -> Unit,
     caption: (Title, kindLabel: String) -> String?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (heading != null) {
-            SectionTitle(text = heading, modifier = Modifier.screenPadding())
-        } else {
-            val line = with(LocalDensity.current) { HeyTheme.typography.title.lineHeight.toDp() }
-            Box(modifier = Modifier.screenPadding().height(line), contentAlignment = Alignment.CenterStart) {
-                Skeleton(modifier = Modifier.width(HeadingSkeletonWidth).height(line * 0.7f), shape = HeyTheme.shapes.button)
-            }
-        }
+        SectionTitle(text = heading, modifier = Modifier.screenPadding())
         when (state) {
             ShelfState.Loading -> {
                 val loading = stringResource(R.string.status_loading)
@@ -496,8 +486,8 @@ private fun mixedCaption(title: Title, kindLabel: String): String =
     listOfNotNull(kindLabel, title.year?.toString()).joinToString(META_SEPARATOR)
 
 @StringRes
-private fun personalTitleRes(row: PersonalRow, chosenByAssistant: Boolean): Int = when (row) {
-    PersonalRow.ForYou -> if (chosenByAssistant) R.string.shelf_chosen_for_you else R.string.shelf_for_you
+private fun personalTitleRes(row: PersonalRow): Int = when (row) {
+    PersonalRow.ForYou -> R.string.shelf_for_you
     PersonalRow.RecentlyOnPlex -> R.string.shelf_recently_on_plex
 }
 
@@ -506,8 +496,6 @@ private fun shelfTitleRes(shelf: Shelf): Int = when (shelf) {
     Shelf.TrendingWeek -> R.string.shelf_trending
     Shelf.NowPlayingMovies -> R.string.shelf_now_playing
     Shelf.UpcomingMovies -> R.string.shelf_upcoming
-    Shelf.PopularMovies -> R.string.shelf_popular_movies
-    Shelf.PopularSeries -> R.string.shelf_popular_series
     Shelf.OnTheAirSeries -> R.string.shelf_on_the_air
     Shelf.TopRatedMovies -> R.string.shelf_top_rated_movies
     Shelf.TopRatedSeries -> R.string.shelf_top_rated_series

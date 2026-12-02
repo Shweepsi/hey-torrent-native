@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
+import app.heywatchlist.core.RequestState
 import app.heywatchlist.ui.components.AppBackdrop
 import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.PosterMarks
@@ -39,7 +40,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Garde-fous de « Vu » (2026-12-02) : le bouton existe aussi en mode Plex, les
- * titres vus ont leur section, la pastille « Vu » l'emporte sur « Sur Plex »
+ * titres vus ont leur section, une demande qui attend ne se marque pas « Vu »,
+ * la pastille « Vu » l'emporte sur « Sur Plex »
  * sur une affiche, et Découvrir ne propose pas ce qui est vu. Lancés avec les
  * captures, comme [DesignGuard].
  */
@@ -92,6 +94,48 @@ class WatchedGuard {
         rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(seen.title))
         rule.onAllNodesWithText("Déjà vus").assertCountEquals(1)
         rule.onAllNodes(hasContentDescription("Marquer « ${seen.title} » comme vu")).assertCountEquals(0)
+    }
+
+    // Une demande qui attend (demandée ou en cours) n'a pas « Vu » : cela la retirerait
+    // sans prévenir (audit de simplicité, 2026-12-02). Arrivée ou refusée, si.
+    @Test
+    fun aPendingRequestCannotBeMarkedWatched() {
+        val entries = SampleData.watchlist
+        show {
+            WatchlistContent(
+                state = WatchlistUiState(entries = entries, loaded = true, plexMode = true),
+                onRefresh = {},
+                onOpenTitle = {},
+            )
+        }
+        val pending = setOf(RequestState.Requested, RequestState.InProgress)
+        entries.forEach { entry ->
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(entry.title))
+            val expected = if (entry.state in pending) 0 else 1
+            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(expected)
+        }
+    }
+
+    @Test
+    fun aRequestedTitlePageHasNoWatchedButton() {
+        val detail = SampleData.seriesDetail
+        val requested = SampleData.watchlist.first { it.state == RequestState.Requested }
+            .copy(kind = detail.summary.kind, id = detail.summary.id, title = detail.summary.title)
+        show {
+            DetailContent(
+                state = DetailUiState.Loaded(detail),
+                watchlist = WatchlistUiState(entries = listOf(requested), loaded = true, plexMode = true),
+                onBack = {},
+                onOpenTitle = {},
+                onRetry = {},
+                onToggleSeason = {},
+                onRetrySeason = {},
+                onAddToWatchlist = {},
+                onRemoveFromWatchlist = {},
+            )
+        }
+        rule.onAllNodesWithText("Dans ma watchlist").assertCountEquals(1)
+        rule.onAllNodesWithText("Marquer comme vu").assertCountEquals(0)
     }
 
     @Test

@@ -37,7 +37,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        // Pendant le chargement, l'encart « Disponible sur Plex » attend : le lien arrive avec la fiche.
+                        // Pendant le chargement, l'encart « Sur Plex » attend : le lien arrive avec la fiche.
                         WatchlistSection(
                             title: model.shownTitle,
                             seasons: watchlistSeasons,
@@ -187,7 +187,7 @@ struct TitleDetailView: View {
                     .buttonStyle(.glass)
                     .accessibilityHint(Text("detail.trailer.hint"))
                 }
-                // « Ouvrir dans Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
+                // « Sur Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
                 if let plexLink {
                     Link(destination: plexLink) {
                         Label("detail.openInPlex", systemImage: "play.rectangle.fill")

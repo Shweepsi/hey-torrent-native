@@ -61,7 +61,7 @@ class SessionAwareCatalogGatewayTest {
         catalog.onSeason = { _, _ -> failing(CatalogFailure.SignedOut) }
 
         val reads: List<suspend () -> Unit> = listOf(
-            { gateway.shelf(Shelf.PopularMovies, 1) },
+            { gateway.shelf(Shelf.NowPlayingMovies, 1) },
             { gateway.genres(MediaKind.Movie) },
             { gateway.byGenre(MediaKind.Movie, 28, 1) },
             { gateway.search("dune", 1) },

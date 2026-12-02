@@ -5,6 +5,40 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.28.0] - 2026-12-02
+
+Audit de simplicité (coupes 2, 3, 5 et 6, choisies par le propriétaire).
+
+### Modifié
+
+- **Un seul mot par chose, « vous » partout** (Android et iPhone) : la rangée
+  personnelle de Découvrir s'appelle toujours « Pour vous » (plus de
+  « Pour toi » / « Choisi pour toi » selon que l'IA a choisi) ; l'accord et
+  la carte des Réglages s'appellent « Suggestions de l'IA » ; « Sur Plex »
+  remplace « Disponible », « Disponible sur Plex » et « Ouvrir dans Plex » ;
+  la pastille des affiches demandées dit « Demandé » au lieu
+  d'« En attente » ; un changement pas encore envoyé dit « Envoi… » ; le
+  bouton d'ajout et le choix des saisons disent « Ajouter » pour tous les
+  comptes (plus de « Demander ») ; les rangées notées et le bandeau hors
+  ligne ont le même texte sur les deux téléphones. Admin : la statistique
+  suit (« Suggestions de l'IA »).
+- **Découvrir passe de 8 à 6 rangées** : « Films populaires » et
+  « Séries populaires », qui recoupaient « Tendances », disparaissent
+  (cœur, Android, iPhone). « Tendances » et le carrousel restent. Le nom de
+  la rangée « Pour vous » est connu d'avance : plus de barre d'attente à sa
+  place pendant le premier chargement.
+- **Une icône par sens** : œil pour « Vu » (bouton de la fiche et de la
+  watchlist, encart « Déjà vu »), marque-page pour « Dans ma watchlist »,
+  triangle de lecture pour « Sur Plex » (pastille, encart, état). La coche ne
+  sert plus qu'à confirmer. Android garde ses icônes maison déjà présentes,
+  iPhone les SF Symbols `eye`, `bookmark.circle.fill`, `play.fill`.
+
+### Corrigé
+
+- **« Vu » ne retire plus une demande sans prévenir** : sur un titre
+  « Demandé » ou « En cours », le bouton « Vu » est caché (fiche et
+  watchlist) ; « Retirer » reste. Il revient une fois le titre arrivé ou
+  refusé.
 ## [0.27.0] - 2026-12-02
 
 ### Ajouté

@@ -9,6 +9,15 @@ struct TitleTextTests {
         #expect(Title.sample(1, kind: .series).caption == "Série · 2020")
     }
 
+    /// Une demande qui attend ne se marque pas « Vu » : cela la retirerait sans prévenir.
+    @Test func onlyAPendingRequestCannotBeMarkedWatched() {
+        #expect(WatchlistEntry.sample(1, state: .requested).requestPending)
+        #expect(WatchlistEntry.sample(1, state: .inProgress).requestPending)
+        #expect(!WatchlistEntry.sample(1, state: .available).requestPending)
+        #expect(!WatchlistEntry.sample(1, state: .refused).requestPending)
+        #expect(!WatchlistEntry.sample(1, state: nil).requestPending)
+    }
+
     @Test func aTitleNobodyVotedForHasNoRating() {
         let unrated = Title(
             ref: TitleRef(kind: .movie, id: 1), name: "Nouveau", year: nil, overview: "",
@@ -25,7 +34,7 @@ struct TitleTextTests {
         #expect(upcoming.caption(in: .upcoming) == "12 mars 2026")
         #expect(Title.sample(1).caption(in: .upcoming) == "2020")
         #expect(Title.sample(1).caption(in: .trending) == "Film · 2020")
-        #expect(Title.sample(1).caption(in: .popularMovies) == "2020")
+        #expect(Title.sample(1).caption(in: .nowPlaying) == "2020")
     }
 
     @Test func aMovieSheetShowsItsRuntime() {

@@ -8,8 +8,6 @@ extension DiscoverShelf {
         case .trending: "discover.shelf.trending"
         case .nowPlaying: "discover.shelf.nowPlaying"
         case .upcoming: "discover.shelf.upcoming"
-        case .popularMovies: "discover.shelf.popularMovies"
-        case .popularSeries: "discover.shelf.popularSeries"
         case .onTheAirSeries: "discover.shelf.onTheAirSeries"
         case .topRatedMovies: "discover.shelf.topRatedMovies"
         case .topRatedSeries: "discover.shelf.topRatedSeries"
@@ -18,9 +16,9 @@ extension DiscoverShelf {
 }
 
 extension PersonalRow {
-    func title(chosenByAssistant: Bool) -> LocalizedStringResource {
+    var title: LocalizedStringResource {
         switch self {
-        case .forYou: chosenByAssistant ? "discover.shelf.chosenForYou" : "discover.shelf.forYou"
+        case .forYou: "discover.shelf.forYou"
         case .recentlyOnPlex: "discover.shelf.recentlyOnPlex"
         }
     }

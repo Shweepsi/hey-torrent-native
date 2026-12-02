@@ -78,7 +78,7 @@ struct MainTabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
-        // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse. Un compte
+        // Accord pour « Suggestions de l’IA » : demandé de lui-même, jusqu'à une réponse. Un compte
         // libre ne le voit qu'après son premier ajout : avant, l'IA n'aurait rien sur quoi s'appuyer.
         .sheet(isPresented: Binding(
             get: { !state.profile.aiConsentAnswered && !consentLater && (state.profile.plexLinked || !watchlist.entries.isEmpty) },

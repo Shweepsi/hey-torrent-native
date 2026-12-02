@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Demande d'accord pour « Choisi pour toi », ouverte d'elle-même tant que la
+/// Demande d'accord pour « Suggestions de l’IA », ouverte d'elle-même tant que la
 /// personne n'a pas répondu. « Activer » ou « Non merci » sont gardés par le serveur ; fermer
 /// la feuille remet la question à plus tard. Réglages permet de changer d'avis.
 struct AiConsentSheet: View {

@@ -56,7 +56,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En attente"
+            "value" : "Demandé"
           }
         }
       }
@@ -188,7 +188,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hors ligne : ce contenu est enregistré sur votre appareil."
+            "value" : "Hors ligne : ce contenu vient de votre appareil."
           }
         }
       }
@@ -230,7 +230,7 @@
       }
     },
     "consent.ai.body" : {
-      "comment" : "Texte de la demande d'accord pour « Choisi pour toi » : ce qui part au service d'IA.",
+      "comment" : "Texte de la demande d'accord pour « Suggestions de l’IA » : ce qui part au service d'IA.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
@@ -242,7 +242,7 @@
       }
     },
     "consent.ai.body.watchlist" : {
-      "comment" : "Accord pour « Choisi pour toi », compte non relié à Plex.",
+      "comment" : "Accord pour « Suggestions de l’IA », compte non relié à Plex.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
@@ -254,7 +254,7 @@
       }
     },
     "consent.decline" : {
-      "comment" : "Refus de la demande d'accord pour « Choisi pour toi ».",
+      "comment" : "Refus de la demande d'accord pour « Suggestions de l’IA ».",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
@@ -440,7 +440,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible sur Plex"
+            "value" : "Sur Plex"
           }
         }
       }
@@ -697,18 +697,6 @@
         }
       }
     },
-    "discover.shelf.chosenForYou" : {
-      "comment" : "Rangée de Découvrir : titres choisis par l'assistant d'après l'historique Plex.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisi pour toi"
-          }
-        }
-      }
-    },
     "discover.shelf.forYou" : {
       "comment" : "Rangée de Découvrir : recommandations tirées de la watchlist.",
       "extractionState" : "manual",
@@ -716,7 +704,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour toi"
+            "value" : "Pour vous"
           }
         }
       }
@@ -741,30 +729,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séries en cours de diffusion"
-          }
-        }
-      }
-    },
-    "discover.shelf.popularMovies" : {
-      "comment" : "Rangée des films populaires.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Films populaires"
-          }
-        }
-      }
-    },
-    "discover.shelf.popularSeries" : {
-      "comment" : "Rangée des séries populaires.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Séries populaires"
           }
         }
       }
@@ -1262,7 +1226,7 @@
       }
     },
     "settings.ai.enable" : {
-      "comment" : "Bouton de la demande d'accord pour « Choisi pour toi ».",
+      "comment" : "Bouton de la demande d'accord pour « Suggestions de l’IA ».",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
@@ -1280,7 +1244,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisi pour toi"
+            "value" : "Suggestions de l’IA"
           }
         }
       }
@@ -1724,18 +1688,6 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Que voulez-vous demander ?"
-          }
-        }
-      }
-    },
-    "watchlist.chooseSeasons.personal" : {
-      "comment" : "Titre du choix des saisons, compte libre.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
             "value" : "Quelles saisons vous intéressent ?"
           }
         }
@@ -1861,18 +1813,6 @@
         }
       }
     },
-    "watchlist.request" : {
-      "comment" : "Valide le choix des saisons.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demander"
-          }
-        }
-      }
-    },
     "watchlist.season.one %@" : {
       "comment" : "Une saison demandée ; %@ : son numéro.",
       "extractionState" : "manual",
@@ -1952,7 +1892,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible"
+            "value" : "Sur Plex"
           }
         }
       }
@@ -1976,7 +1916,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En attente d’envoi"
+            "value" : "Envoi…"
           }
         }
       }

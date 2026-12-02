@@ -35,8 +35,6 @@ class DiscoverViewModelTest {
                 Shelf.TrendingWeek,
                 Shelf.NowPlayingMovies,
                 Shelf.UpcomingMovies,
-                Shelf.PopularMovies,
-                Shelf.PopularSeries,
                 Shelf.OnTheAirSeries,
                 Shelf.TopRatedMovies,
                 Shelf.TopRatedSeries,
@@ -77,20 +75,6 @@ class DiscoverViewModelTest {
         assertEquals(listOf(titleOf(3)), personal[PersonalRow.RecentlyOnPlex])
         assertEquals(1, catalog.forYouCalls)
         assertEquals(1, catalog.recentlyAddedCalls)
-    }
-
-    @Test
-    fun forYouSaysWhenTheAssistantChose() = runTest(main.dispatcher) {
-        catalog.onForYou = { pageOf(titleOf(1)) }
-        catalog.onRecentlyAdded = { pageOf(titleOf(3)) }
-        val viewModel = DiscoverViewModel(catalog)
-        advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.chosenByAssistant)
-
-        catalog.forYouByAssistant = true
-        viewModel.refresh()
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.chosenByAssistant)
     }
 
     @Test
@@ -163,7 +147,7 @@ class DiscoverViewModelTest {
     fun retryReadsOnlyTheFailedShelf() = runTest(main.dispatcher) {
         var failFirst = true
         catalog.onShelf = { shelf, _ ->
-            if (shelf == Shelf.PopularSeries && failFirst) failing(CatalogFailure.Network) else pageOf(titleOf(1))
+            if (shelf == Shelf.OnTheAirSeries && failFirst) failing(CatalogFailure.Network) else pageOf(titleOf(1))
         }
         val viewModel = DiscoverViewModel(catalog)
         advanceUntilIdle()
@@ -171,11 +155,11 @@ class DiscoverViewModelTest {
         failFirst = false
 
         viewModel.retry(Shelf.TrendingWeek)
-        viewModel.retry(Shelf.PopularSeries)
+        viewModel.retry(Shelf.OnTheAirSeries)
         advanceUntilIdle()
 
-        assertEquals(listOf(Shelf.PopularSeries to 1), catalog.shelfCalls)
-        loaded(viewModel.uiState.value, Shelf.PopularSeries)
+        assertEquals(listOf(Shelf.OnTheAirSeries to 1), catalog.shelfCalls)
+        loaded(viewModel.uiState.value, Shelf.OnTheAirSeries)
     }
 
     @Test
@@ -303,7 +287,7 @@ class DiscoverViewModelTest {
         assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
         assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
         // Une rangée sans copie gardée attend sa lecture.
-        assertEquals(ShelfState.Loading, state.shelf(Shelf.PopularMovies))
+        assertEquals(ShelfState.Loading, state.shelf(Shelf.NowPlayingMovies))
 
         // La lecture est faite (elle met à jour la copie de l'appareil) sans rien changer à l'écran.
         gate.complete(Unit)
@@ -315,7 +299,7 @@ class DiscoverViewModelTest {
         assertEquals(DiscoverShelves.size, catalog.shelfCalls.size)
         assertEquals(1, catalog.recentlyAddedCalls)
         // Sans copie gardée, la lecture s'affiche.
-        assertEquals(listOf(titleOf(10 + Shelf.PopularMovies.ordinal.toLong())), loaded(state, Shelf.PopularMovies).titles)
+        assertEquals(listOf(titleOf(10 + Shelf.NowPlayingMovies.ordinal.toLong())), loaded(state, Shelf.NowPlayingMovies).titles)
 
         // Tirer pour rafraîchir affiche la lecture.
         viewModel.refresh()
@@ -343,7 +327,7 @@ class DiscoverViewModelTest {
         assertEquals(GenresState.Loaded(listOf(Genre(28, "Action"))), state.genres)
         assertEquals(listOf(titleOf(3)), state.personal[PersonalRow.RecentlyOnPlex])
         // Sans copie gardée, l'échec s'affiche comme avant.
-        assertEquals(ShelfState.Failed(CatalogFailure.Unknown), state.shelf(Shelf.PopularMovies))
+        assertEquals(ShelfState.Failed(CatalogFailure.Unknown), state.shelf(Shelf.NowPlayingMovies))
     }
 
     @Test
@@ -354,15 +338,13 @@ class DiscoverViewModelTest {
             gate.await()
             pageOf(titleOf(7))
         }
-        catalog.forYouByAssistant = true
 
         val viewModel = DiscoverViewModel(catalog)
         runCurrent()
 
-        // Titres et nom « Choisi pour toi » d'un coup, avant la réponse du serveur.
+        // Les titres gardés d'un coup, avant la réponse du serveur.
         var state = viewModel.uiState.value
         assertEquals(listOf(titleOf(5), titleOf(6)), state.personal[PersonalRow.ForYou])
-        assertTrue(state.chosenByAssistant)
 
         gate.complete(Unit)
         advanceUntilIdle()
@@ -372,12 +354,10 @@ class DiscoverViewModelTest {
         assertFalse(state.forYouPending)
 
         // Tirer pour rafraîchir affiche la lecture.
-        catalog.forYouByAssistant = false
         viewModel.refresh()
         advanceUntilIdle()
         state = viewModel.uiState.value
         assertEquals(listOf(titleOf(7)), state.personal[PersonalRow.ForYou])
-        assertFalse(state.chosenByAssistant)
     }
 
     @Test
@@ -390,7 +370,6 @@ class DiscoverViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(listOf(titleOf(5)), state.personal[PersonalRow.ForYou])
-        assertTrue(state.chosenByAssistant)
         assertFalse(state.forYouPending)
     }
 

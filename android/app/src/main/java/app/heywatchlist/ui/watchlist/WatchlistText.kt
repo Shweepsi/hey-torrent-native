@@ -46,10 +46,17 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
         null -> HeyIcons.Check
         RequestState.Requested -> HeyIcons.Clock
         RequestState.InProgress -> HeyIcons.Download
-        RequestState.Available -> HeyIcons.Check
+        RequestState.Available -> HeyIcons.Play
         RequestState.Refused -> HeyIcons.Close
     }
 }
+
+/**
+ * Demande qui attend encore (demandée ou en cours) : pas de « Vu », qui la
+ * retirerait. Un titre arrivé, refusé ou sans demande se marque « Vu ».
+ */
+internal val WatchlistEntry.requestPending: Boolean
+    get() = state == RequestState.Requested || state == RequestState.InProgress
 
 /** Pastille de l'état d'une demande ; rien pour une entrée sans demande (compte libre). */
 @Composable

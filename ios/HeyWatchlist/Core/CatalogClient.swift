@@ -16,8 +16,6 @@ enum DiscoverShelf: CaseIterable, Hashable, Sendable {
     case trending
     case nowPlaying
     case upcoming
-    case popularMovies
-    case popularSeries
     case onTheAirSeries
     case topRatedMovies
     case topRatedSeries
@@ -66,7 +64,7 @@ struct TitleList: Equatable, Sendable {
     /// Page vraiment rendue : le cœur saute les pages que le tri par langue
     /// vide. `nil` : celle demandée.
     var page: Int? = nil
-    /// Rangée « Pour toi » choisie par l'assistant (titre « Choisi pour toi »).
+    /// Rangée « Pour vous » choisie par l'assistant plutôt que par TMDB.
     var byAssistant = false
 
     /// La liste sans les titres donnés (ceux que la personne a déjà vus).
@@ -187,8 +185,8 @@ protocol CatalogClient: Sendable {
     func keptShelf(_ shelf: DiscoverShelf) async -> TitleList?
     /// Comme `keptShelf`, pour les genres.
     func keptGenres(of kind: TitleKind) async -> [TitleGenre]?
-    /// Comme `keptShelf`, pour une rangée personnelle : « Pour toi » (ou
-    /// « Choisi pour toi ») est la dernière lue pour le compte connecté.
+    /// Comme `keptShelf`, pour une rangée personnelle : « Pour vous » est la
+    /// dernière lue pour le compte connecté.
     func keptPersonal(_ row: PersonalRow) async -> TitleList?
     /// Titres d'un genre, du plus populaire au moins populaire. `genre` est
     /// toujours un identifiant de genre de *film* (`genres(of: .movie)`) : pour

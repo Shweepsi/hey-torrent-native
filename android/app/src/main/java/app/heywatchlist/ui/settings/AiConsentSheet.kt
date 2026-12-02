@@ -10,7 +10,7 @@ import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeySheet
 
 /**
- * Demande d'accord pour « Choisi pour toi », ouverte d'elle-même tant que la
+ * Demande d'accord pour « Suggestions de l’IA », ouverte d'elle-même tant que la
  * personne n'a pas répondu. « Activer » ou « Non merci » sont des réponses gardées par le
  * serveur ; fermer la feuille remet la question à plus tard. La carte de
  * Réglages permet toujours de changer d'avis.

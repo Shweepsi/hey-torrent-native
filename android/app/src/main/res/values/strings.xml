@@ -42,7 +42,7 @@
     <string name="status_refreshing">Actualisation…</string>
     <string name="state_expanded">Ouverte</string>
     <string name="state_collapsed">Fermée</string>
-    <string name="catalog_stale">Ces données viennent de l’appareil et peuvent ne pas être à jour.</string>
+    <string name="catalog_stale">Hors ligne : ce contenu vient de votre appareil.</string>
     <string name="kind_movie">Film</string>
     <string name="kind_series">Série</string>
     <string name="kind_movies">Films</string>
@@ -55,20 +55,17 @@
     <string name="discover_start_title">Vos suggestions</string>
     <string name="discover_start_body">Ajoutez quelques titres à votre watchlist pour recevoir des suggestions faites pour vous.</string>
     <string name="discover_genres">Genres</string>
-    <string name="shelf_for_you">Pour toi</string>
-    <string name="shelf_chosen_for_you">Choisi pour toi</string>
+    <string name="shelf_for_you">Pour vous</string>
     <string name="shelf_recently_on_plex">Arrivé récemment sur Plex</string>
     <string name="badge_on_plex">Sur Plex</string>
-    <string name="badge_waiting">En attente</string>
+    <string name="badge_waiting">Demandé</string>
     <string name="badge_seen">Vu</string>
     <string name="shelf_trending">Tendances</string>
     <string name="shelf_now_playing">Au cinéma</string>
     <string name="shelf_upcoming">À venir</string>
-    <string name="shelf_popular_movies">Films populaires</string>
-    <string name="shelf_popular_series">Séries populaires</string>
     <string name="shelf_on_the_air">Séries en cours de diffusion</string>
-    <string name="shelf_top_rated_movies">Mieux notés (films)</string>
-    <string name="shelf_top_rated_series">Mieux notées (séries)</string>
+    <string name="shelf_top_rated_movies">Films les mieux notés</string>
+    <string name="shelf_top_rated_series">Séries les mieux notées</string>
 
     <string name="genre_no_titles">Aucun titre pour ce genre.</string>
     <string name="genre_no_series">Aucune série ne correspond à ce genre.</string>
@@ -105,9 +102,8 @@
     <string name="detail_no_episodes">Aucun épisode n’est indiqué pour cette saison.</string>
     <string name="detail_similar">Titres similaires</string>
     <string name="detail_collection">De la même saga</string>
-    <string name="detail_on_plex">Disponible sur Plex</string>
-    <string name="detail_open_in_plex">Ouvrir dans Plex</string>
-    <string name="detail_open_in_plex_short">Sur Plex</string>
+    <string name="detail_on_plex">Sur Plex</string>
+    <string name="detail_open_in_plex">Sur Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
@@ -124,7 +120,7 @@
 
     <!-- Watchlist et demandes -->
     <string name="watchlist_add">Ajouter à ma watchlist</string>
-    <string name="watchlist_add_short">Watchlist</string>
+    <string name="watchlist_add_short">Ajouter</string>
     <string name="watchlist_in_list">Dans ma watchlist</string>
     <string name="watchlist_watched">Déjà vu</string>
     <string name="watchlist_mark_watched">Marquer comme vu</string>
@@ -134,19 +130,17 @@
     <string name="watchlist_remove_long">Retirer de ma watchlist</string>
     <string name="poster_menu_cancel">Annuler</string>
     <string name="watchlist_edit_seasons">Modifier les saisons</string>
-    <string name="watchlist_choose_seasons">Que voulez-vous demander ?</string>
-    <string name="watchlist_choose_seasons_personal">Quelles saisons vous intéressent ?</string>
+    <string name="watchlist_choose_seasons">Quelles saisons vous intéressent ?</string>
     <string name="watchlist_whole_series">Série entière</string>
     <string name="watchlist_specials">Épisodes spéciaux</string>
-    <string name="watchlist_seasons_submit">Demander</string>
-    <string name="watchlist_seasons_submit_personal">Ajouter</string>
+    <string name="watchlist_seasons_submit">Ajouter</string>
     <string name="watchlist_seasons_cancel">Annuler</string>
     <string name="watchlist_state_requested">Demandé</string>
     <string name="watchlist_state_in_progress">En cours de téléchargement</string>
-    <string name="watchlist_state_available">Disponible</string>
+    <string name="watchlist_state_available">Sur Plex</string>
     <string name="watchlist_state_refused">Refusé</string>
     <string name="watchlist_state_refused_reason">Refusé : %1$s</string>
-    <string name="watchlist_pending">En attente d’envoi</string>
+    <string name="watchlist_pending">Envoi…</string>
     <string name="watchlist_empty">Votre watchlist est vide. Ajoutez un film ou une série depuis sa fiche : chaque ajout est une demande, et vous serez prévenu quand il sera disponible.</string>
     <string name="watchlist_empty_personal">Votre watchlist est vide. Ajoutez un film ou une série depuis sa fiche pour le retrouver ici.</string>
     <string name="watchlist_offline">Pas de connexion : vos derniers changements partiront dès le retour du réseau.</string>
@@ -221,7 +215,7 @@
     <string name="push_service_sources_down">Aucune source ne répond à la recherche automatique depuis 2 heures. Détails dans l’espace admin, onglet Stats.</string>
     <string name="push_service_assistant_down">Claude refuse la clé d’API : la recherche automatique est arrêtée. Vérifie la clé dans l’espace admin, onglet Serveurs.</string>
 
-    <string name="settings_ai_title">Choisi pour toi</string>
+    <string name="settings_ai_title">Suggestions de l’IA</string>
     <string name="settings_ai_body">Chaque jour, l’IA vous propose des titres selon vos goûts.</string>
     <string name="consent_ai_body">Chaque jour, l’IA vous propose des titres selon ce que vous regardez sur Plex et votre watchlist. Pour cela, cette liste est envoyée à un service d’IA, seulement si vous l’activez.</string>
     <string name="consent_ai_body_watchlist">Chaque jour, l’IA vous propose des titres selon votre watchlist. Pour cela, votre watchlist est envoyée à un service d’IA, seulement si vous l’activez.</string>

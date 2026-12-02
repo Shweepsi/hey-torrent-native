@@ -430,7 +430,7 @@
         <item quantity="other">%1$d appels</item>
     </plurals>
     <string name="admin_stats_ai_recommend">Choix des versions</string>
-    <string name="admin_stats_ai_picks">« Choisi pour toi »</string>
+    <string name="admin_stats_ai_picks">« Suggestions de l’IA »</string>
     <string name="admin_stats_ai_ask">Recherche avec l’IA</string>
     <string name="admin_stats_ai_note">Estimation au tarif public de Claude, mois en temps universel. Le montant exact est sur la console Anthropic.</string>
 </resources>

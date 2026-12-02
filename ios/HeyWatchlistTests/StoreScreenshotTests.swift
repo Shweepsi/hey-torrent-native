@@ -8,7 +8,7 @@ import XCTest
 /// titres ; vraies affiches quand la CI les a téléchargées dans `StoreImages`,
 /// sinon affiches inventées (`tools/store-images`). Rien de
 /// Plex : ni badge ni bouton « Sur Plex », ni rangée Plex, ni Réglages ;
-/// l'IA en avant (« Choisi pour toi », recherche avec l'IA) ;
+/// l'IA en avant (« Pour vous », recherche avec l'IA) ;
 /// watchlist vide, donc aucun état de demande. Sans barre d'état : seule la fenêtre de l'app
 /// est dessinée.
 ///
@@ -209,7 +209,7 @@ private enum StoreData {
             ["Action", "Animation", "Comédie", "Drame", "Science-fiction", "Thriller"]
                 .enumerated().map { TitleGenre(id: $0.offset + 1, name: $0.element) }
         ))
-        // « Choisi pour toi » par l'IA ; rien de Plex.
+        // « Pour vous » choisi par l'IA ; rien de Plex.
         await client.set(personal: { row in
             guard row == .forYou else { return TitleList(items: [], totalPages: 1, stale: false) }
             var picks = list(from: 6)

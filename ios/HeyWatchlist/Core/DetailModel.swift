@@ -19,7 +19,7 @@ final class DetailModel {
     private(set) var state: Loadable<TitleSheet> = .loading
     /// Saison dont la feuille est ouverte ; `nil` la ferme.
     var season: SeasonSelection?
-    /// Lien « Ouvrir dans Plex » d'un titre présent sur Plex, lu avec la fiche.
+    /// Lien « Sur Plex » d'un titre présent sur Plex, lu avec la fiche.
     private(set) var plexLink: URL?
 
     private let client: any CatalogClient
@@ -61,7 +61,7 @@ final class DetailModel {
 
     /// Lit la fiche et, pour un titre sur Plex, son lien en même temps, puis
     /// publie les deux d'un coup : la fiche ne se remet pas en page à l'arrivée
-    /// du lien (l'encart « Disponible sur Plex » cédait alors sa place au bouton).
+    /// du lien (l'encart « Sur Plex » cédait alors sa place au bouton).
     private func load() async {
         await finishingEvenIfCancelled {
             let ref = self.title.ref
