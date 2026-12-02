@@ -147,12 +147,15 @@ class WatchlistViewModelTest {
 
     @Test
     fun aChangeRefusedByTheServerDisappearsWithAMessage() = runTest(main.dispatcher) {
-        val viewModel = WatchlistViewModel(gateway)
+        val gate = CompletableDeferred<Unit>()
+        gateway.syncGate = gate
         gateway.rejectOnSync = true
+        val viewModel = WatchlistViewModel(gateway)
         viewModel.add(titleOf(999), null)
         runCurrent()
-        // Montré aussitôt…
+        // Montré aussitôt, le temps que le serveur réponde…
         assertTrue(viewModel.uiState.value.entryFor(MediaKind.Movie, 999) != null)
+        gate.complete(Unit)
         advanceUntilIdle()
 
         // … puis retiré, avec le message, quand le serveur refuse.
