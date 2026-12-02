@@ -54,7 +54,8 @@ struct WatchlistView: View {
             // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
             let watched = watchlist.entries.filter(\.watched)
             ForEach(watchlist.entries.filter { !$0.watched }) { entry in
-                row(entry, markable: true)
+                // Une demande qui attend ne se marque pas « Vu » : cela la retirerait.
+                row(entry, markable: !entry.requestPending)
             }
             if !watched.isEmpty {
                 Text("watchlist.section.watched")
@@ -81,7 +82,7 @@ struct WatchlistView: View {
                 Button {
                     Task { await watchlist.setWatched(entry.title, watched: true) }
                 } label: {
-                    Image(systemName: "checkmark")
+                    Image(systemName: "eye")
                         .font(.body.weight(.semibold))
                         .frame(width: 30, height: 30)
                 }

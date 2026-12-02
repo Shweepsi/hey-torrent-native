@@ -273,7 +273,6 @@ async fn every_shelf_calls_its_own_route_with_the_page() {
     let (server, catalog) = setup().await;
     let shelves = [
         (Shelf::TrendingWeek, "trending/all/week", MediaType::Movie),
-        (Shelf::PopularMovies, "movie/popular", MediaType::Movie),
         (
             Shelf::NowPlayingMovies,
             "movie/now_playing",
@@ -281,7 +280,6 @@ async fn every_shelf_calls_its_own_route_with_the_page() {
         ),
         (Shelf::UpcomingMovies, "movie/upcoming", MediaType::Movie),
         (Shelf::TopRatedMovies, "movie/top_rated", MediaType::Movie),
-        (Shelf::PopularSeries, "tv/popular", MediaType::Tv),
         (Shelf::OnTheAirSeries, "tv/on_the_air", MediaType::Tv),
         (Shelf::TopRatedSeries, "tv/top_rated", MediaType::Tv),
     ];
@@ -306,12 +304,12 @@ async fn every_shelf_calls_its_own_route_with_the_page() {
 #[tokio::test]
 async fn series_lists_use_names_and_first_air_dates() {
     let (server, catalog) = setup().await;
-    route("tv/popular")
+    route("tv/on_the_air")
         .and(query_param("page", "2"))
         .respond_with(ok(TV_POPULAR))
         .mount(&server)
         .await;
-    let page = catalog.shelf(Shelf::PopularSeries, 2).await.unwrap();
+    let page = catalog.shelf(Shelf::OnTheAirSeries, 2).await.unwrap();
     assert_eq!((page.page, page.total_pages), (2, 44));
     // La dernière entrée n'a pas de nom.
     assert_eq!(ids(&page), vec![920101, 920102]);
@@ -324,24 +322,28 @@ async fn series_lists_use_names_and_first_air_dates() {
 #[tokio::test]
 async fn page_zero_is_the_first_page_and_pages_past_the_last_are_empty_without_a_request() {
     let (server, catalog) = setup().await;
-    route("movie/popular")
+    route("movie/now_playing")
         .and(query_param("page", "1"))
         .respond_with(ok(&one_title_page(1)))
         .expect(1)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/v1/tmdb/movie/popular"))
+        .and(path("/v1/tmdb/movie/now_playing"))
         .and(query_param("page", "501"))
         .respond_with(failure(400, "invalid_request"))
         .expect(0)
         .mount(&server)
         .await;
     assert_eq!(
-        catalog.shelf(Shelf::PopularMovies, 0).await.unwrap().page,
+        catalog
+            .shelf(Shelf::NowPlayingMovies, 0)
+            .await
+            .unwrap()
+            .page,
         1
     );
-    let beyond = catalog.shelf(Shelf::PopularMovies, 501).await.unwrap();
+    let beyond = catalog.shelf(Shelf::NowPlayingMovies, 501).await.unwrap();
     assert!(beyond.items.is_empty());
     assert_eq!(
         (beyond.page, beyond.total_pages, beyond.stale),
@@ -853,7 +855,7 @@ async fn server_failures_map_to_catalog_errors() {
 #[tokio::test]
 async fn lists_and_genres_with_an_unreadable_body_are_unexpected() {
     let (server, catalog) = setup().await;
-    route("movie/popular")
+    route("movie/now_playing")
         .respond_with(ok(r#"{"page": 1}"#))
         .mount(&server)
         .await;
@@ -866,7 +868,7 @@ async fn lists_and_genres_with_an_unreadable_body_are_unexpected() {
         .mount(&server)
         .await;
     assert!(matches!(
-        catalog.shelf(Shelf::PopularMovies, 1).await,
+        catalog.shelf(Shelf::NowPlayingMovies, 1).await,
         Err(CatalogError::Unexpected)
     ));
     assert!(matches!(
@@ -996,7 +998,7 @@ async fn a_fresh_entry_is_served_without_the_network_even_after_a_restart() {
 async fn each_page_and_parameter_has_its_own_entry() {
     let workspace = Workspace::new();
     let (server, _, catalog) = cached_setup(&workspace).await;
-    route("movie/popular")
+    route("movie/now_playing")
         .respond_with(ok(&one_title_page(1)))
         .expect(2)
         .mount(&server)
@@ -1006,12 +1008,16 @@ async fn each_page_and_parameter_has_its_own_entry() {
         .expect(2)
         .mount(&server)
         .await;
-    catalog.shelf(Shelf::PopularMovies, 1).await.unwrap();
-    catalog.shelf(Shelf::PopularMovies, 2).await.unwrap();
+    catalog.shelf(Shelf::NowPlayingMovies, 1).await.unwrap();
+    catalog.shelf(Shelf::NowPlayingMovies, 2).await.unwrap();
     catalog.by_genre(MediaType::Movie, 28, 1).await.unwrap();
     catalog.by_genre(MediaType::Movie, 35, 1).await.unwrap();
     assert_eq!(workspace.entries(), 4);
-    assert!(workspace.body_of("/v1/tmdb/movie/popular?page=2").is_some());
+    assert!(
+        workspace
+            .body_of("/v1/tmdb/movie/now_playing?page=2")
+            .is_some()
+    );
     assert!(
         workspace
             .body_of("/v1/tmdb/discover/movie?page=1&sort_by=popularity.desc&with_genres=35")
@@ -1135,7 +1141,7 @@ async fn without_a_cached_copy_a_failure_stays_an_error() {
     ));
     let offline = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));
     assert!(matches!(
-        offline.shelf(Shelf::PopularMovies, 1).await,
+        offline.shelf(Shelf::NowPlayingMovies, 1).await,
         Err(CatalogError::Network)
     ));
 }
@@ -1473,7 +1479,7 @@ async fn search_keeps_every_language() {
 async fn a_page_emptied_by_the_language_sort_is_skipped() {
     let (server, catalog) = setup().await;
     for (number, language) in [(2, "ko"), (3, "zh")] {
-        route("movie/popular")
+        route("movie/now_playing")
             .and(query_param("page", number.to_string()))
             .respond_with(ok(&page_with_languages(
                 number,
@@ -1484,13 +1490,13 @@ async fn a_page_emptied_by_the_language_sort_is_skipped() {
             .mount(&server)
             .await;
     }
-    route("movie/popular")
+    route("movie/now_playing")
         .and(query_param("page", "4"))
         .respond_with(ok(&page_with_languages(4, 9, &[(40, Some("en"), &[])])))
         .expect(1)
         .mount(&server)
         .await;
-    let page = catalog.shelf(Shelf::PopularMovies, 2).await.unwrap();
+    let page = catalog.shelf(Shelf::NowPlayingMovies, 2).await.unwrap();
     // La page rendue porte son vrai numéro : l'interface reprend à la 5.
     assert_eq!((page.page, ids(&page)), (4, vec![40]));
 }
@@ -1498,13 +1504,13 @@ async fn a_page_emptied_by_the_language_sort_is_skipped() {
 #[tokio::test]
 async fn skipping_stops_at_the_last_page_and_after_three_pages() {
     let (server, catalog) = setup().await;
-    route("tv/popular")
+    route("tv/on_the_air")
         .and(query_param("page", "9"))
         .respond_with(ok(&page_with_languages(9, 9, &[(1, Some("ko"), &[])])))
         .expect(1)
         .mount(&server)
         .await;
-    let last = catalog.shelf(Shelf::PopularSeries, 9).await.unwrap();
+    let last = catalog.shelf(Shelf::OnTheAirSeries, 9).await.unwrap();
     assert_eq!((last.page, last.items.len()), (9, 0));
 
     for number in 1..=4 {
@@ -2043,7 +2049,7 @@ async fn a_kept_shelf_is_given_at_any_age_without_the_network_even_after_a_resta
     assert_eq!(kept, read);
     assert!(!kept.stale);
     // Une autre liste n'a rien de gardé.
-    assert_eq!(catalog.cached_shelf(Shelf::PopularMovies).await, None);
+    assert_eq!(catalog.cached_shelf(Shelf::NowPlayingMovies).await, None);
 
     // Nouveau lancement, serveur injoignable : la copie est là quand même.
     let relaunched = Catalog::new(offline_copy(&store), Some(workspace.cache_file()));

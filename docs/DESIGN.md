@@ -111,6 +111,16 @@ lancés avec les captures d'écran de la CI Android.
   dans le système. L'étoile reste la note des films et l'annonce des
   notifications à l'accueil ; l'onglet Découvrir de l'iPhone garde ses
   étincelles.
+- **Audit de simplicité (v0.28.0)**, changements demandés par le
+  propriétaire : bouton d'ajout « + Ajouter » à côté de la bande-annonce
+  (au lieu de « + Watchlist ») ; « Sur Plex » remplace « Disponible sur
+  Plex » et « Ouvrir dans Plex » ; pastille « Demandé » au lieu d'« En
+  attente » ; rangée « Pour vous » (toujours ce nom, plus de barre d'attente à
+  la place du titre) ; carte « Suggestions de l'IA » dans Réglages ; Découvrir
+  sans « Films populaires » ni « Séries populaires ». Icônes : œil pour
+  « Vu », marque-page pour « Dans ma watchlist », lecture pour « Sur Plex » ;
+  la coche ne sert plus qu'à confirmer. Sur un titre demandé ou en cours,
+  pas de « Marquer comme vu ». Le reste du design validé ne change pas.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

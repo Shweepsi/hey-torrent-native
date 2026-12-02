@@ -378,7 +378,7 @@ private fun MemberSheet(
     }
 }
 
-/** Activité du compte, une ligne par sujet : connexions, visite, appareils, watchlist, « Choisi pour toi ». */
+/** Activité du compte, une ligne par sujet : connexions, visite, appareils, watchlist, « Suggestions de l’IA ». */
 @Composable
 private fun MemberActivity(member: Member) {
     val lines = buildList {

@@ -206,7 +206,7 @@ private fun SettingsPage(
 }
 
 /**
- * « Choisi pour toi » sur une rangée : le nom, une phrase, et le bouton qui
+ * « Suggestions de l’IA » sur une rangée : le nom, une phrase, et le bouton qui
  * donne ou retire l'accord (« Désactiver » dit que c'est activé). Montrée à
  * tout compte.
  */

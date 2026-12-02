@@ -115,9 +115,7 @@ class FreeAccountGuard {
         for (word in listOf("Demand", "Refusé", "Disponible", "En cours")) {
             rule.onAllNodes(hasText(word, substring = true)).assertCountEquals(0)
         }
-        // « En attente » seul est la pastille des demandes ; « En attente d’envoi »
-        // (changement pas encore synchronisé) vaut pour tous les comptes.
-        rule.onAllNodesWithText("En attente").assertCountEquals(0)
+        // « Demandé » est aussi la pastille des demandes sur les affiches : « Demand » la couvre.
     }
 
     @Test
@@ -218,7 +216,7 @@ class FreeAccountGuard {
                 onOpenGenre = {},
             )
         }
-        scrollTo("Pour toi")
+        scrollTo("Pour vous")
         rule.onAllNodesWithText("Vos suggestions").assertCountEquals(0)
     }
 }

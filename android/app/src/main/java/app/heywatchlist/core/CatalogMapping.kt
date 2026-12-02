@@ -28,11 +28,9 @@ internal fun MediaKind.toCore(): CoreMediaType = when (this) {
 
 internal fun Shelf.toCore(): CoreShelf = when (this) {
     Shelf.TrendingWeek -> CoreShelf.TRENDING_WEEK
-    Shelf.PopularMovies -> CoreShelf.POPULAR_MOVIES
     Shelf.NowPlayingMovies -> CoreShelf.NOW_PLAYING_MOVIES
     Shelf.UpcomingMovies -> CoreShelf.UPCOMING_MOVIES
     Shelf.TopRatedMovies -> CoreShelf.TOP_RATED_MOVIES
-    Shelf.PopularSeries -> CoreShelf.POPULAR_SERIES
     Shelf.OnTheAirSeries -> CoreShelf.ON_THE_AIR_SERIES
     Shelf.TopRatedSeries -> CoreShelf.TOP_RATED_SERIES
 }

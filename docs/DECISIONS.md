@@ -547,7 +547,7 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   carrousel et genres. La recherche et les fiches les gardent, avec la
   pastille « Vu ». (Le propriétaire l'a demandé pour les comptes libres ;
   appliqué à tous par cohérence, à défaire d'une ligne.)
-- **Pastilles** : « Vu » > « Sur Plex » > « En attente » > marque-page (compte
+- **Pastilles** : « Vu » > « Sur Plex » > « Demandé » (« En attente » avant la v0.28.0) > marque-page (compte
   libre seulement). Le marque-page est discret : une petite pastille ronde, pas
   un mot.
 - **Vitesse** : ajouter, retirer et marquer « Vu » ne passent plus par le
@@ -565,6 +565,32 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   recherche avec l'IA. Écartés : l'étoile, la bulle de discussion, un cerveau
   dessiné par nous (« peu convaincant ») et le cerveau système (« pas beau »,
   v0.26.0, propriétaire).
+
+## Décidé le 2026-12-02 : audit de simplicité
+
+Audit à regard neuf (compte libre puis invité Plex), rapport :
+https://claude.ai/artifact/SLjrNFdoUinPooTvQgfVsU, maquettes :
+https://claude.ai/artifact/5DUVoDn9Nu7bLX9bSEakiR. Choix du propriétaire,
+coupe par coupe (v0.28.0) :
+
+- **Mots** : « vous » partout. Rangée personnelle « Pour vous », quel que soit
+  celui qui a choisi (l'IA ou TMDB) ; accord et carte des Réglages
+  « Suggestions de l'IA ». « Sur Plex » pour tout ce qui y est (encart,
+  bouton, état de la demande arrivée). Pastille « Demandé » (au lieu
+  d'« En attente ») sur les affiches demandées ou en cours ; « Envoi… » pour
+  un changement pas encore parti. « Ajouter » pour tous les comptes, choix des
+  saisons compris : la watchlist vide d'un invité dit déjà qu'un ajout est une
+  demande. Remplace, pour ces points, les noms des décisions précédentes.
+- **Découvrir** : 6 rangées. « Films populaires » et « Séries populaires »
+  partent ; « Tendances » reste, avec le carrousel (le propriétaire a gardé la
+  rangée).
+- **« Vu » sur une demande qui attend** (demandée ou en cours) : bouton caché,
+  fiche et watchlist. Il revient quand le titre est arrivé ou refusé.
+- **Icônes** : œil = « Vu », marque-page = dans ma watchlist, lecture = « Sur
+  Plex ». La coche ne sert plus qu'à confirmer.
+- Gardés tels quels (choix du propriétaire) : les questions du premier
+  lancement (accord IA, notifications). La fiche sur une seule rangée
+  d'actions attend sa réponse.
 
 ## Par défaut, à confirmer par le propriétaire
 

@@ -162,7 +162,7 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
 
 /**
  * Clés ([Title.key]) des titres demandés par la personne et pas encore
- * disponibles (demandés ou en cours) : leur affiche porte « En attente ».
+ * disponibles (demandés ou en cours) : leur affiche porte « Demandé ».
  * Fournies par l'écran principal, d'après la watchlist. Jamais les demandes
  * des autres : les voir dissuaderait d'ajouter le titre, et donc d'être
  * prévenu de son arrivée.
@@ -173,7 +173,7 @@ val LocalWaitingTitles = compositionLocalOf { emptySet<String>() }
  * Titres de la watchlist de la personne, par clé ([Title.key]) : [seen] déjà
  * vus (pastille « Vu », tous les comptes), [saved] à voir dans sa watchlist
  * personnelle (petit marque-page ; compte libre seulement, car en mode Plex
- * « Sur Plex » et « En attente » parlent). Fournies par l'écran principal.
+ * « Sur Plex » et « Demandé » parlent). Fournies par l'écran principal.
  */
 data class PosterMarks(val seen: Set<String> = emptySet(), val saved: Set<String> = emptySet())
 
@@ -185,7 +185,7 @@ fun List<Title>.unseen(marks: PosterMarks): List<Title> =
 
 /**
  * La pastille de l'affiche de [title], une seule : « Vu » d'abord (la personne
- * l'a dit), puis « Sur Plex », « En attente », enfin le marque-page d'un
+ * l'a dit), puis « Sur Plex », « Demandé », enfin le marque-page d'un
  * compte libre.
  */
 @Composable
@@ -248,10 +248,10 @@ private fun PosterDot(icon: ImageVector, description: String, modifier: Modifier
  */
 @Composable
 fun OnPlexBadge(modifier: Modifier = Modifier) {
-    PosterBadge(icon = HeyIcons.Check, text = stringResource(R.string.badge_on_plex), modifier = modifier)
+    PosterBadge(icon = HeyIcons.Play, text = stringResource(R.string.badge_on_plex), modifier = modifier)
 }
 
-/** Pastille « En attente », même style que « Sur Plex » : titre demandé, pas encore disponible. */
+/** Pastille « Demandé », même style que « Sur Plex » : titre demandé, pas encore disponible. */
 @Composable
 fun WaitingBadge(modifier: Modifier = Modifier) {
     PosterBadge(icon = HeyIcons.Clock, text = stringResource(R.string.badge_waiting), modifier = modifier)

@@ -2,13 +2,13 @@ import SwiftUI
 
 /// Ajout à la watchlist sur la fiche : un bouton tant que le titre n'y est pas,
 /// puis l'état de la demande. Une série se demande entière ou par saisons. Un
-/// film déjà sur Plex affiche « Disponible sur Plex » à la place du bouton.
+/// film déjà sur Plex affiche « Sur Plex » à la place du bouton.
 ///
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
-/// saisons attend). `hasPlexLink` : la fiche montre « Ouvrir dans Plex » (à
-/// côté de la bande-annonce), qui remplace alors « Disponible sur Plex ».
-/// « Marquer comme vu » sous l'ajout ; un titre vu passe dans les « Déjà vus »
-/// de la watchlist (en mode Plex, il quitte sa demande) et n'a plus que
+/// saisons attend). `hasPlexLink` : la fiche montre « Sur Plex » (à
+/// côté de la bande-annonce), qui remplace alors l’encart « Sur Plex ».
+/// « Marquer comme vu » sous l'ajout, sauf sur une demande qui attend ; un titre
+/// vu passe dans les « Déjà vus » de la watchlist et n'a plus que
 /// « Retirer » : le remettre à voir, c'est le retirer puis le rajouter.
 struct WatchlistSection: View {
     let title: Title
@@ -29,7 +29,8 @@ struct WatchlistSection: View {
     var body: some View {
         VStack(spacing: 12) {
             requestArea
-            if entry?.watched != true { watchedButton }
+            // Une demande qui attend ne se marque pas « Vu » : cela la retirerait.
+            if entry?.watched != true && entry?.requestPending != true { watchedButton }
         }
         // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
         .sensoryFeedback(trigger: entry != nil) { was, now in
@@ -59,7 +60,7 @@ struct WatchlistSection: View {
                         Task { await watchlist.add(title, seasons: nil) }
                     }
                 } label: {
-                    Label("watchlist.add", systemImage: "plus")
+                    Label("watchlist.add.short", systemImage: "plus")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
@@ -74,7 +75,7 @@ struct WatchlistSection: View {
         Button {
             Task { await watchlist.setWatched(title, watched: true) }
         } label: {
-            Label("watchlist.markWatched", systemImage: "checkmark")
+            Label("watchlist.markWatched", systemImage: "eye")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
@@ -86,7 +87,7 @@ struct WatchlistSection: View {
         Label {
             Text("detail.onPlex").font(.headline)
         } icon: {
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(HeyTheme.success)
+            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(HeyTheme.success)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +97,7 @@ struct WatchlistSection: View {
     private func inWatchlist(_ entry: WatchlistEntry) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: entry.watched ? "eye.circle.fill" : "bookmark.circle.fill")
                     .font(.title2)
                     .foregroundStyle(entry.watched ? HeyTheme.success : HeyTheme.primary)
                     .accessibilityHidden(true)
@@ -140,8 +141,6 @@ private struct SeasonPickerSheet: View {
     let seasons: [SeasonEntry]
     let onSubmit: ([Int]?) -> Void
 
-    @Environment(WatchlistModel.self) private var watchlist
-
     @Environment(\.dismiss) private var dismiss
     @State private var whole: Bool
     @State private var chosen: Set<Int>
@@ -182,14 +181,14 @@ private struct SeasonPickerSheet: View {
             .scrollContentBackground(.hidden)
             .background(HeyBackground())
             // « Demander » pour un compte associé, « Ajouter » pour un compte libre.
-            .navigationTitle(watchlist.plexMode ? "watchlist.chooseSeasons" : "watchlist.chooseSeasons.personal")
+            .navigationTitle("watchlist.chooseSeasons")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("watchlist.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(watchlist.plexMode ? "watchlist.request" : "watchlist.add.short") { onSubmit(whole ? nil : chosen.sorted()) }
+                    Button("watchlist.add.short") { onSubmit(whole ? nil : chosen.sorted()) }
                         .disabled(!whole && chosen.isEmpty)
                 }
             }

@@ -152,7 +152,7 @@ fun MainScreen(
         onPauseOrDispose { }
     }
     val watchlistState by watchlist.uiState.collectAsStateWithLifecycle()
-    // Accord pour « Choisi pour toi » : demandé de lui-même, jusqu'à une réponse, mais seulement
+    // Accord pour « Suggestions de l’IA » : demandé de lui-même, jusqu'à une réponse, mais seulement
     // quand l'IA a de quoi travailler (un titre dans la watchlist, ou l'historique Plex relié).
     var consentLater by rememberSaveable { mutableStateOf(false) }
     val consentUseful = profile.plexLinked || watchlistState.entries.isNotEmpty()
@@ -168,7 +168,7 @@ fun MainScreen(
     // qu'une fois un titre dans la watchlist ; la permission se demande alors, après l'accord IA.
     val consentSettled = profile.aiConsentAnswered || consentLater
     if (!profile.plexMode && watchlistState.entries.isNotEmpty() && consentSettled) PushRegistrationEffect()
-    // Titres demandés pas encore disponibles : pastille « En attente » sur leurs affiches.
+    // Titres demandés pas encore disponibles : pastille « Demandé » sur leurs affiches.
     LaunchedEffect(watchlist, profile.plexMode) { watchlist.setPlexMode(profile.plexMode) }
     val waiting = remember(watchlistState.entries) {
         watchlistState.entries
@@ -176,7 +176,7 @@ fun MainScreen(
             .mapTo(mutableSetOf()) { it.key }
     }
     // « Vu » sur les affiches de tous les comptes ; le petit marque-page des titres à voir, seulement
-    // pour un compte libre (en mode Plex, « Sur Plex » et « En attente » parlent).
+    // pour un compte libre (en mode Plex, « Sur Plex » et « Demandé » parlent).
     val marks = remember(watchlistState.entries, profile.plexMode) {
         val (seen, toSee) = watchlistState.entries.partition { it.watched }
         PosterMarks(

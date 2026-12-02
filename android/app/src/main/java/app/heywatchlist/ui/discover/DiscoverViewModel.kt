@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 /**
  * Écran Découvrir : une page de chaque liste du catalogue et les genres de
  * films. Chaque rangée charge à part : l'échec de l'une n'empêche pas les
- * autres. Les rangées personnelles (« Pour toi », « Arrivé récemment sur
+ * autres. Les rangées personnelles (« Pour vous », « Arrivé récemment sur
  * Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Il vit autant que l'activité, donc les données survivent au
  * changement d'onglet et à la rotation.
  *
@@ -99,15 +99,11 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
                 return@launch
             }
             // Un échec garde ce qui est affiché ; une rangée jamais lue reste absente.
-            // Titres, nom de la rangée et fin de l'attente changent d'un coup : rien ne clignote.
+            // Titres et fin de l'attente changent d'un coup : rien ne clignote.
             _uiState.update { state ->
                 val value = (read as? CatalogResult.Success)?.value
                 val personal = value?.let { state.personal + (row to it.titles.items.distinctBy { title -> title.key }) } ?: state.personal
-                if (row == PersonalRow.ForYou) {
-                    state.copy(personal = personal, chosenByAssistant = value?.byAssistant ?: state.chosenByAssistant, forYouPending = false)
-                } else {
-                    state.copy(personal = personal)
-                }
+                if (row == PersonalRow.ForYou) state.copy(personal = personal, forYouPending = false) else state.copy(personal = personal)
             }
         }
         personalJobs[row] = job
@@ -116,12 +112,7 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
 
     private fun setPersonal(row: PersonalRow, value: ForYou) {
         _uiState.update { state ->
-            val personal = state.personal + (row to value.titles.items.distinctBy { title -> title.key })
-            if (row == PersonalRow.ForYou) {
-                state.copy(personal = personal, chosenByAssistant = value.byAssistant)
-            } else {
-                state.copy(personal = personal)
-            }
+            state.copy(personal = state.personal + (row to value.titles.items.distinctBy { title -> title.key }))
         }
     }
 

@@ -78,7 +78,7 @@ struct RemoteImage: View {
 }
 
 /// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
-/// seule une pastille (« Vu », « Sur Plex », « En attente », dans cet ordre), sur
+/// seule une pastille (« Vu », « Sur Plex », « Demandé », dans cet ordre), sur
 /// son fond sombre opaque, ou le petit marque-page d'un titre de la watchlist
 /// personnelle d'un compte libre.
 struct PosterView: View {
@@ -125,7 +125,7 @@ struct PosterView: View {
 /// Ce que la personne voit sur l'affiche d'un titre de sa watchlist : « Vu »
 /// s'il est déjà vu (tous les comptes), un marque-page s'il est dans sa
 /// watchlist personnelle (compte libre seulement : en mode Plex, « Sur Plex » et
-/// « En attente » parlent).
+/// « Demandé » parlent).
 enum PosterMark: Equatable {
     case seen
     case saved
@@ -198,11 +198,11 @@ extension [Title] {
 /// se répète dans des listes qui défilent.
 struct OnPlexBadge: View {
     var body: some View {
-        PosterBadge(text: "badge.onPlex", systemImage: "checkmark")
+        PosterBadge(text: "badge.onPlex", systemImage: "play.fill")
     }
 }
 
-/// Pastille d'une affiche (« Sur Plex », « En attente ») : même style pour toutes.
+/// Pastille d'une affiche (« Sur Plex », « Demandé ») : même style pour toutes.
 struct PosterBadge: View {
     let text: LocalizedStringKey
     let systemImage: String

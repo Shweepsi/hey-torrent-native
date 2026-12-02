@@ -28,7 +28,6 @@ class FakeCatalogGateway : CatalogGateway {
     val genreCalls = mutableListOf<MediaKind>()
     val byGenreCalls = mutableListOf<Triple<MediaKind, Int, Int>>()
     val searchCalls = mutableListOf<Pair<String, Int>>()
-    var forYouByAssistant = false
     var forYouCalls = 0
     var recentlyAddedCalls = 0
     val detailCalls = mutableListOf<Pair<MediaKind, Long>>()
@@ -65,7 +64,7 @@ class FakeCatalogGateway : CatalogGateway {
 
     override suspend fun forYou(): ForYou {
         forYouCalls += 1
-        return ForYou(onForYou(), forYouByAssistant)
+        return ForYou(onForYou(), byAssistant = false)
     }
 
     override suspend fun recentlyAdded(): TitlePage {
