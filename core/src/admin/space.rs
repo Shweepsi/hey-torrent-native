@@ -36,6 +36,67 @@ pub struct AdminSpace {
     qbit: Mutex<Option<Arc<Qbit>>>,
     /// Liens des releases de la dernière recherche, par identifiant.
     links: Mutex<HashMap<String, ReleaseLink>>,
+    /// Demandes connues, pour donner titre et affiche aux téléchargements.
+    known_requests: Mutex<RequestIndex>,
+}
+
+/// Ce qu'un téléchargement reprend de sa demande.
+#[derive(Clone)]
+struct RequestCard {
+    title: String,
+    year: Option<u32>,
+    poster_url: Option<String>,
+    media_type: MediaType,
+}
+
+/// Copie des demandes, relue de temps en temps : la liste des
+/// téléchargements est relue toutes les 5 secondes, pas les demandes.
+#[derive(Default)]
+struct RequestIndex {
+    /// Dernière lecture (réussie ou non), en secondes Unix ; 0 : jamais.
+    read_at: i64,
+    cards: HashMap<String, RequestCard>,
+}
+
+/// Relecture des demandes au plus tard après ce délai.
+const REQUESTS_MAX_AGE: i64 = 10 * 60;
+/// Délai minimal entre deux lectures, même quand une demande inconnue apparaît.
+const REQUESTS_MIN_AGE: i64 = 60;
+
+impl RequestIndex {
+    fn stale(&self, downloads: &[Download], now: i64) -> bool {
+        let age = now - self.read_at;
+        if self.read_at == 0 || age >= REQUESTS_MAX_AGE {
+            return true;
+        }
+        age >= REQUESTS_MIN_AGE
+            && downloads.iter().any(|d| {
+                d.request_id
+                    .as_ref()
+                    .is_some_and(|id| !self.cards.contains_key(id))
+            })
+    }
+}
+
+/// Complète un téléchargement : titre et affiche de sa demande, type par la catégorie.
+fn enrich(
+    download: &mut Download,
+    cards: &HashMap<String, RequestCard>,
+    movies: &str,
+    series: &str,
+) {
+    if download.category == movies {
+        download.media_type = Some(MediaType::Movie);
+    } else if download.category == series {
+        download.media_type = Some(MediaType::Tv);
+    }
+    let Some(card) = download.request_id.as_ref().and_then(|id| cards.get(id)) else {
+        return;
+    };
+    download.title.clone_from(&card.title);
+    download.year = card.year;
+    download.poster_url.clone_from(&card.poster_url);
+    download.media_type = Some(card.media_type);
 }
 
 /// Empreinte d'un lien magnet (`xt=urn:btih:` en hexadécimal), si elle y est.
@@ -120,6 +181,7 @@ impl AdminSpace {
             settings: Mutex::new(settings),
             qbit: Mutex::new(None),
             links: Mutex::new(HashMap::new()),
+            known_requests: Mutex::new(RequestIndex::default()),
         }))
     }
 
@@ -346,13 +408,39 @@ impl AdminSpace {
     }
 
     /// Téléchargements envoyés par l'app ou rangés dans les catégories films
-    /// et séries par défaut, les plus récents d'abord.
+    /// et séries par défaut, les plus récents d'abord. Ceux qui viennent d'une
+    /// demande portent son titre et son affiche ; si les demandes ne se lisent
+    /// pas, les titres restent ceux lus dans les noms.
     pub async fn downloads(&self) -> Result<Vec<Download>, AdminError> {
         let (movies, series) = self.categories().await;
-        self.qbit()
+        let mut downloads = self
+            .qbit()
             .await?
             .downloads(&[movies.as_str(), series.as_str()])
-            .await
+            .await?;
+        let mut index = self.known_requests.lock().await;
+        let now = unix_now();
+        if index.stale(&downloads, now) {
+            index.read_at = now;
+            if let Ok(requests) = worker::requests(&self.account, RequestFilter::All).await {
+                index.cards = requests
+                    .into_iter()
+                    .map(|r| {
+                        let card = RequestCard {
+                            title: r.title,
+                            year: r.year,
+                            poster_url: r.poster_url,
+                            media_type: r.media_type,
+                        };
+                        (r.id, card)
+                    })
+                    .collect();
+            }
+        }
+        for download in &mut downloads {
+            enrich(download, &index.cards, &movies, &series);
+        }
+        Ok(downloads)
     }
 
     pub async fn pause_download(&self, hash: String) -> Result<(), AdminError> {

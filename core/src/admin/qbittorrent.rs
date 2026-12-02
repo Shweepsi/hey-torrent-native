@@ -10,8 +10,11 @@
 use tokio::sync::Mutex;
 
 use super::AdminError;
+use super::naming::{self, DynamicRange};
+use super::release::Resolution;
 use super::settings::{QbitAuth, QbitSettings};
 use crate::api::BaseUrl;
+use crate::catalog::MediaType;
 
 /// Étiquette posée sur tout ce qu'envoie HeyWatchlist.
 pub(crate) const APP_TAG: &str = "heywatchlist";
@@ -56,6 +59,20 @@ pub struct Download {
     pub request_id: Option<String>,
     /// Ajout, en secondes Unix.
     pub added_at: i64,
+    /// Fin du téléchargement, en secondes Unix ; `None` tant qu'il n'est pas fini.
+    pub completed_at: Option<i64>,
+    /// Titre lisible : celui de la demande, sinon lu dans le nom.
+    pub title: String,
+    pub year: Option<u32>,
+    /// Saison et épisode lus dans le nom (série).
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    /// Film ou série : la demande, sinon la catégorie, sinon une saison dans le nom.
+    pub media_type: Option<MediaType>,
+    /// Affiche de la demande d'origine.
+    pub poster_url: Option<String>,
+    pub resolution: Resolution,
+    pub dynamic_range: DynamicRange,
 }
 
 #[derive(serde::Deserialize)]
@@ -78,6 +95,9 @@ struct WireTorrent {
     tags: String,
     #[serde(default)]
     added_on: i64,
+    /// Fin du téléchargement ; 0 ou négatif tant qu'il n'est pas fini.
+    #[serde(default)]
+    completion_on: i64,
 }
 
 /// Valeur d'`eta` de qBittorrent quand il n'a pas d'estimation (100 jours).
@@ -113,8 +133,19 @@ impl WireTorrent {
             .find_map(|t| t.strip_prefix(REQUEST_TAG_PREFIX))
             .filter(|id| !id.is_empty())
             .map(str::to_owned);
+        let parsed = naming::parse(&self.name);
+        let completed = state(&self.state) == DownloadState::Completed;
         Some(Download {
             hash,
+            completed_at: (completed && self.completion_on > 0).then_some(self.completion_on),
+            title: parsed.title,
+            year: parsed.year,
+            season: parsed.season,
+            episode: parsed.episode,
+            media_type: parsed.season.map(|_| MediaType::Tv),
+            poster_url: None,
+            resolution: parsed.resolution,
+            dynamic_range: parsed.range,
             name: self.name,
             category: self.category,
             state: state(&self.state),

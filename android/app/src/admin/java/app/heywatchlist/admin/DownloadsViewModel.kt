@@ -24,17 +24,31 @@ data class DownloadsUiState(
     /** Téléchargement dont la suppression attend confirmation. */
     val deleting: Download? = null,
     val actionFailure: AdminFailure? = null,
+    /** Recherche sur le titre ou le nom du fichier. */
+    val query: String = "",
+    val kind: DownloadKind = DownloadKind.All,
+    /** Groupes de terminés dépliés en entier. */
+    val expanded: Set<DownloadPeriod> = emptySet(),
+    /** Ligne glissée qui montre « Supprimer » (une seule à la fois). */
+    val revealed: String? = null,
+    /** Message après une suppression réussie. */
+    val notice: DeleteNotice? = null,
 ) {
+    private val shown: List<Download> get() = downloads.filter { it.matches(query, kind) }
+
     /** À surveiller : tout ce qui n'est pas terminé, les erreurs d'abord, puis le plus récent. */
-    val inProgress: List<Download> get() = downloads
+    val inProgress: List<Download> get() = shown
         .filter { it.state != DownloadState.COMPLETED }
         .sortedWith(compareBy<Download> { it.state.rank() }.thenByDescending { it.addedAt })
 
     /** Terminés, le plus récent d'abord. */
-    val completed: List<Download> get() = downloads
+    val completed: List<Download> get() = shown
         .filter { it.state == DownloadState.COMPLETED }
-        .sortedByDescending { it.addedAt }
+        .sortedByDescending { it.finishedAt }
 }
+
+/** Ce qui vient d'être supprimé : titre, et place libérée si les fichiers ont été effacés. */
+data class DeleteNotice(val title: String, val freedBytes: Long?)
 
 /** Ordre dans « En cours » : ce qui demande une action d'abord. */
 private fun DownloadState.rank(): Int = when (this) {
@@ -73,8 +87,29 @@ class DownloadsViewModel(private val gateway: AdminGateway) : ViewModel() {
 
     fun resume(download: Download) = act(download.hash) { gateway.resumeDownload(download.hash) }
 
+    fun setQuery(query: String) {
+        _uiState.update { it.copy(query = query, revealed = null) }
+    }
+
+    fun setKind(kind: DownloadKind) {
+        _uiState.update { it.copy(kind = kind, revealed = null) }
+    }
+
+    fun expand(period: DownloadPeriod) {
+        _uiState.update { it.copy(expanded = it.expanded + period) }
+    }
+
+    /** Montre « Supprimer » sous une ligne glissée ([hash]), ou referme ([hash] nul). */
+    fun reveal(hash: String?) {
+        _uiState.update { it.copy(revealed = hash) }
+    }
+
+    fun dismissNotice() {
+        _uiState.update { it.copy(notice = null) }
+    }
+
     fun askDelete(download: Download) {
-        _uiState.update { it.copy(deleting = download) }
+        _uiState.update { it.copy(deleting = download, revealed = null) }
     }
 
     fun cancelDelete() {
@@ -84,19 +119,30 @@ class DownloadsViewModel(private val gateway: AdminGateway) : ViewModel() {
     fun delete(deleteFiles: Boolean) {
         val download = _uiState.value.deleting ?: return
         _uiState.update { it.copy(deleting = null) }
-        act(download.hash) { gateway.deleteDownload(download.hash, deleteFiles) }
+        val notice = DeleteNotice(download.title, download.sizeBytes.toLong().takeIf { deleteFiles })
+        act(download.hash, onSuccess = { it.copy(notice = notice, downloads = it.downloads.filter { d -> d.hash != download.hash }) }) {
+            gateway.deleteDownload(download.hash, deleteFiles)
+        }
     }
 
     fun dismissFailure() {
         _uiState.update { it.copy(actionFailure = null) }
     }
 
-    private fun act(hash: String, block: suspend () -> Unit) {
+    /** Lance une action sur un téléchargement ; [onSuccess] ajuste l'état si elle réussit. */
+    private fun act(
+        hash: String,
+        onSuccess: (DownloadsUiState) -> DownloadsUiState = { it },
+        block: suspend () -> Unit,
+    ) {
         if (hash in _uiState.value.busy) return
         _uiState.update { it.copy(busy = it.busy + hash, actionFailure = null) }
         viewModelScope.launch {
             val failure = attemptAdmin { block() }.exceptionOrNull()?.adminFailure
-            _uiState.update { it.copy(busy = it.busy - hash, actionFailure = failure) }
+            _uiState.update {
+                val done = it.copy(busy = it.busy - hash, actionFailure = failure)
+                if (failure == null) onSuccess(done) else done
+            }
             refresh(quiet = true)
         }
     }
