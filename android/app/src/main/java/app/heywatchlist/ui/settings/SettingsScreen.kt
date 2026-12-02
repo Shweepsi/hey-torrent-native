@@ -75,8 +75,7 @@ fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) 
         onCancelDelete = viewModel::cancelDeletion,
         extras = {
             AssistantPicksCard(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
-            // Les notifications ne parlent que des demandes : comptes associés seulement.
-            if (state.profile.plexMode) NotificationsCard()
+            NotificationsCard(plexMode = state.profile.plexMode)
             EditionContent.SettingsExtras(
                 gateway = viewModel.gateway,
                 isAdmin = state.profile.isAdmin,

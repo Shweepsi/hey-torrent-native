@@ -124,6 +124,11 @@
     <string name="watchlist_add">Ajouter à ma watchlist</string>
     <string name="watchlist_add_short">Watchlist</string>
     <string name="watchlist_in_list">Dans ma watchlist</string>
+    <string name="watchlist_watched">Déjà vu</string>
+    <string name="watchlist_mark_watched">Marquer comme vu</string>
+    <string name="watchlist_mark_watched_title">Marquer «&#160;%1$s&#160;» comme vu</string>
+    <string name="watchlist_unmark_watched">Remettre à voir</string>
+    <string name="watchlist_section_watched">Déjà vus</string>
     <string name="watchlist_remove">Retirer</string>
     <string name="watchlist_remove_long">Retirer de ma watchlist</string>
     <string name="poster_menu_cancel">Annuler</string>
@@ -197,14 +202,18 @@
     <string name="catalog_error_core_unavailable">Le cœur de l’application n’a pas pu démarrer : le catalogue est indisponible.</string>
     <string name="catalog_error_unknown">Le catalogue n’a pas pu se charger (erreur inattendue).</string>
 
-    <!-- Notifications « Disponible sur Plex ». Les clés push_* sont envoyées telles quelles par le serveur (body_loc_key) :
-         ne pas les renommer. Le titre de la notification est celui du média. -->
-    <string name="push_channel_name">Disponible sur Plex</string>
-    <string name="push_channel_description">Un film ou une série de votre watchlist vient d’arriver sur Plex.</string>
+    <!-- Notifications de la watchlist. Les clés push_* sont envoyées telles quelles par le serveur (body_loc_key) :
+         ne pas les renommer. Le titre de la notification est celui du média. Le canal est vu de tous les comptes :
+         rien de Plex dans son nom ni sa description. -->
+    <string name="push_channel_name">Votre watchlist</string>
+    <string name="push_channel_description">Un titre de votre watchlist est disponible ou sort une nouvelle saison.</string>
     <string name="push_available_movie">Disponible sur Plex. Bon film !</string>
     <string name="push_available_show">La série est disponible sur Plex.</string>
     <string name="push_available_season">La saison %1$s est disponible sur Plex.</string>
     <string name="push_available_episode">Saison %1$s, épisode %2$s : disponible sur Plex.</string>
+    <!-- Comptes libres : arrivée en streaming en France (argument : la plateforme) et nouvelle saison. -->
+    <string name="push_streaming">Maintenant en streaming sur %1$s.</string>
+    <string name="push_new_season">La saison %1$s est sortie.</string>
     <!-- Accès au compte : clés envoyées telles quelles par le serveur. -->
     <string name="push_requests_stale">Sans version convenable depuis 3 semaines : %1$s demande(s).</string>
     <string name="push_service_plex_down">Plex ne répond plus depuis 2 heures. Détails dans l’espace admin, onglet Stats.</string>
@@ -220,6 +229,7 @@
     <string name="consent_decline">Non merci</string>
     <string name="settings_push_title">Notifications</string>
     <string name="settings_push_body">Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex.</string>
+    <string name="settings_push_body_personal">Vous êtes prévenu quand un titre de votre watchlist arrive en streaming en France, ou qu’une série sort une nouvelle saison.</string>
     <string name="settings_push_unavailable">Les notifications ne sont pas disponibles dans cette version de l’app.</string>
     <string name="settings_push_denied">Les notifications sont coupées pour HeyWatchlist dans les réglages du téléphone.</string>
     <string name="settings_push_open_settings">Ouvrir les réglages</string>

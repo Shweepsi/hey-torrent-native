@@ -2,8 +2,8 @@
  * Envoi des push : APNs (iPhone, jeton d'authentification ES256) et FCM HTTP v1
  * (Android, compte de service Google). Le texte affiché n'est pas écrit ici :
  * le Worker envoie des clés de traduction (`loc-key`, `body_loc_key`) que
- * chaque app résout dans ses fichiers de ressources. Seul le titre du média,
- * tel que Plex le donne, voyage en clair.
+ * chaque app résout dans ses fichiers de ressources. Seuls le titre du média
+ * et, pour une arrivée en streaming, le nom de la plateforme voyagent en clair.
  *
  * Aucun jeton d'appareil, clé ni réponse brute n'est journalisé.
  */
@@ -26,7 +26,7 @@ export interface PushMessage {
   title: string;
   /** Clé de traduction du corps (identique sur iOS et Android). */
   bodyKey: string;
-  /** Arguments du corps (numéros de saison et d'épisode). */
+  /** Arguments du corps (numéros de saison et d'épisode, nom d'une plateforme). */
   bodyArgs: string[];
   /** Regroupe et remplace les notifications d'un même titre. */
   collapseKey: string;

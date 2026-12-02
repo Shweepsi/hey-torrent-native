@@ -23,7 +23,7 @@ import { findUser, publicUser } from "./accounts";
 import type { PlexConnection, WorkerSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import { MAX_PICKS, pickTitles, type TasteTitle } from "./claude";
-import { rankRecommendations, recommendationsOf, tmdbDetail, type Title } from "./discover";
+import { rankRecommendations, recommendationsOf, refKey, tasteOf, tmdbDetail, type Title } from "./discover";
 import type { Env } from "./env";
 import { ApiError, json, noContent, readJson } from "./http";
 import { plexAccounts, plexHistory } from "./plex";
@@ -181,13 +181,6 @@ export async function syncHistory(env: Env, fetcher: FetchLike, connection: Plex
 
 // ── Choix de Claude ──────────────────────────────────────────────
 
-interface Ref {
-  media_type: MediaType;
-  tmdb_id: number;
-}
-
-const refKey = (ref: Ref) => `${ref.media_type}:${ref.tmdb_id}`;
-
 function yearOf(root: Record<string, unknown>): number | undefined {
   const date = typeof root.release_date === "string" && root.release_date ? root.release_date : root.first_air_date;
   const year = typeof date === "string" ? Number.parseInt(date.slice(0, 4), 10) : Number.NaN;
@@ -219,19 +212,12 @@ function tasteTitle(root: Record<string, unknown>, mediaType: MediaType, tmdbId:
 
 /**
  * Choisit les titres d'un invité : candidats = recommandations TMDB de ses
- * derniers titres vus et de sa watchlist, sans ce qu'il a déjà vu ou demandé ;
+ * derniers titres vus et de sa watchlist, sans ce qu'il a déjà vu ou mis de côté ;
  * Claude en garde `MAX_PICKS` au plus. Rien à proposer : les anciens choix
  * sont effacés.
  */
 async function pickFor(env: Env, fetcher: FetchLike, apiKey: string, userId: string, now: number): Promise<void> {
-  const [{ results: seen }, { results: wanted }] = await Promise.all([
-    env.DB.prepare("SELECT media_type, tmdb_id FROM plex_history WHERE user_id = ? ORDER BY viewed_at DESC, tmdb_id DESC").bind(userId).all<Ref>(),
-    env.DB.prepare(
-      "SELECT media_type, tmdb_id FROM watchlist_items WHERE user_id = ? AND deleted_at IS NULL ORDER BY added_at DESC, tmdb_id DESC",
-    )
-      .bind(userId)
-      .all<Ref>(),
-  ]);
+  const { seen, wanted } = await tasteOf(env, userId);
   const excluded = new Set([...seen, ...wanted].map(refKey));
   const sent = [...seen.slice(0, MAX_SEEN_SENT), ...wanted.slice(0, MAX_WANTED_SEEDS)];
   const roots = await Promise.all(sent.map((ref) => tmdbDetail(env, fetcher, ref.media_type, ref.tmdb_id, now)));

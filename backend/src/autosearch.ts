@@ -12,11 +12,14 @@
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
  *   puis l'historique des invités reliés à un compte Plex ;
  * - choix de Claude : chaque jour, pour les invités qui ont donné leur
- *   accord, deux au plus par passage (`history.ts`).
+ *   accord, deux au plus par passage (`history.ts`) ;
+ * - comptes libres : arrivée en streaming et nouvelle saison des titres de
+ *   leur watchlist (`alerts.ts`), même sans réglages de l'administrateur.
  *
  * Rien n'est journalisé qui contienne une adresse, une clé ou un nom de release.
  */
 import { aiMeter } from "./aiusage";
+import { alertsDue } from "./alerts";
 import { watchServices } from "./monitoring";
 import { adminIds } from "./accounts";
 import { automationEnabled, loadSettings, type WorkerSettings } from "./adminsettings";
@@ -282,6 +285,12 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
 export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSender, now: number): Promise<void> {
   // Preuve de vie de la tâche horaire, lue par l'écran Statistiques.
   await env.DB.prepare("UPDATE automation SET ran_at = ? WHERE id = 1").bind(now).run();
+  // Notifications des comptes libres : ne dépendent d'aucun réglage de l'administrateur.
+  try {
+    await alertsDue(env, fetcher, sender, now);
+  } catch (error) {
+    console.error("automation alerts failed", error instanceof Error ? error.name : typeof error);
+  }
   const [adminId] = await adminIds(env);
   if (!adminId) return;
   const settings = await loadSettings(env, adminId);

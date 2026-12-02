@@ -43,6 +43,10 @@ class UniffiWatchlistGateway(
         core.remove(kind.toCore(), id.coerceAtLeast(0L).toULong()).toSnapshot()
     }
 
+    override suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot = call { core ->
+        core.setWatched(title.toCore(), watched).toSnapshot()
+    }
+
     private suspend fun <T> call(block: suspend (Watchlist) -> T): T = withContext(dispatcher) {
         try {
             block(watchlist())
@@ -80,6 +84,7 @@ internal fun WatchlistItem.toEntry() = WatchlistEntry(
     state = status?.toState(),
     refusalReason = refusalReason,
     pending = pending,
+    watchedAt = watchedAt,
 )
 
 internal fun CoreWatchlistSnapshot.toSnapshot() = WatchlistSnapshot(

@@ -45,6 +45,16 @@ class FakeWatchlistGateway : WatchlistGateway {
         stored.removeAll { it.kind == kind && it.id == id }
         return snapshot()
     }
+
+    override suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot {
+        calls += "watched ${title.key} $watched"
+        failIfAsked()
+        val known = stored.firstOrNull { it.key == title.key }
+        stored.removeAll { it.key == title.key }
+        val entry = known ?: entryOf(title.id, title.kind, state = null)
+        stored.add(entry.copy(watchedAt = if (watched) 1_800_000_100L else null, pending = offline))
+        return snapshot()
+    }
 }
 
 fun entryOf(
@@ -54,6 +64,7 @@ fun entryOf(
     seasons: List<Int>? = null,
     pending: Boolean = false,
     refusalReason: String? = null,
+    watchedAt: Long? = null,
 ) = WatchlistEntry(
     kind = kind,
     id = id,
@@ -65,4 +76,5 @@ fun entryOf(
     state = state,
     refusalReason = refusalReason,
     pending = pending,
+    watchedAt = watchedAt,
 )

@@ -424,26 +424,29 @@ describe("accord et choix de Claude", () => {
     expect(await forYou(member)).toEqual({ source: "assistant", ids: [1] });
   });
 
-  it("compte libre : Claude choisit d'après sa seule watchlist", async () => {
+  it("compte libre : Claude choisit d'après sa watchlist et ses titres « Vu »", async () => {
     const response = await signIn("google", { subject: "historique-libre" });
     const free = (await response.json()) as SessionBody;
     expect(free.user.plex_mode).toBe(false);
+    titles["/3/movie/4"] = { id: 4, title: "Film 4", recommendations: { results: [rec(5)] } };
     await env.DB.prepare(
-      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, title, added_at, updated_at) VALUES (?, 'movie', 603, 'Film 603', ?, ?)`,
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, title, added_at, updated_at, watched_at)
+       VALUES (?1, 'movie', 603, 'Film 603', ?2, ?2, NULL), (?1, 'movie', 4, 'Film 4', ?2, ?2, ?2)`,
     )
-      .bind(free.user.id, NOW, NOW)
+      .bind(free.user.id, NOW)
       .run();
     await consent(free, true);
     let sent = "";
     claude = (body) => {
       sent = body.messages[0]?.content ?? "";
-      return claudePicks(["movie:2"]);
+      return claudePicks(["movie:2", "movie:4"]);
     };
     // Le compte relié de `member` n'a pas donné son accord : seul le compte libre passe.
     await run();
-    const taste = JSON.parse(sent) as { vus: unknown[]; watchlist: { id: string }[] };
-    expect(taste.vus).toEqual([]);
+    const taste = JSON.parse(sent) as { vus: { id: string }[]; watchlist: { id: string }[]; candidats: { id: string }[] };
+    expect(taste.vus.map((t) => t.id)).toEqual(["movie:4"]);
     expect(taste.watchlist.map((t) => t.id)).toEqual(["movie:603"]);
+    expect(taste.candidats.map((t) => t.id)).not.toContain("movie:4");
     expect(await forYou(free)).toEqual({ source: "assistant", ids: [2] });
   });
 

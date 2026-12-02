@@ -26,6 +26,11 @@ struct MainTabView: View {
     @State private var tabBarExpanded = false
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Compte libre avec un titre dans sa watchlist, accord IA répondu (ou remis à plus tard).
+    private var freePushReady: Bool {
+        !state.profile.plexMode && !watchlist.entries.isEmpty && (state.profile.aiConsentAnswered || consentLater)
+    }
+
     /// `initialTab` et `search` : réglés par les captures des stores (StoreScreenshotTests).
     init(
         model: AccountModel,
@@ -83,6 +88,11 @@ struct MainTabView: View {
                 Task { await model.setAiConsent(granted) }
             }
             .presentationDetents([.medium])
+        }
+        // Compte libre : les notifications (arrivée en streaming, nouvelle saison) ne servent
+        // qu'une fois un titre dans la watchlist ; la permission se demande alors, après l'accord IA.
+        .task(id: freePushReady) {
+            if freePushReady { await PushCenter.shared.start() }
         }
         // Échec de la watchlist : un message bref qui disparaît seul, comme sur
         // Android, plutôt qu'une alerte à fermer. La session expirée ramène déjà

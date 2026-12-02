@@ -23,11 +23,13 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
- * Notifications « Disponible sur Plex » dans Réglages : état de la permission
- * et chemin vers les réglages du téléphone quand elles sont coupées.
+ * Notifications dans Réglages : ce qu'elles annoncent (« Disponible sur Plex »
+ * en mode Plex, streaming et nouvelles saisons pour un compte libre), état de
+ * la permission et chemin vers les réglages du téléphone quand elles sont
+ * coupées.
  */
 @Composable
-fun NotificationsCard() {
+fun NotificationsCard(plexMode: Boolean) {
     val context = LocalContext.current
     val allowed = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
@@ -37,7 +39,8 @@ fun NotificationsCard() {
             @StringRes val bodyRes = when {
                 !PushSetup.isConfigured -> R.string.settings_push_unavailable
                 !allowed -> R.string.settings_push_denied
-                else -> R.string.settings_push_body
+                plexMode -> R.string.settings_push_body
+                else -> R.string.settings_push_body_personal
             }
             HeyText(text = stringResource(bodyRes), color = HeyTheme.colors.onBackgroundMuted)
             if (PushSetup.isConfigured && !allowed) {

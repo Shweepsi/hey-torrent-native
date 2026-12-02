@@ -306,11 +306,12 @@ pour le seul **fonctionnement de l'app** :
 | Coordonnées > Adresse e-mail | e-mail vérifié par Apple ou Google | relier deux connexions d'une même personne |
 | Coordonnées > Nom | prénom | affiché dans l'app et à l'administrateur |
 | Identifiants > Identifiant utilisateur | identifiant Apple ou Google, identifiant du compte | compte |
-| Contenu utilisateur > Autre contenu | watchlist et demandes | fonction principale |
+| Contenu utilisateur > Autre contenu | watchlist (titres vus compris) et demandes | fonction principale |
 
 L'app iPhone n'embarque pas Crashlytics : rien à déclarer en « Diagnostics ».
-Le jeton de notification sert au seul envoi des notifications (comptes
-associés seulement).
+Le jeton de notification sert au seul envoi des notifications (titre
+disponible pour un compte associé ; arrivée en streaming ou nouvelle saison
+pour un compte libre).
 
 ### Google, « Sécurité des données » (app publique)
 
@@ -325,7 +326,7 @@ prestataires techniques ne comptent pas comme un partage). Données
 | Informations personnelles > Adresse e-mail | e-mail vérifié | gestion du compte |
 | Informations personnelles > ID utilisateur | identifiant Google ou Apple | gestion du compte |
 | Activité dans l'application > Autre contenu généré par l'utilisateur | watchlist et demandes | fonctionnement de l'app |
-| Activité dans l'application > Autres actions | historique Plex (titres vus), si l'administrateur a relié le compte | fonctionnement de l'app, personnalisation |
+| Activité dans l'application > Autres actions | titres marqués « Vu » ; historique Plex (titres vus), si l'administrateur a relié le compte | fonctionnement de l'app, personnalisation |
 | Activité dans l'application > Historique des recherches dans l'application | recherche, et phrase de la recherche avec l'IA ; traitée sans être gardée (éphémère), facultative | fonctionnement de l'app |
 | Appareil ou autres ID | jeton de notification | fonctionnement de l'app |
 | Infos et performances de l'application > Journaux de plantage, Diagnostics | Firebase Crashlytics | analyse (corriger les plantages) |

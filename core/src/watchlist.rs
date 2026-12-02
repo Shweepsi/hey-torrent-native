@@ -1,7 +1,8 @@
 //! Watchlist et demandes (`/v1/watchlist`). Pour un compte en mode Plex,
 //! ajouter un titre crée sa demande (ou rattache à la demande existante) sur
 //! le Worker ; pour un compte libre, la watchlist est personnelle, sans
-//! demande (état `None`).
+//! demande (état `None`), et un titre peut y être marqué « Vu » : il passe
+//! dans les « Déjà vus », après les titres à voir.
 //!
 //! D1 est la source de vérité. Le téléphone en garde une copie dans SQLite et
 //! une **file d'attente** des changements faits hors ligne : un ajout ou un
@@ -28,6 +29,9 @@ use crate::catalog::{MAX_ID, MAX_SEASON, MediaType, TitleSummary};
 use crate::tmdb;
 
 const LIST_PATH: &str = "/v1/watchlist";
+/// Liste complète, titres marqués « Vu » compris (sans le paramètre, le Worker
+/// les cache aux versions de l'app qui ne les connaissent pas).
+const LIST_WITH_WATCHED: &str = "/v1/watchlist?watched=1";
 
 /// État d'une demande, partagé par toutes les personnes qui l'attendent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -91,6 +95,8 @@ pub struct WatchlistItem {
     pub refusal_reason: Option<String>,
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
     pub pending: bool,
+    /// Compte libre : marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
+    pub watched_at: Option<i64>,
 }
 
 /// La watchlist après une synchronisation.
@@ -148,7 +154,8 @@ impl Watchlist {
     }
 
     /// Watchlist connue sur ce téléphone, changements en attente compris, sans
-    /// appel réseau. Vide si personne n'est connecté.
+    /// appel réseau : les titres à voir (le dernier ajouté d'abord), puis les
+    /// « Déjà vus » (le dernier vu d'abord). Vide si personne n'est connecté.
     pub async fn items(&self) -> Vec<WatchlistItem> {
         match self.store_for_user().await {
             Ok(store) => store.view(self.new_entry_status().await),
@@ -174,8 +181,9 @@ impl Watchlist {
         })
     }
 
-    /// Ajoute le titre (ou change les saisons demandées). En mode Plex, sa
-    /// demande est créée, ou la personne est rattachée à celle qui existe. `seasons` : `None` pour
+    /// Ajoute le titre à voir (ou change les saisons demandées) ; un titre
+    /// marqué « Vu » redevient à voir. En mode Plex, sa demande est créée, ou
+    /// la personne est rattachée à celle qui existe. `seasons` : `None` pour
     /// un film ou une série entière ; une liste non vide de saisons sinon
     /// (ignorée pour un film).
     ///
@@ -199,6 +207,39 @@ impl Watchlist {
                 year: title.year,
                 poster_url: title.poster_url,
                 seasons,
+                watched: false,
+            }),
+        })?;
+        self.after_change(store, title.media_type, title.id).await
+    }
+
+    /// Compte libre : marque le titre « Vu » (il passe dans les « Déjà vus »,
+    /// ajouté s'il n'était pas dans la watchlist), ou le remet à voir. Les
+    /// saisons choisies restent. [`WatchlistError::Rejected`] : le serveur
+    /// refuse (titre inconnu, compte en mode Plex).
+    pub async fn set_watched(
+        &self,
+        title: TitleSummary,
+        watched: bool,
+    ) -> Result<WatchlistSnapshot, WatchlistError> {
+        if !(1..=MAX_ID).contains(&title.id) {
+            return Err(WatchlistError::Rejected);
+        }
+        let store = self.store_for_user().await?;
+        let seasons = store
+            .view(None)
+            .into_iter()
+            .find(|item| item.media_type == title.media_type && item.tmdb_id == title.id)
+            .and_then(|item| item.seasons);
+        store.queue(&Change {
+            media_type: title.media_type,
+            tmdb_id: title.id,
+            action: Action::Put(Draft {
+                title: title.title,
+                year: title.year,
+                poster_url: title.poster_url,
+                seasons,
+                watched,
             }),
         })?;
         self.after_change(store, title.media_type, title.id).await
@@ -290,7 +331,8 @@ impl Watchlist {
             );
             let result = match &change.change.action {
                 Action::Put(draft) => {
-                    let body = serde_json::json!({ "seasons": draft.seasons });
+                    let body =
+                        serde_json::json!({ "seasons": draft.seasons, "watched": draft.watched });
                     self.account
                         .send_bytes(reqwest::Method::PUT, &target, Some(&body))
                         .await
@@ -317,7 +359,7 @@ impl Watchlist {
                 }
             }
         }
-        let offline = match self.account.get_bytes(LIST_PATH).await {
+        let offline = match self.account.get_bytes(LIST_WITH_WATCHED).await {
             Ok(body) => match decode_list(&body) {
                 Some(items) => {
                     store.replace_items(&items);
@@ -371,6 +413,9 @@ struct WireItem {
     added_at: i64,
     status: String,
     refusal_reason: Option<String>,
+    /// Absent d'un serveur antérieur : à voir.
+    #[serde(default)]
+    watched_at: Option<i64>,
 }
 
 impl WireItem {
@@ -393,6 +438,7 @@ impl WireItem {
                 .map(|reason| reason.trim().to_owned())
                 .filter(|reason| !reason.is_empty()),
             pending: false,
+            watched_at: self.watched_at,
         })
     }
 }
@@ -434,6 +480,8 @@ struct Draft {
     year: Option<u32>,
     poster_url: Option<String>,
     seasons: Option<Vec<u32>>,
+    /// « Vu » (compte libre) ; faux : à voir.
+    watched: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -477,6 +525,7 @@ CREATE TABLE IF NOT EXISTS items (
     added_at INTEGER NOT NULL,
     status TEXT NOT NULL,
     refusal_reason TEXT,
+    watched_at INTEGER,
     PRIMARY KEY (media_type, tmdb_id)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pending (
@@ -489,8 +538,37 @@ CREATE TABLE IF NOT EXISTS pending (
     poster_url TEXT,
     seasons TEXT,
     queued_at INTEGER NOT NULL,
+    watched INTEGER NOT NULL DEFAULT 0,
     UNIQUE (media_type, tmdb_id)
 );";
+
+/// Colonnes ajoutées après la création des tables (« Vu », v0.24.0) : une
+/// copie plus ancienne les reçoit à l'ouverture.
+const ADDED_COLUMNS: [(&str, &str, &str); 2] = [
+    ("items", "watched_at", "INTEGER"),
+    ("pending", "watched", "INTEGER NOT NULL DEFAULT 0"),
+];
+
+/// Ajoute à une copie plus ancienne les colonnes qui lui manquent.
+fn add_missing_columns(connection: &Connection) -> Option<()> {
+    for (table, column, definition) in ADDED_COLUMNS {
+        let present: bool = connection
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+                params![table, column],
+                |row| row.get(0),
+            )
+            .ok()?;
+        if !present {
+            connection
+                .execute_batch(&format!(
+                    "ALTER TABLE {table} ADD COLUMN {column} {definition}"
+                ))
+                .ok()?;
+        }
+    }
+    Some(())
+}
 
 fn seasons_text(seasons: Option<&Vec<u32>>) -> Option<String> {
     seasons.and_then(|list| serde_json::to_string(list).ok())
@@ -509,6 +587,7 @@ impl Store {
     fn open(path: &str) -> Option<Self> {
         let connection = open_connection(path)?;
         connection.execute_batch(SCHEMA).ok()?;
+        add_missing_columns(&connection)?;
         Some(Self {
             connection: Mutex::new(connection),
         })
@@ -555,8 +634,8 @@ impl Store {
         connection
             .execute(
                 "INSERT OR REPLACE INTO pending
-                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at, watched)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
                     change.media_type.wire(),
                     to_i64(change.tmdb_id),
@@ -566,6 +645,7 @@ impl Store {
                     draft.and_then(|d| d.poster_url.as_deref()),
                     seasons_text(draft.and_then(|d| d.seasons.as_ref())),
                     unix_now(),
+                    draft.is_some_and(|d| d.watched),
                 ],
             )
             .map(|_| ())
@@ -579,7 +659,7 @@ impl Store {
             return Vec::new();
         };
         let Ok(mut statement) = connection.prepare(
-            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons
+            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons, watched
              FROM pending ORDER BY seq",
         ) else {
             return Vec::new();
@@ -595,6 +675,7 @@ impl Store {
                 row.get::<_, Option<u32>>(6)?,
                 row.get::<_, Option<String>>(7)?,
                 row.get::<_, Option<String>>(8)?,
+                row.get::<_, bool>(9)?,
             ))
         });
         let Ok(rows) = rows else {
@@ -602,13 +683,14 @@ impl Store {
         };
         rows.filter_map(Result::ok)
             .filter_map(
-                |(seq, queued_at, media, id, action, title, year, poster_url, seasons)| {
+                |(seq, queued_at, media, id, action, title, year, poster_url, seasons, watched)| {
                     let action = match action.as_str() {
                         "put" => Action::Put(Draft {
                             title: title?,
                             year,
                             poster_url,
                             seasons: seasons_of(seasons),
+                            watched,
                         }),
                         "delete" => Action::Delete,
                         _ => return None,
@@ -678,8 +760,10 @@ impl Store {
         let _ = transaction.commit();
     }
 
-    /// Liste du serveur, avec les changements en attente par-dessus.
-    /// `new_status` : état montré d'un ajout encore en attente (pas encore connu du serveur).
+    /// Liste du serveur, avec les changements en attente par-dessus : les
+    /// titres à voir, le dernier ajouté d'abord, puis les « Déjà vus », le
+    /// dernier vu d'abord. `new_status` : état montré d'un ajout encore en
+    /// attente (pas encore connu du serveur).
     fn view(&self, new_status: Option<RequestStatus>) -> Vec<WatchlistItem> {
         let mut items: HashMap<(MediaType, u64), WatchlistItem> = self
             .server_items()
@@ -704,14 +788,26 @@ impl Store {
                         status: new_status,
                         refusal_reason: None,
                         pending: true,
+                        watched_at: None,
                     });
                     item.seasons = draft.seasons;
                     item.pending = true;
+                    // Déjà vu : la date connue reste ; sinon, celle du changement.
+                    item.watched_at = draft
+                        .watched
+                        .then(|| item.watched_at.unwrap_or(queued.queued_at));
                 }
             }
         }
         let mut list: Vec<WatchlistItem> = items.into_values().collect();
-        list.sort_by(|a, b| b.added_at.cmp(&a.added_at).then(a.tmdb_id.cmp(&b.tmdb_id)));
+        list.sort_by(|a, b| {
+            a.watched_at
+                .is_some()
+                .cmp(&b.watched_at.is_some())
+                .then(b.watched_at.cmp(&a.watched_at))
+                .then(b.added_at.cmp(&a.added_at))
+                .then(a.tmdb_id.cmp(&b.tmdb_id))
+        });
         list
     }
 
@@ -720,7 +816,8 @@ impl Store {
             return Vec::new();
         };
         let Ok(mut statement) = connection.prepare(
-            "SELECT media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason
+            "SELECT media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason,
+                watched_at
              FROM items",
         ) else {
             return Vec::new();
@@ -736,6 +833,7 @@ impl Store {
                 row.get::<_, i64>(6)?,
                 row.get::<_, String>(7)?,
                 row.get::<_, Option<String>>(8)?,
+                row.get::<_, Option<i64>>(9)?,
             ))
         });
         let Ok(rows) = rows else {
@@ -743,7 +841,18 @@ impl Store {
         };
         rows.filter_map(Result::ok)
             .filter_map(
-                |(media, id, title, year, poster_url, seasons, added_at, status, reason)| {
+                |(
+                    media,
+                    id,
+                    title,
+                    year,
+                    poster_url,
+                    seasons,
+                    added_at,
+                    status,
+                    reason,
+                    watched_at,
+                )| {
                     Some(WatchlistItem {
                         media_type: MediaType::from_wire(&media)?,
                         tmdb_id: u64::try_from(id).ok()?,
@@ -755,6 +864,7 @@ impl Store {
                         status: RequestStatus::from_wire(&status),
                         refusal_reason: reason,
                         pending: false,
+                        watched_at,
                     })
                 },
             )
@@ -765,8 +875,8 @@ impl Store {
 fn insert_item(connection: &Connection, item: &WatchlistItem) {
     let _ = connection.execute(
         "INSERT OR REPLACE INTO items
-         (media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+         (media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason, watched_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             item.media_type.wire(),
             to_i64(item.tmdb_id),
@@ -777,6 +887,7 @@ fn insert_item(connection: &Connection, item: &WatchlistItem) {
             item.added_at,
             status_wire(item.status),
             item.refusal_reason,
+            item.watched_at,
         ],
     );
 }
@@ -791,6 +902,7 @@ mod tests {
             year: Some(1999),
             poster_url: None,
             seasons,
+            watched: false,
         })
     }
 
@@ -814,6 +926,7 @@ mod tests {
             status: Some(status),
             refusal_reason: None,
             pending: false,
+            watched_at: None,
         }
     }
 
@@ -881,6 +994,111 @@ mod tests {
             store.view(Some(RequestStatus::Requested))[0].status,
             Some(RequestStatus::Requested)
         );
+    }
+
+    #[test]
+    fn a_list_reads_the_watched_date_and_defaults_to_unwatched() {
+        let body = br#"{"items":[
+            {"media_type":"movie","tmdb_id":603,"title":"Matrix","poster_path":null,"year":1999,
+             "seasons":null,"added_at":10,"status":"saved","refusal_reason":null,"watched_at":50},
+            {"media_type":"movie","tmdb_id":604,"title":"Reloaded","poster_path":null,"year":2003,
+             "seasons":null,"added_at":20,"status":"saved","refusal_reason":null}
+        ]}"#;
+        let items = decode_list(body).unwrap();
+        assert_eq!(items[0].watched_at, Some(50));
+        assert_eq!(items[1].watched_at, None);
+        // La copie locale garde la date, et met les « Déjà vus » après les titres à voir.
+        let store = store();
+        store.replace_items(&items);
+        let view = store.view(None);
+        assert_eq!(
+            view.iter()
+                .map(|i| (i.tmdb_id, i.watched_at))
+                .collect::<Vec<_>>(),
+            vec![(604, None), (603, Some(50))]
+        );
+    }
+
+    #[test]
+    fn a_pending_watched_change_keeps_the_known_date() {
+        let store = store();
+        let mut seen = server(1, 100, RequestStatus::Requested);
+        seen.status = None;
+        seen.watched_at = Some(150);
+        store.replace_items(&[seen, server(2, 200, RequestStatus::Requested)]);
+        let watched = |tmdb_id: u64, watched: bool| {
+            change(
+                MediaType::Movie,
+                tmdb_id,
+                Action::Put(Draft {
+                    title: format!("Film {tmdb_id}"),
+                    year: None,
+                    poster_url: None,
+                    seasons: None,
+                    watched,
+                }),
+            )
+        };
+        store.queue(&watched(1, true)).unwrap();
+        store.queue(&watched(2, true)).unwrap();
+        let view = store.view(None);
+        // Le 2, vu à l'instant, passe devant le 1, vu plus tôt (date gardée).
+        assert_eq!(
+            view.iter()
+                .map(|i| (i.tmdb_id, i.watched_at.is_some()))
+                .collect::<Vec<_>>(),
+            vec![(2, true), (1, true)]
+        );
+        assert_eq!(view[1].watched_at, Some(150));
+        store.queue(&watched(1, false)).unwrap();
+        assert_eq!(store.view(None)[0].tmdb_id, 1);
+        assert_eq!(store.view(None)[0].watched_at, None);
+    }
+
+    #[test]
+    fn an_older_copy_gets_the_new_columns() {
+        let path = std::env::temp_dir().join(format!(
+            "heywatchlist-watchlist-ancienne-{}-{}.sqlite",
+            std::process::id(),
+            unix_now()
+        ));
+        let path = path.to_str().unwrap().to_owned();
+        {
+            // Tables telles que la v0.23 les créait, avec un changement en file.
+            let connection = Connection::open(&path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) WITHOUT ROWID;
+                     INSERT INTO meta VALUES ('user_id', 'u1');
+                     CREATE TABLE items (media_type TEXT NOT NULL, tmdb_id INTEGER NOT NULL,
+                       title TEXT NOT NULL, year INTEGER, poster_url TEXT, seasons TEXT,
+                       added_at INTEGER NOT NULL, status TEXT NOT NULL, refusal_reason TEXT,
+                       PRIMARY KEY (media_type, tmdb_id)) WITHOUT ROWID;
+                     CREATE TABLE pending (seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                       media_type TEXT NOT NULL, tmdb_id INTEGER NOT NULL,
+                       action TEXT NOT NULL CHECK (action IN ('put', 'delete')), title TEXT,
+                       year INTEGER, poster_url TEXT, seasons TEXT, queued_at INTEGER NOT NULL,
+                       UNIQUE (media_type, tmdb_id));
+                     INSERT INTO items VALUES ('movie', 1, 'Film 1', NULL, NULL, NULL, 100, 'saved', NULL);
+                     INSERT INTO pending (media_type, tmdb_id, action, title, queued_at)
+                       VALUES ('movie', 2, 'put', 'Film 2', 200);",
+                )
+                .unwrap();
+        }
+        let store = Store::open(&path).unwrap();
+        store.bind_user("u1").unwrap();
+        let view = store.view(None);
+        assert_eq!(
+            view.iter()
+                .map(|i| (i.tmdb_id, i.watched_at))
+                .collect::<Vec<_>>(),
+            vec![(2, None), (1, None)]
+        );
+        store
+            .queue(&change(MediaType::Movie, 3, draft("Film 3", None)))
+            .unwrap();
+        assert_eq!(store.view(None).len(), 3);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

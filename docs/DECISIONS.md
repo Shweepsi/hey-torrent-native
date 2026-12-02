@@ -512,6 +512,23 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   comptes libres (titre arrivé en streaming en France, nouvelle saison).
   Idée gardée : « Mes plateformes ».
 
+## Décidé le 2026-12-02 : « Vu » et notifications des comptes libres
+
+- **« Vu »** (comptes libres) : sur la fiche (« Marquer comme vu », « Remettre
+  à voir ») et sur chaque ligne à voir de la watchlist. Un titre vu reste dans
+  la watchlist, dans une section **« Déjà vus »** (choix du propriétaire),
+  après les titres à voir. Il nourrit l'IA comme un historique Plex (« Choisi
+  pour toi », « Pour toi ») et n'est plus proposé. Pas de « Vu » en mode
+  Plex ; une association ne transforme pas les titres vus en demandes.
+- Versions antérieures de l'app : le serveur ne leur montre pas les titres
+  vus, et un ajout qui ne dit rien de « Vu » ne le change pas.
+- **Notifications** des comptes libres, d'après les fiches TMDB relues au plus
+  toutes les 12 h : « Maintenant en streaming sur … » quand un titre à voir
+  arrive en streaming en France (abonnement, gratuit ou avec publicité ; une
+  fois par mois au plus), « La saison … est sortie » pour une série suivie,
+  vue ou non. Rien au premier passage : l'état est seulement noté. La
+  permission est demandée au premier titre ajouté, après l'accord pour l'IA.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

@@ -63,8 +63,9 @@ fun AppRoot(
     // Lu tout de suite (petit fichier) : l'app reste en pause tant que le rapport
     // est affiché, sinon un plantage immédiat empêcherait de le copier.
     var crashReport by remember { mutableStateOf(runCatching { CrashReport.pending(context) }.getOrNull()) }
-    // Notifications « disponible » : seulement pour un compte associé (mode
-    // Plex) ; un compte libre n'a rien à recevoir. Hors du fondu : une seule fois.
+    // Notifications « disponible » d'un compte associé (mode Plex), dès la
+    // connexion. Hors du fondu : une seule fois. Un compte libre s'enregistre
+    // plus tard, à son premier titre (MainScreen).
     if ((state as? AccountUiState.SignedIn)?.profile?.plexMode == true && !service.updateRequired) PushRegistrationEffect()
     AppBackdrop {
         val report = crashReport

@@ -6,7 +6,7 @@
  * - `GET /v1/library/recent` : derniers titres ajoutés à Plex ;
  * - `GET /v1/discover/for-you` : titres choisis par Claude (`history.ts`) ou,
  *   à défaut, recommandés par TMDB à partir des derniers ajouts de la
- *   watchlist du compte et de ses derniers titres vus sur Plex.
+ *   watchlist du compte et de ses derniers titres vus (Plex ou « Vu »).
  *
  * Rien de Plex pour un compte libre (pas en mode Plex) : bibliothèque et
  * « Arrivé récemment » vides, pas de lien vers Plex.
@@ -53,6 +53,42 @@ function parse(body: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** Un titre désigné par son type et son identifiant TMDB. */
+export interface TitleRef {
+  media_type: MediaType;
+  tmdb_id: number;
+}
+
+export const refKey = (ref: TitleRef): string => `${ref.media_type}:${ref.tmdb_id}`;
+
+/**
+ * Goûts d'un compte. `seen` : ses titres vus (historique Plex et titres marqués
+ * « Vu »), du plus récent au plus ancien, sans doublon ; `wanted` : sa
+ * watchlist à voir, du dernier ajout au premier.
+ */
+export async function tasteOf(env: Env, userId: string): Promise<{ seen: TitleRef[]; wanted: TitleRef[] }> {
+  const [{ results: seen }, { results: wanted }] = await Promise.all([
+    env.DB.prepare(
+      `SELECT media_type, tmdb_id FROM (
+         SELECT media_type, tmdb_id, viewed_at AS at FROM plex_history WHERE user_id = ?1
+         UNION ALL
+         SELECT media_type, tmdb_id, watched_at FROM watchlist_items
+         WHERE user_id = ?1 AND deleted_at IS NULL AND watched_at IS NOT NULL)
+       ORDER BY at DESC, tmdb_id DESC`,
+    )
+      .bind(userId)
+      .all<TitleRef>(),
+    env.DB.prepare(
+      `SELECT media_type, tmdb_id FROM watchlist_items WHERE user_id = ? AND deleted_at IS NULL AND watched_at IS NULL
+       ORDER BY added_at DESC, tmdb_id DESC`,
+    )
+      .bind(userId)
+      .all<TitleRef>(),
+  ]);
+  // Un titre vu sur Plex et marqué « Vu » ne compte qu'une fois, à sa place la plus récente.
+  return { seen: [...new Map(seen.map((ref) => [refKey(ref), ref])).values()], wanted };
 }
 
 /** Fiche TMDB d'un titre, `null` si elle est introuvable, en échec ou illisible. */
@@ -254,7 +290,7 @@ async function assistantPicks(env: Env, userId: string): Promise<Title[]> {
 
 /**
  * `GET /v1/discover/for-you` : `{source, results}` pour le compte. Jamais un
- * titre déjà dans sa watchlist ni déjà vu sur Plex (compte relié).
+ * titre déjà dans sa watchlist, marqué « Vu » ni vu sur Plex (compte relié).
  *
  * - `source: "assistant"` : les titres choisis par Claude (accord donné, choix
  *   gardés), dans son ordre ;
@@ -264,18 +300,8 @@ async function assistantPicks(env: Env, userId: string): Promise<Title[]> {
  */
 export async function forYou(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
   const claims = await authenticateCatalog(request, env, now);
-  const [{ results: items }, { results: seen }] = await Promise.all([
-    env.DB.prepare(
-      `SELECT media_type, tmdb_id FROM watchlist_items WHERE user_id = ? AND deleted_at IS NULL
-       ORDER BY added_at DESC, tmdb_id DESC`,
-    )
-      .bind(claims.userId)
-      .all<{ media_type: MediaType; tmdb_id: number }>(),
-    env.DB.prepare("SELECT media_type, tmdb_id FROM plex_history WHERE user_id = ? ORDER BY viewed_at DESC, tmdb_id DESC")
-      .bind(claims.userId)
-      .all<{ media_type: MediaType; tmdb_id: number }>(),
-  ]);
-  const excluded = new Set([...items, ...seen].map((item) => `${item.media_type}:${item.tmdb_id}`));
+  const { seen, wanted: items } = await tasteOf(env, claims.userId);
+  const excluded = new Set([...items, ...seen].map(refKey));
   const picks = (await assistantPicks(env, claims.userId)).filter((title) => !excluded.has(`${title.media_type}:${title.id}`));
   if (picks.length > 0) return json({ source: "assistant", results: picks });
 

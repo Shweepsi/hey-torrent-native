@@ -2,9 +2,11 @@
  * Watchlist et demandes. Pour un compte en mode Plex (associé par
  * l'administrateur), ajouter un titre à sa watchlist crée sa demande, ou
  * rattache la personne à la demande existante (une seule par titre). Pour un
- * compte libre, la watchlist est personnelle : aucune demande. Le titre,
- * l'affiche et l'année viennent de TMDB par le Worker, jamais de l'app ; ils
- * sont gardés sur l'entrée, pour qu'une association la transforme en demande.
+ * compte libre, la watchlist est personnelle : aucune demande, et un titre
+ * marqué « Vu » reste une entrée (`watched_at`), hors de la liste « à voir ».
+ * Le titre, l'affiche et l'année viennent de TMDB par le Worker, jamais de
+ * l'app ; ils sont gardés sur l'entrée, pour qu'une association la transforme
+ * en demande.
  *
  * Synchronisation : D1 est la source de vérité ; chaque écriture est
  * idempotente (l'app rejoue sa file d'attente hors ligne sans risque) et la
@@ -20,6 +22,8 @@ import { airedEpisodes, airedEpisodesOf, missingSeasons, wantedSeasons, type Air
 import { cachedTmdb } from "./tmdb";
 
 export const WATCHLIST_PATH = "/v1/watchlist";
+/** Paramètre de `GET /v1/watchlist` : `1` ajoute les titres marqués « Vu ». */
+export const WATCHED_PARAM = "watched";
 
 /** Entrées renvoyées au plus par `GET /v1/watchlist`. */
 const MAX_ITEMS = 1000;
@@ -41,6 +45,8 @@ export interface WatchlistItem {
   /** `saved` : entrée d'une watchlist personnelle (compte libre), sans demande. */
   status: RequestStatus | "saved";
   refusal_reason: string | null;
+  /** Compte libre : marqué « Vu » à cette date ; `null` : à voir. */
+  watched_at: number | null;
 }
 
 /** `/v1/watchlist/{movie|tv}/{id}` → type et identifiant ; `null` si le chemin n'est pas de cette forme. */
@@ -65,6 +71,14 @@ function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): numb
     }
   }
   return [...new Set(value as number[])].sort((a, b) => a - b);
+}
+
+/** « Vu » du corps : absent → inchangé (apps antérieures) ; sinon un booléen. */
+function parseWatched(body: Record<string, unknown>): boolean | undefined {
+  const value = body.watched;
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") throw new ApiError("invalid_request");
+  return value;
 }
 
 /** Ce que le Worker garde d'une fiche TMDB. */
@@ -123,16 +137,18 @@ interface ItemRow {
   added_at: number;
   status: RequestStatus | "saved";
   refusal_reason: string | null;
+  watched_at: number | null;
 }
 
 /** Mode Plex : les entrées et l'état de leur demande. */
-const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, r.title, r.poster_path, r.year, w.seasons, w.added_at, r.status, r.refusal_reason
+const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, r.title, r.poster_path, r.year, w.seasons, w.added_at, r.status, r.refusal_reason,
+    NULL AS watched_at
   FROM watchlist_items w JOIN requests r ON r.id = w.request_id
   WHERE w.user_id = ? AND w.deleted_at IS NULL`;
 
 /** Compte libre : les entrées seules, sans demande. */
 const SAVED_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, w.title, w.poster_path, w.year, w.seasons, w.added_at,
-    'saved' AS status, NULL AS refusal_reason
+    'saved' AS status, NULL AS refusal_reason, w.watched_at
   FROM watchlist_items w
   WHERE w.user_id = ? AND w.deleted_at IS NULL AND w.title IS NOT NULL`;
 
@@ -155,28 +171,61 @@ function item(row: ItemRow): WatchlistItem {
   return { ...row, seasons: seasonsOf(row.seasons) };
 }
 
-/** `GET /v1/watchlist` : toute la watchlist du compte, la plus récente d'abord. */
+/**
+ * `GET /v1/watchlist` : la watchlist du compte, la plus récente d'abord. Les
+ * titres marqués « Vu » seulement avec `?watched=1` : les apps antérieures,
+ * qui ne les connaissent pas, ne les montrent pas comme « à voir ».
+ */
 async function list(request: Request, env: Env, now: number): Promise<Response> {
   const claims = await authenticate(request, env, now);
   const plexMode = await inPlexMode(env, claims.userId);
-  const rows = await env.DB.prepare(`${itemSelect(plexMode)} ORDER BY w.added_at DESC, w.tmdb_id LIMIT ${MAX_ITEMS}`)
+  const withWatched = new URL(request.url).searchParams.get(WATCHED_PARAM) === "1";
+  const filter = withWatched ? "" : "AND w.watched_at IS NULL";
+  const rows = await env.DB.prepare(`${itemSelect(plexMode)} ${filter} ORDER BY w.added_at DESC, w.tmdb_id LIMIT ${MAX_ITEMS}`)
     .bind(claims.userId)
     .all<ItemRow>();
   return json({ items: rows.results.map(item) });
 }
 
-/** Écrit l'entrée (ajout, saisons, titre relu chez TMDB) ; `request_id` est posé à part. */
-function itemUpsert(env: Env, userId: string, mediaType: MediaType, tmdbId: number, seasons: number[] | null, tmdb: TmdbTitle, now: number): D1PreparedStatement {
+/**
+ * Écrit l'entrée (ajout, saisons, « Vu », titre relu chez TMDB) ; `request_id`
+ * est posé à part. `watched` absent : « Vu » inchangé (remis à zéro si
+ * l'entrée avait été retirée) ; une entrée déjà vue garde sa date.
+ */
+function itemUpsert(
+  env: Env,
+  userId: string,
+  mediaType: MediaType,
+  tmdbId: number,
+  seasons: number[] | null,
+  watched: boolean | undefined,
+  tmdb: TmdbTitle,
+  now: number,
+): D1PreparedStatement {
   return env.DB.prepare(
-    `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at, deleted_at)
-     VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?8, NULL)
+    `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at, deleted_at, watched_at)
+     VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?8, NULL, CASE WHEN ?9 = 1 THEN ?8 END)
      ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET
        seasons = excluded.seasons,
        title = excluded.title, poster_path = excluded.poster_path, year = excluded.year,
        added_at = CASE WHEN watchlist_items.deleted_at IS NULL THEN watchlist_items.added_at ELSE excluded.added_at END,
+       watched_at = CASE
+         WHEN ?9 = 0 OR watchlist_items.deleted_at IS NOT NULL THEN excluded.watched_at
+         WHEN ?9 = 1 THEN COALESCE(watchlist_items.watched_at, excluded.watched_at)
+         ELSE watchlist_items.watched_at END,
        updated_at = excluded.updated_at,
        deleted_at = NULL`,
-  ).bind(userId, mediaType, tmdbId, seasons ? JSON.stringify(seasons) : null, tmdb.title, tmdb.posterPath, tmdb.year, now);
+  ).bind(
+    userId,
+    mediaType,
+    tmdbId,
+    seasons ? JSON.stringify(seasons) : null,
+    tmdb.title,
+    tmdb.posterPath,
+    tmdb.year,
+    now,
+    watched === undefined ? null : watched ? 1 : 0,
+  );
 }
 
 /** Crée la demande du titre s'il n'y en a pas (sinon rafraîchit son titre, son affiche et son année). */
@@ -198,9 +247,10 @@ function itemAttach(env: Env, userId: string, mediaType: MediaType, tmdbId: numb
 }
 
 /**
- * `PUT /v1/watchlist/{type}/{id}` `{seasons?}` : ajoute le titre (ou change ses
- * saisons). En mode Plex, l'entrée est rattachée à sa demande, créée s'il n'y
- * en a pas.
+ * `PUT /v1/watchlist/{type}/{id}` `{seasons?, watched?}` : ajoute le titre (ou
+ * change ses saisons, ou le marque « Vu »). En mode Plex, l'entrée est
+ * rattachée à sa demande, créée s'il n'y en a pas, et « Vu » n'existe pas
+ * (`watched: true` refusé).
  */
 async function put(
   request: Request,
@@ -211,27 +261,34 @@ async function put(
   tmdbId: number,
 ): Promise<Response> {
   const claims = await authenticate(request, env, now);
-  const seasons = parseSeasons(await readJson(request), mediaType);
+  const body = await readJson(request);
+  const seasons = parseSeasons(body, mediaType);
+  const watched = parseWatched(body);
   const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
   if (seasons && seasons.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
 
   if (!(await inPlexMode(env, claims.userId))) {
-    await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, tmdb, now).run();
+    await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now).run();
     // Associé entre la lecture du mode et l'écriture : l'entrée serait restée
-    // sans demande, donc invisible. On la rattache comme les autres.
+    // sans demande, donc invisible. Elle redevient « à voir » et rejoint les
+    // autres, rattachées à leur demande.
     if (!(await inPlexMode(env, claims.userId))) {
       return json({ item: await oneItem(env, claims.userId, false, mediaType, tmdbId) });
     }
+    await env.DB.prepare("UPDATE watchlist_items SET watched_at = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?")
+      .bind(claims.userId, mediaType, tmdbId)
+      .run();
     await attachWatchlist(env, fetcher, claims.userId, now);
     return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
   }
+  if (watched === true) throw new ApiError("invalid_request");
 
   const scopeBefore = mediaType === "tv" ? await seriesScope(env, tmdbId) : null;
   // Un seul lot, donc une transaction : la demande existe forcément quand
   // l'entrée la désigne, même si quelqu'un retire le titre au même moment.
   await env.DB.batch([
     requestUpsert(env, mediaType, tmdbId, tmdb.title, tmdb.posterPath, tmdb.year, now),
-    itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, tmdb, now),
+    itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, false, tmdb, now),
     itemAttach(env, claims.userId, mediaType, tmdbId),
   ]);
 
@@ -339,15 +396,16 @@ async function scopesOf(env: Env, tmdbIds: number[]): Promise<Map<number, string
 }
 
 /**
- * Association d'un compte (mode Plex) : toute sa watchlist devient des
- * demandes, rattachées aux demandes existantes du même titre. Renvoie le
- * nombre d'entrées rattachées. Sans effet sur les entrées déjà rattachées :
- * on peut la relancer après une interruption.
+ * Association d'un compte (mode Plex) : toute sa watchlist « à voir » devient
+ * des demandes, rattachées aux demandes existantes du même titre ; les titres
+ * marqués « Vu » restent à part, invisibles en mode Plex. Renvoie le nombre
+ * d'entrées rattachées. Sans effet sur les entrées déjà rattachées : on peut
+ * la relancer après une interruption.
  */
 export async function attachWatchlist(env: Env, fetcher: FetchLike, userId: string, now: number): Promise<number> {
   const { results: rows } = await env.DB.prepare(
     `SELECT media_type, tmdb_id, title, poster_path, year, seasons FROM watchlist_items
-     WHERE user_id = ? AND deleted_at IS NULL AND request_id IS NULL AND title IS NOT NULL
+     WHERE user_id = ? AND deleted_at IS NULL AND request_id IS NULL AND title IS NOT NULL AND watched_at IS NULL
      ORDER BY added_at LIMIT ${MAX_ATTACHED}`,
   )
     .bind(userId)

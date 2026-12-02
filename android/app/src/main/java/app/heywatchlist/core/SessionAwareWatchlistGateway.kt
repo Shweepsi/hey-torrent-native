@@ -17,6 +17,9 @@ class SessionAwareWatchlistGateway(
 
     override suspend fun remove(kind: MediaKind, id: Long): WatchlistSnapshot = watched { delegate.remove(kind, id) }
 
+    override suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot =
+        watched { delegate.setWatched(title, watched) }
+
     private suspend fun <T> watched(operation: suspend () -> T): T = try {
         operation()
     } catch (error: WatchlistFailureException) {

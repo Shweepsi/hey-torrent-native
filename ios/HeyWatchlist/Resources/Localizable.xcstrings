@@ -1045,6 +1045,18 @@
         }
       }
     },
+    "push_new_season" : {
+      "comment" : "Corps d’une notification d’un compte libre, clé envoyée par le serveur (loc-key) : ne pas renommer. Le titre est celui de la série. Argument : numéro de saison.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La saison %@ est sortie."
+          }
+        }
+      }
+    },
     "push_requests_stale" : {
       "comment" : "Corps d’une notification pour l’administrateur : nombre de demandes sans version convenable depuis 3 semaines ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
       "extractionState" : "manual",
@@ -1093,6 +1105,18 @@
         }
       }
     },
+    "push_streaming" : {
+      "comment" : "Corps d’une notification d’un compte libre, clé envoyée par le serveur (loc-key) : ne pas renommer. Le titre est celui du média. Argument : la plateforme de streaming.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant en streaming sur %@."
+          }
+        }
+      }
+    },
     "rating.outOfTen %@" : {
       "comment" : "Note sur 10 (« 7,5 / 10 »).",
       "extractionState" : "manual",
@@ -1136,7 +1160,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude n’a rien trouvé pour « %@ »."
+            "value" : "L’IA n’a rien trouvé pour « %@ »."
           }
         }
       }
@@ -1317,6 +1341,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex."
+          }
+        }
+      }
+    },
+    "settings.push.body.personal" : {
+      "comment" : "Réglages, notifications permises, compte libre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes prévenu quand un titre de votre watchlist arrive en streaming en France, ou qu’une série sort une nouvelle saison."
           }
         }
       }
@@ -1693,6 +1729,30 @@
         }
       }
     },
+    "watchlist.markWatched" : {
+      "comment" : "Bouton de la fiche, compte libre : le titre passe dans les « Déjà vus ».",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer comme vu"
+          }
+        }
+      }
+    },
+    "watchlist.markWatched.title %@" : {
+      "comment" : "Bouton « Vu » d’une ligne de la watchlist, pour VoiceOver ; %@ : le titre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer « %@ » comme vu"
+          }
+        }
+      }
+    },
     "watchlist.offline" : {
       "comment" : "Bandeau de l’onglet Watchlist hors ligne.",
       "extractionState" : "manual",
@@ -1777,6 +1837,18 @@
         }
       }
     },
+    "watchlist.section.watched" : {
+      "comment" : "Onglet Watchlist, compte libre : section des titres marqués « Vu ».",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà vus"
+          }
+        }
+      }
+    },
     "watchlist.specials" : {
       "comment" : "Saison 0 de TMDB, seule demandée.",
       "extractionState" : "manual",
@@ -1857,6 +1929,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandé"
+          }
+        }
+      }
+    },
+    "watchlist.unmarkWatched" : {
+      "comment" : "Bouton de la fiche d’un titre déjà vu : il revient dans les titres à voir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remettre à voir"
+          }
+        }
+      }
+    },
+    "watchlist.watched" : {
+      "comment" : "Fiche : le titre est marqué « Vu » (compte libre).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà vu"
           }
         }
       }
