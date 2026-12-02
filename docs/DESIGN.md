@@ -86,6 +86,17 @@ lancés avec les captures d'écran de la CI Android.
   prévenu) ;
   pendant la première lecture de « Pour toi », sa rangée est réservée
   (affiches en pulsation, nom masqué).
+- **Ajouts de la v0.25.0** (demandés par le propriétaire) : pastille « Vu »
+  (œil et texte, même style que « Sur Plex ») sur les affiches des titres vus,
+  en icône seule sur les vignettes de liste ; elle l'emporte sur « Sur Plex ».
+  Un compte libre a en plus un petit marque-page rond (même fond sombre) sur
+  les titres de sa watchlist ; rien de tel en mode Plex, où « En attente »
+  parle. « Marquer comme vu » sous l'ajout sur la fiche, une coche ronde sur
+  chaque titre à voir de la watchlist, section « Déjà vus » en dessous : pour
+  tous les comptes. Découvrir cache les titres vus. Carte des notifications :
+  « Activées » ou « Désactivées » dans le téléphone, et « Activer dans les
+  réglages » quand elles sont refusées (le bouton ouvre les réglages de
+  notification de l'app dans le système).
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

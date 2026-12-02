@@ -308,7 +308,11 @@ async fn in_plex_mode_a_watched_title_leaves_its_request_and_comes_back_requeste
         .set_watched(title(MediaType::Movie, 438_631, "Dune"), true)
         .await
         .unwrap();
-    let dune = snapshot.items.iter().find(|i| i.tmdb_id == 438_631).unwrap();
+    let dune = snapshot
+        .items
+        .iter()
+        .find(|i| i.tmdb_id == 438_631)
+        .unwrap();
     assert_eq!(dune.status, None);
 
     // Remis à voir avant l'envoi : la demande du serveur est toujours là.
