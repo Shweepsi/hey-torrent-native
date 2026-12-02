@@ -5,6 +5,31 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.24.0] - 2026-12-02
+
+### Ajouté
+
+- **« Vu »** pour les comptes libres : « Marquer comme vu » sur la fiche et
+  sur chaque titre à voir de la watchlist. Le titre passe dans la section
+  **« Déjà vus »** de la watchlist (« Remettre à voir » sur sa fiche), nourrit
+  l'IA comme un titre vu sur Plex et n'est plus proposé.
+- **Notifications des comptes libres** : un titre à voir de la watchlist
+  arrive en streaming en France (« Maintenant en streaming sur … »), une série
+  suivie sort une nouvelle saison (« La saison … est sortie »). Tâche horaire
+  du Worker (`alerts.ts`), même sans réglages de l'administrateur. La
+  permission est demandée au premier titre ajouté.
+- Migration `0015_vus_et_alertes.sql` : `watchlist_items.watched_at` et
+  `title_alerts` (dernier état connu des titres suivis). Aucune donnée effacée.
+
+### Modifié
+
+- `GET /v1/watchlist` ne rend les titres vus qu'avec `?watched=1` ; `PUT`
+  accepte `watched` (absent : inchangé ; refusé en mode Plex).
+- Réglages : la carte des notifications s'affiche aussi pour un compte libre.
+  Le canal de notification Android s'appelle « Votre watchlist ».
+- iPhone : « L'IA n'a rien trouvé » à la place de « Claude n'a rien trouvé »
+  dans la recherche, comme sur Android.
+
 ## [0.23.0] - 2026-12-02
 
 ### Ajouté

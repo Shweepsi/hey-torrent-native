@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,7 @@ import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.GlassSurface
 import app.heywatchlist.ui.components.HeyIcon
+import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyPullToRefresh
@@ -58,25 +61,47 @@ import app.heywatchlist.ui.theme.HeyTheme
 private val ThumbWidth = 64.dp
 private const val META_SEPARATOR = " · "
 
-/** Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente d'abord. */
+/**
+ * Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente
+ * d'abord. Compte libre : chaque titre à voir se marque « Vu » d'un geste, et
+ * les « Déjà vus » suivent, dans leur section.
+ */
 @Composable
 fun WatchlistScreen(viewModel: WatchlistViewModel, onOpenTitle: (Title) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    WatchlistContent(state = state, onRefresh = viewModel::refresh, onOpenTitle = onOpenTitle)
+    WatchlistContent(
+        state = state,
+        onRefresh = viewModel::refresh,
+        onOpenTitle = onOpenTitle,
+        onMarkWatched = { entry -> viewModel.setWatched(entry.toTitle(), watched = true) },
+    )
 }
 
 @Composable
-internal fun WatchlistContent(state: WatchlistUiState, onRefresh: () -> Unit, onOpenTitle: (Title) -> Unit) {
+internal fun WatchlistContent(
+    state: WatchlistUiState,
+    onRefresh: () -> Unit,
+    onOpenTitle: (Title) -> Unit,
+    onMarkWatched: (WatchlistEntry) -> Unit = {},
+) {
     val listState = rememberLazyListState()
     // Bord à bord : la liste passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
-        WatchlistList(state, listState, onRefresh, onOpenTitle)
+        WatchlistList(state, listState, onRefresh, onOpenTitle, onMarkWatched)
         FloatingTopBar(revealed = { listState.scrolledFraction() })
     }
 }
 
 @Composable
-private fun WatchlistList(state: WatchlistUiState, listState: LazyListState, onRefresh: () -> Unit, onOpenTitle: (Title) -> Unit) {
+private fun WatchlistList(
+    state: WatchlistUiState,
+    listState: LazyListState,
+    onRefresh: () -> Unit,
+    onOpenTitle: (Title) -> Unit,
+    onMarkWatched: (WatchlistEntry) -> Unit,
+) {
+    // Le cœur range les titres à voir d'abord, puis les « Déjà vus » (comptes libres seulement).
+    val (watched, toWatch) = state.entries.partition { it.watched }
     HeyPullToRefresh(
         refreshing = state.refreshing,
         onRefresh = onRefresh,
@@ -92,7 +117,7 @@ private fun WatchlistList(state: WatchlistUiState, listState: LazyListState, onR
             item(key = "title") {
                 LargeTitle(
                     title = stringResource(R.string.tab_watchlist),
-                    subtitle = state.entries.size.takeIf { it > 0 }?.let { pluralString(R.plurals.watchlist_count, it, it) },
+                    subtitle = toWatch.size.takeIf { it > 0 }?.let { pluralString(R.plurals.watchlist_count, it, it) },
                     refreshLabel = stringResource(R.string.action_refresh),
                     onRefresh = onRefresh,
                 )
@@ -124,8 +149,27 @@ private fun WatchlistList(state: WatchlistUiState, listState: LazyListState, onR
                     }
                 }
 
-                else -> items(state.entries, key = { it.key }) { entry ->
-                    EntryRow(entry = entry, onClick = { onOpenTitle(entry.toTitle()) })
+                else -> {
+                    items(toWatch, key = { it.key }) { entry ->
+                        EntryRow(
+                            entry = entry,
+                            busy = entry.key in state.busy,
+                            onClick = { onOpenTitle(entry.toTitle()) },
+                            onMarkWatched = if (state.plexMode) null else { { onMarkWatched(entry) } },
+                        )
+                    }
+                    if (watched.isNotEmpty()) {
+                        item(key = "watched-title") {
+                            HeyText(
+                                text = stringResource(R.string.watchlist_section_watched),
+                                style = HeyTheme.typography.title,
+                                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                            )
+                        }
+                        items(watched, key = { it.key }) { entry ->
+                            EntryRow(entry = entry, busy = false, onClick = { onOpenTitle(entry.toTitle()) }, onMarkWatched = null)
+                        }
+                    }
                 }
             }
         }
@@ -135,9 +179,10 @@ private fun WatchlistList(state: WatchlistUiState, listState: LazyListState, onR
 /**
  * Une ligne : vignette, titre, année et type, saisons, état de la demande.
  * Teinte translucide sans flou : la ligne se répète dans une liste qui défile.
+ * [onMarkWatched] : bouton « Vu » à droite (titre à voir d'un compte libre).
  */
 @Composable
-private fun EntryRow(entry: WatchlistEntry, onClick: () -> Unit) {
+private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, onMarkWatched: (() -> Unit)?) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.card
     val press = rememberPress()
@@ -175,6 +220,13 @@ private fun EntryRow(entry: WatchlistEntry, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             StatePill(entry)
+        }
+        if (onMarkWatched != null) {
+            HeyIconButton(
+                icon = HeyIcons.Check,
+                contentDescription = stringResource(R.string.watchlist_mark_watched_title, entry.title),
+                onClick = { if (!busy) onMarkWatched() },
+            )
         }
     }
 }

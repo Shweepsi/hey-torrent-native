@@ -15,7 +15,7 @@ export const PRIVACY_PATH = "/confidentialite";
 export const ACCOUNT_DELETION_PATH = "/suppression-du-compte";
 
 /** Date de la dernière modification du texte, affichée en tête des pages. */
-const UPDATED = "29 novembre 2026";
+const UPDATED = "2 décembre 2026";
 
 function escape(text: string): string {
   return text
@@ -93,9 +93,11 @@ de la même personne) et votre prénom, ainsi que l’état du compte (actif ou 
 son association au serveur Plex de l’administrateur. L’administrateur peut aussi enregistrer d’avance
 l’adresse e-mail d’un proche pour associer son compte dès sa création.</li>
 <li><strong>Watchlist</strong> : les titres que vous ajoutez, les saisons choisies et les dates d’ajout ;
-pour un compte associé, l’état de chaque demande.</li>
-<li><strong>Notifications</strong> (comptes associés) : le jeton de notification de votre appareil
-(Apple ou Google), pour vous prévenir qu’un titre demandé est arrivé.</li>
+pour un compte associé, l’état de chaque demande ; pour un compte libre, les titres marqués « Vu » et la
+date.</li>
+<li><strong>Notifications</strong> : le jeton de notification de votre appareil (Apple ou Google), pour
+vous prévenir qu’un titre demandé est arrivé (compte associé), ou qu’un titre de votre watchlist arrive en
+streaming en France ou sort une nouvelle saison (compte libre).</li>
 <li><strong>Historique Plex</strong> (comptes associés) : si l’administrateur a relié votre compte à votre
 compte sur son serveur Plex, la liste des films et des séries que vous y avez regardés ou commencés, avec la date. Elle
 sert à ne pas vous proposer ce que vous avez déjà vu et à calculer vos suggestions.</li>
@@ -107,8 +109,8 @@ donnée de compte n’y est jointe.</li>
 
 <h2>Suggestions par intelligence artificielle</h2>
 <p>La rangée « Choisi pour toi » est facultative et demande votre accord, dans les Réglages de l’app.
-Si vous le donnez, une fois par jour, la liste de votre watchlist, celle des titres que vous avez
-regardés sur Plex (compte associé et relié seulement) et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
+Si vous le donnez, une fois par jour, la liste de votre watchlist (titres marqués « Vu » compris), celle
+des titres que vous avez regardés sur Plex (compte associé et relié seulement) et une liste de titres candidats sont envoyées à Claude, l’intelligence artificielle
 d’Anthropic, qui choisit parmi ces candidats. Ni votre nom, ni votre adresse e-mail, ni aucun identifiant
 ne lui sont transmis. Sans accord, rien ne lui est envoyé : les suggestions viennent de TMDB. Vous
 pouvez retirer l’accord à tout moment au même endroit ; les choix gardés sont alors effacés.</p>

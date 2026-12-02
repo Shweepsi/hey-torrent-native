@@ -74,7 +74,8 @@ import app.heywatchlist.ui.theme.HeyTheme
  * watchlist. [plexLink] : liens « Ouvrir dans Plex » d'un titre présent sur
  * Plex ; le bouton remplace l'encart « Disponible sur Plex » et se place à
  * droite de la bande-annonce. Le passage au choix des saisons (et le retour)
- * est animé.
+ * est animé. Compte libre ([plexMode] faux) : « Marquer comme vu » sous l'ajout
+ * ([onSetWatched]) ; un titre vu passe dans les « Déjà vus », et se remet à voir.
  */
 @Composable
 fun WatchlistPanel(
@@ -89,10 +90,11 @@ fun WatchlistPanel(
     plexLink: PlexLinks? = null,
     loading: Boolean = false,
     plexMode: Boolean = false,
+    onSetWatched: (watched: Boolean) -> Unit = {},
 ) {
     WatchlistHaptics(inList = entry != null)
     if (loading) {
-        LoadingPanel(title, entry, busy, onRemove, modifier)
+        LoadingPanel(title, entry, busy, onRemove, plexMode, modifier)
         return
     }
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
@@ -155,12 +157,13 @@ fun WatchlistPanel(
                 is PanelMode.InList -> InWatchlist(
                     entry = shown.entry,
                     busy = busy,
-                    canEditSeasons = isSeries && choices.isNotEmpty(),
+                    canEditSeasons = isSeries && choices.isNotEmpty() && !shown.entry.watched,
                     onEditSeasons = { picking = true },
                     onRemove = onRemove,
                 )
             }
         }
+        if (!plexMode && !showPicker) WatchedToggle(watched = entry?.watched == true, busy = busy, onSetWatched = onSetWatched)
         val link = plexLink.takeIf { title.onPlex }
         when {
             // Déjà dans la rangée du dessus.
@@ -184,17 +187,23 @@ private fun LoadingPanel(
     entry: WatchlistEntry?,
     busy: Boolean,
     onRemove: () -> Unit,
+    plexMode: Boolean,
     modifier: Modifier,
 ) {
     // Série sur Plex pas encore demandée : l'ajout puis Plex, sur deux rangées.
-    val rows = if (entry == null && title.onPlex && title.kind == MediaKind.Tv) 2 else 1
+    // Compte libre : « Marquer comme vu » en plus.
+    val rows = when {
+        !plexMode -> 2
+        entry == null && title.onPlex && title.kind == MediaKind.Tv -> 2
+        else -> 1
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (entry != null) {
             // « Modifier les saisons » garde sa place ; il agit une fois les saisons lues.
             InWatchlist(
                 entry = entry,
                 busy = busy,
-                canEditSeasons = title.kind == MediaKind.Tv,
+                canEditSeasons = title.kind == MediaKind.Tv && !entry.watched,
                 onEditSeasons = {},
                 onRemove = onRemove,
             )
@@ -288,6 +297,19 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
 /** Paquet de l'app Plex pour Android. */
 private const val PLEX_PACKAGE = "com.plexapp.android"
 
+/** Compte libre : « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu. */
+@Composable
+private fun WatchedToggle(watched: Boolean, busy: Boolean, onSetWatched: (Boolean) -> Unit) {
+    HeyButton(
+        text = stringResource(if (watched) R.string.watchlist_unmark_watched else R.string.watchlist_mark_watched),
+        icon = if (watched) HeyIcons.Bookmark else HeyIcons.Check,
+        kind = HeyButtonKind.Secondary,
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { onSetWatched(!watched) },
+    )
+}
+
 /** Encart « Disponible sur Plex », à la place du bouton d'ajout. */
 @Composable
 private fun OnPlexNotice() {
@@ -329,12 +351,20 @@ private fun InWatchlist(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.primary, iconSize = 24.dp)
+            HeyIcon(
+                icon = HeyIcons.Check,
+                contentDescription = null,
+                tint = if (entry.watched) colors.success else colors.primary,
+                iconSize = 24.dp,
+            )
             Column(
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                HeyText(text = stringResource(R.string.watchlist_in_list), style = HeyTheme.typography.label)
+                HeyText(
+                    text = stringResource(if (entry.watched) R.string.watchlist_watched else R.string.watchlist_in_list),
+                    style = HeyTheme.typography.label,
+                )
                 StatePill(entry)
                 seasonsLabel(entry)?.let {
                     HeyText(text = it, style = HeyTheme.typography.caption, color = colors.onBackgroundMuted)

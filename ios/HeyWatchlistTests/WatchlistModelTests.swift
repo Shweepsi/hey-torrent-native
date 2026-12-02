@@ -60,6 +60,19 @@ struct WatchlistModelTests {
         #expect(model.entries.isEmpty)
     }
 
+    @Test func aWatchedTitleMovesToTheWatchedEntriesAndBack() async {
+        let client = FakeWatchlistClient()
+        await client.set(stored: [.sample(603)])
+        let model = WatchlistModel(client: client)
+        let movie = Title.sample(603)
+        await model.setWatched(movie, watched: true)
+        #expect(await client.calls == ["watched 603 true"])
+        #expect(model.entry(for: movie.ref)?.watched == true)
+        await model.setWatched(movie, watched: false)
+        #expect(model.entry(for: movie.ref)?.watched == false)
+        #expect(model.busy.isEmpty)
+    }
+
     @Test func aFailedRefreshKeepsWhatIsShown() async {
         let client = FakeWatchlistClient()
         await client.set(stored: [.sample(603)])

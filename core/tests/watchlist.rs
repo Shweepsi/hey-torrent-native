@@ -13,7 +13,7 @@ use heywatchlist_core::{
     Watchlist, WatchlistError,
 };
 use serde_json::json;
-use wiremock::matchers::{body_json, header, method, path};
+use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 // ---------------------------------------------------------------- assistants
@@ -141,6 +141,7 @@ fn failure(status: u16, code: &str) -> ResponseTemplate {
 async fn mount_list(server: &MockServer, items: Vec<serde_json::Value>) {
     Mock::given(method("GET"))
         .and(path("/v1/watchlist"))
+        .and(query_param("watched", "1"))
         .and(header("authorization", "Bearer acces-1"))
         .respond_with(list(items))
         .mount(server)
@@ -157,7 +158,7 @@ async fn adding_a_movie_creates_its_request_on_the_server() {
     Mock::given(method("PUT"))
         .and(path("/v1/watchlist/movie/603"))
         .and(header("authorization", "Bearer acces-1"))
-        .and(body_json(json!({ "seasons": null })))
+        .and(body_json(json!({ "seasons": null, "watched": false })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": matrix })))
         .expect(1)
         .mount(&server)
@@ -195,7 +196,7 @@ async fn a_series_sends_the_chosen_seasons() {
     let severance = wire_item("tv", 95396, "Severance", "in_progress", json!([1, 2]));
     Mock::given(method("PUT"))
         .and(path("/v1/watchlist/tv/95396"))
-        .and(body_json(json!({ "seasons": [1, 2] })))
+        .and(body_json(json!({ "seasons": [1, 2], "watched": false })))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": severance })))
         .expect(1)
         .mount(&server)
@@ -212,6 +213,67 @@ async fn a_series_sends_the_chosen_seasons() {
         .unwrap();
     assert_eq!(snapshot.items[0].seasons, Some(vec![1, 2]));
     assert_eq!(snapshot.items[0].status, Some(RequestStatus::InProgress));
+}
+
+#[tokio::test]
+async fn marking_a_title_watched_keeps_its_seasons_and_moves_it_last() {
+    let server = MockServer::start().await;
+    let (account, _) = signed_in(&server).await;
+    let mut severance = wire_item("tv", 95396, "Severance", "saved", json!([2]));
+    let matrix = wire_item("movie", 603, "Matrix", "saved", json!(null));
+    mount_list(&server, vec![severance.clone(), matrix.clone()]).await;
+    let watchlist = Watchlist::new(account, None);
+    watchlist.refresh().await.unwrap();
+
+    // Le serveur renvoie l'entrée datée ; sa liste la garde avec `?watched=1`.
+    severance["watched_at"] = json!(1_800_000_100);
+    server.reset().await;
+    Mock::given(method("PUT"))
+        .and(path("/v1/watchlist/tv/95396"))
+        .and(body_json(json!({ "seasons": [2], "watched": true })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": severance })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    mount_list(&server, vec![severance, matrix]).await;
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Tv, 95396, "Severance"), true)
+        .await
+        .unwrap();
+    // À voir d'abord, puis les « Déjà vus ».
+    let order: Vec<_> = snapshot
+        .items
+        .iter()
+        .map(|item| (item.tmdb_id, item.seasons.clone(), item.watched_at))
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            (603, None, None),
+            (95396, Some(vec![2]), Some(1_800_000_100))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_watched_change_made_offline_shows_at_once() {
+    let server = MockServer::start().await;
+    let (_, store) = signed_in(&server).await;
+    let offline = Account::new(unreachable_uri(), store).unwrap();
+    let watchlist = Watchlist::new(offline, None);
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
+        .await
+        .unwrap();
+    assert!(snapshot.offline);
+    assert!(snapshot.items[0].pending);
+    assert!(snapshot.items[0].watched_at.is_some());
+    // « Ajouter à ma watchlist » remet le titre à voir.
+    let snapshot = watchlist
+        .add(title(MediaType::Movie, 603, "Matrix"), None)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items[0].watched_at, None);
 }
 
 #[tokio::test]

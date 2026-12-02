@@ -6,7 +6,10 @@ import app.heywatchlist.R
 /** État d'une demande, partagé par toutes les personnes qui l'attendent. */
 enum class RequestState { Requested, InProgress, Available, Refused }
 
-/** Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre). */
+/**
+ * Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
+ * Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
+ */
 data class WatchlistEntry(
     val kind: MediaKind,
     val id: Long,
@@ -23,8 +26,13 @@ data class WatchlistEntry(
     val refusalReason: String?,
     /** Changement fait sur ce téléphone, pas encore reçu par le serveur. */
     val pending: Boolean,
+    /** Compte libre : marqué « Vu » à cette date (secondes Unix) ; `null` : à voir. */
+    val watchedAt: Long? = null,
 ) {
     val key: String get() = "${kind.name}-$id"
+
+    /** Dans les « Déjà vus ». */
+    val watched: Boolean get() = watchedAt != null
 
     /** Le titre tel que la fiche l'attend ; elle complète le reste en se chargeant. */
     fun toTitle() = Title(
@@ -74,4 +82,7 @@ interface WatchlistGateway {
     suspend fun add(title: Title, seasons: List<Int>?): WatchlistSnapshot
 
     suspend fun remove(kind: MediaKind, id: Long): WatchlistSnapshot
+
+    /** Compte libre : marque le titre « Vu » (ajouté s'il n'y était pas), ou le remet à voir. */
+    suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot
 }

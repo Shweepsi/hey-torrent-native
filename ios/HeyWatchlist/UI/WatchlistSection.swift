@@ -7,6 +7,8 @@ import SwiftUI
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
 /// saisons attend). `hasPlexLink` : la fiche montre « Ouvrir dans Plex » (à
 /// côté de la bande-annonce), qui remplace alors « Disponible sur Plex ».
+/// Compte libre : « Marquer comme vu » sous l'ajout ; un titre vu passe dans
+/// les « Déjà vus » de la watchlist, et se remet à voir.
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
@@ -24,7 +26,10 @@ struct WatchlistSection: View {
     private var alreadyOnPlex: Bool { title.onPlex && !isSeries }
 
     var body: some View {
-        requestArea
+        VStack(spacing: 12) {
+            requestArea
+            if !watchlist.plexMode { watchedButton }
+        }
         // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
         .sensoryFeedback(trigger: entry != nil) { was, now in
             was == now ? nil : (now ? .success : .impact(weight: .light))
@@ -63,6 +68,23 @@ struct WatchlistSection: View {
         }
     }
 
+    /// Compte libre : « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu.
+    private var watchedButton: some View {
+        let watched = entry?.watched == true
+        return Button {
+            Task { await watchlist.setWatched(title, watched: !watched) }
+        } label: {
+            Label(
+                watched ? LocalizedStringKey("watchlist.unmarkWatched") : "watchlist.markWatched",
+                systemImage: watched ? "bookmark" : "checkmark"
+            )
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .disabled(busy)
+    }
+
     private var onPlexNotice: some View {
         Label {
             Text("detail.onPlex").font(.headline)
@@ -79,10 +101,10 @@ struct WatchlistSection: View {
             HStack(spacing: 12) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(HeyTheme.primary)
+                    .foregroundStyle(entry.watched ? HeyTheme.success : HeyTheme.primary)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("watchlist.inList").font(.headline)
+                    Text(entry.watched ? LocalizedStringKey("watchlist.watched") : "watchlist.inList").font(.headline)
                     StatePill(entry: entry)
                     if let seasons = entry.seasonsText {
                         seasons.font(.footnote).foregroundStyle(.secondary)
@@ -91,7 +113,7 @@ struct WatchlistSection: View {
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
             }
-            if isSeries && !choices.isEmpty {
+            if isSeries && !choices.isEmpty && !entry.watched {
                 Button {
                     picking = true
                 } label: {

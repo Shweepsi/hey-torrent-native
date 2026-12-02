@@ -71,4 +71,14 @@ actor FakeWatchlistClient: WatchlistClient {
         stored.removeAll { $0.ref == ref }
         return sync
     }
+
+    func setWatched(_ title: Title, watched: Bool) async throws -> WatchlistSync {
+        calls.append("watched \(title.ref.id) \(watched)")
+        try failIfAsked()
+        var entry = stored.first { $0.ref == title.ref } ?? .sample(title.ref.id, kind: title.kind)
+        stored.removeAll { $0.ref == title.ref }
+        entry.watchedAt = watched ? Date(timeIntervalSince1970: 1_800_000_100) : nil
+        stored.append(entry)
+        return sync
+    }
 }

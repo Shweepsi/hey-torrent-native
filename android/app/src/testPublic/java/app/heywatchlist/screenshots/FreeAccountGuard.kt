@@ -3,6 +3,7 @@ package app.heywatchlist.screenshots
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -109,6 +110,30 @@ class FreeAccountGuard {
         // « En attente » seul est la pastille des demandes ; « En attente d’envoi »
         // (changement pas encore synchronisé) vaut pour tous les comptes.
         rule.onAllNodesWithText("En attente").assertCountEquals(0)
+    }
+
+    @Test
+    fun aTitleCanBeMarkedWatchedFromItsPage() {
+        showDetail(SampleData.freeMovieDetail)
+        rule.onAllNodesWithText("Marquer comme vu").assertCountEquals(1)
+    }
+
+    @Test
+    fun watchedTitlesHaveTheirOwnSection() {
+        val entries = SampleData.freeWatchlist
+        val seen = entries.last().copy(watchedAt = 1_790_000_000L)
+        show {
+            WatchlistContent(
+                state = WatchlistUiState(entries = entries.dropLast(1) + seen, loaded = true, plexMode = false),
+                onRefresh = {},
+                onOpenTitle = {},
+            )
+        }
+        // Un bouton « Vu » sur chaque titre à voir, aucun sur un titre déjà vu.
+        rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entries.first().title}\u00A0» comme vu")).assertCountEquals(1)
+        scrollTo(seen.title)
+        rule.onAllNodesWithText("Déjà vus").assertCountEquals(1)
+        rule.onAllNodes(hasContentDescription("Marquer «\u00A0${seen.title}\u00A0» comme vu")).assertCountEquals(0)
     }
 
     @Test

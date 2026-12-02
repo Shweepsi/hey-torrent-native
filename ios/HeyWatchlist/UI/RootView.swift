@@ -29,7 +29,8 @@ struct RootView: View {
                     // de l'ancien (badges, watchlist, choix) ne reste affiché.
                     MainTabView(model: model, state: state, catalog: catalog, watchlist: watchlist)
                         .id("\(state.profile.id)-\(state.profile.plexMode)")
-                        // Notifications « disponible » : seulement pour un compte associé (mode Plex).
+                        // Notifications « disponible » d'un compte associé (mode Plex), dès la
+                        // connexion. Un compte libre est inscrit à son premier titre (MainTabView).
                         .task(id: state.profile.plexMode) {
                             if state.profile.plexMode { await PushCenter.shared.start() }
                         }

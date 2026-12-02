@@ -71,6 +71,9 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
 
     fun remove(kind: MediaKind, id: Long) = change(watchlistKey(kind, id)) { gateway.remove(kind, id) }
 
+    /** Compte libre : « Vu » (le titre passe dans les « Déjà vus ») ou de nouveau à voir. */
+    fun setWatched(title: Title, watched: Boolean) = change(watchlistKey(title.kind, title.id)) { gateway.setWatched(title, watched) }
+
     fun consumeMessage() = _uiState.update { it.copy(message = null) }
 
     /** Mode du compte connecté, lu dans son profil : il change les textes de la watchlist. */

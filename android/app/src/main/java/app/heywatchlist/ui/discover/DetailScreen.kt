@@ -150,6 +150,7 @@ fun DetailScreen(
         onRetrySeason = viewModel::retrySeason,
         onAddToWatchlist = { seasons -> watchlist.add(state.preview, seasons) },
         onRemoveFromWatchlist = { watchlist.remove(state.preview.kind, state.preview.id) },
+        onSetWatched = { watched -> watchlist.setWatched(state.preview, watched) },
     )
 }
 
@@ -164,6 +165,7 @@ internal fun DetailContent(
     onRetrySeason: (Int) -> Unit,
     onAddToWatchlist: (seasons: List<Int>?) -> Unit,
     onRemoveFromWatchlist: () -> Unit,
+    onSetWatched: (watched: Boolean) -> Unit = {},
 ) {
     // Fond opaque : pas de décor à flouter derrière, le verre devient une surface sans flou.
     CompositionLocalProvider(LocalHazeState provides null) {
@@ -191,6 +193,7 @@ internal fun DetailContent(
                     onRetrySeason = onRetrySeason,
                     onAddToWatchlist = onAddToWatchlist,
                     onRemoveFromWatchlist = onRemoveFromWatchlist,
+                    onSetWatched = onSetWatched,
                 )
                 // Le verre n'apparaît qu'une fois le fond du titre passé sous la barre.
                 val revealed = {
@@ -261,6 +264,7 @@ private fun DetailList(
     onRetrySeason: (Int) -> Unit,
     onAddToWatchlist: (seasons: List<Int>?) -> Unit,
     onRemoveFromWatchlist: () -> Unit,
+    onSetWatched: (watched: Boolean) -> Unit,
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
@@ -298,6 +302,7 @@ private fun DetailList(
                 // Pendant le chargement, la rangée de boutons garde sa place (bande-annonce attendue).
                 loading = state is DetailUiState.Loading,
                 plexMode = watchlist.plexMode,
+                onSetWatched = onSetWatched,
                 // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
                 trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
                     { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }

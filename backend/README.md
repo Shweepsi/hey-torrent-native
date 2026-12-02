@@ -11,14 +11,15 @@ Le nom `heywatchlist-api` est fixé : le Worker porte déjà le secret
   d'identité obtenu du système ; le Worker vérifie sa signature (clés publiques
   d'Apple et de Google), l'émetteur, l'audience, l'expiration et le nonce (un
   nonce ne sert qu'une fois). Une personne inconnue obtient un **compte libre**,
-  actif tout de suite (`plex_mode: false`) : Découvrir, l'IA et une watchlist
-  personnelle. La même adresse e-mail **vérifiée** retrouve le même compte,
+  actif tout de suite (`plex_mode: false`) : Découvrir, l'IA, une watchlist
+  personnelle (avec « Vu ») et ses notifications (arrivée en streaming,
+  nouvelle saison). La même adresse e-mail **vérifiée** retrouve le même compte,
   qu'elle vienne d'Apple ou de Google. Aucune adresse IP n'est gardée ; l'administrateur
   peut bloquer un compte.
 - **Mode Plex** : l'administrateur associe lui-même un compte (`plex_mode:
-  true`) ; sa watchlist entière devient alors des demandes, et il voit « Sur
-  Plex », « Arrivé récemment » et reçoit les notifications. Un compte libre ne
-  reçoit jamais rien de Plex (bibliothèque et ajouts récents vides). Une
+  true`) ; sa watchlist « à voir » devient alors des demandes, et il voit « Sur
+  Plex », « Arrivé récemment » et reçoit les notifications « disponible ». Un
+  compte libre ne reçoit jamais rien de Plex (bibliothèque et ajouts récents vides). Une
   adresse associée d'avance (`allowed_emails`) donne un compte en mode Plex dès
   sa création.
 - **Blocage** : un compte bloqué (`refused`) n'a droit qu'à son profil
@@ -113,8 +114,8 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `refused` : bloqué), `plex_mode` (associé par l'administrateur), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent`, `ai_consent_answered` (déjà répondu à la demande), `email` (adresse du compte, si connue), `plex_account_name` (compte Plex relié) |
 | `DELETE /v1/me` | jeton d'accès, tout état | Supprime le compte ; `{apple_authorization_code?}` |
 | `PUT /v1/me/ai-consent` | jeton d'accès | `{granted}` : accord pour envoyer la watchlist (et l'historique Plex d'un compte relié) à Claude ; le retirer efface les choix gardés → `{user}` |
-| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande (compte libre : `status: "saved"`, aucune demande) |
-| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?}` → `{item}` ; en mode Plex, crée ou rejoint la demande du titre |
+| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande (compte libre : `status: "saved"`, aucune demande) ; les titres marqués « Vu » (`watched_at`) seulement avec `?watched=1` |
+| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?, watched?}` → `{item}` ; en mode Plex, crée ou rejoint la demande du titre et refuse `watched: true` ; `watched` absent : « Vu » inchangé |
 | `DELETE /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Retire un titre (204) |
 | `PUT /v1/devices` | jeton d'accès, tout état | `{platform: "ios"\|"android", token}` : jeton push de cet appareil, rattaché à la session (204) |
 | `DELETE /v1/devices` | jeton d'accès, tout état | Oublie l'appareil de cette session (204) |
@@ -125,7 +126,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/library` | jeton d'accès | `{"movie": [id…], "tv": [id…]}` : identifiants TMDB des titres présents sur Plex (badge « Sur Plex ») ; vide pour un compte libre |
 | `GET /v1/library/recent` | jeton d'accès | `{results}` : les 20 derniers titres ajoutés à Plex, au format d'une liste TMDB (chaque titre avec `media_type`) ; gardé 1 h ; vide pour un compte libre |
 | `GET /v1/library/link?media_type=movie\|tv&id=<id>` | jeton d'accès | `{url, app_url}` : lien app.plex.tv vers le titre dans Plex, et lien `plex://` de l'app Plex pour Android ; 404 si le titre n'y est pas, si l'identifiant du serveur n'est pas encore connu, ou pour un compte libre |
-| `GET /v1/discover/for-you` | jeton d'accès | `{source, results}` : `source: "assistant"` quand le compte a donné son accord et que Claude a déjà choisi (15 titres au plus, sans ceux vus ou demandés depuis) ; sinon `source: "tmdb"`, 30 titres au plus recommandés par TMDB à partir des 5 derniers ajouts de la watchlist et des 5 derniers titres vus sur Plex, sans ceux déjà vus ou dans la watchlist |
+| `GET /v1/discover/for-you` | jeton d'accès | `{source, results}` : `source: "assistant"` quand le compte a donné son accord et que Claude a déjà choisi (15 titres au plus, sans ceux vus ou demandés depuis) ; sinon `source: "tmdb"`, 30 titres au plus recommandés par TMDB à partir des 5 derniers ajouts de la watchlist et des 5 derniers titres vus (Plex ou « Vu »), sans ceux déjà vus ou dans la watchlist |
 | `POST /v1/discover/ask` | jeton d'accès | `{query}` (200 caractères au plus) : la phrase seule part chez Claude (clé de l'administrateur) → `{page, total_pages, results}`, 12 titres au plus retrouvés sur TMDB ; 20 par compte et par 24 h (`rate_limited`), `assistant_not_configured` sans clé |
 | `GET /v1/admin/requests?status=open\|all\|requested\|in_progress\|available\|refused` | administrateur | Demandes de tous les comptes, avec leurs abonnés et saisons (`open` par défaut : demandées puis en cours, les plus anciennes d'abord) |
 | `POST /v1/admin/requests/<id>/start` | administrateur | `{release_title, torrent_hash?}` : passe la demande « en cours » |
@@ -136,7 +137,7 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/admin/plex/accounts` | administrateur | `{accounts: [{id, name}]}` : comptes du serveur Plex, lus avec la connexion Plex des réglages ; sans elle ou Plex injoignable : `plex_unreachable` |
 | `PUT /v1/admin/members/<id>/plex` | administrateur | `{account_id, account_name}` : relie le compte (en mode Plex) à ce compte Plex (204) ; compte Plex déjà pris, ou compte libre : `409 conflict` ; changer de compte efface l'historique gardé |
 | `DELETE /v1/admin/members/<id>/plex` | administrateur | Retire le lien, l'historique et les choix gardés (204) |
-| `POST /v1/admin/members/<id>/associate` | administrateur | Mode Plex : la watchlist entière devient des demandes → `{requests}` (entrées transformées) ; un administrateur : `409 conflict` |
+| `POST /v1/admin/members/<id>/associate` | administrateur | Mode Plex : la watchlist « à voir » devient des demandes (les titres « Vu » restent à part) → `{requests}` (entrées transformées) ; un administrateur : `409 conflict` |
 | `POST /v1/admin/members/<id>/dissociate` | administrateur | Retour au compte libre : lien Plex, historique et choix gardés effacés, watchlist de nouveau personnelle, demandes que plus personne n'attend supprimées (204) |
 | `POST /v1/admin/members/<id>/approve` | administrateur | Débloque le compte (204) ; un administrateur : `409 conflict` |
 | `POST /v1/admin/members/<id>/refuse` | administrateur | Bloque le compte (abus) (204) |
@@ -226,6 +227,15 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
   de traduction (`push_available_movie`, `push_available_show`,
   `push_available_season`, `push_available_episode`) traduite par
   l'app. Aucun jeton d'appareil, URL ni clé n'est journalisé.
+- **Comptes libres** (`alerts.ts`, tâche horaire, sans réglage de
+  l'administrateur) : chaque titre suivi est relu au plus toutes les 12 h
+  (40 par passage, fiche du cache TMDB). `push_streaming` (argument : la
+  première plateforme) quand un titre arrive en streaming en France
+  (abonnement, gratuit ou avec publicité), pour qui ne l'a pas marqué « Vu »,
+  une fois par mois au plus ; `push_new_season` (argument : la saison) quand
+  une série sort une nouvelle saison, pour tous ceux qui la suivent. Le
+  premier passage ne fait que noter l'état (`title_alerts`), un titre que plus
+  personne ne suit est oublié.
 - **URL secrète** : son jeton est dans le chemin (Plex ne sait pas ajouter
   d'en-tête) ; seul son condensé est gardé (`webhook_tokens`). Le journal des
   requêtes de Cloudflare peut voir passer le chemin : régénérer l'URL depuis
@@ -253,7 +263,10 @@ libres), et le titre, l'affiche et l'année sur `watchlist_items`. La remise
 propriétaire le 2026-12-02) efface tous les comptes sauf l'administrateur,
 ainsi que les watchlists, les demandes et ce qui en dépend ; les réglages de
 l'administrateur (serveurs, clé Claude, jeton du webhook Plex, coût de Claude)
-restent. C'est la dernière : les migrations suivantes gardent les données. Les tables des jalons suivants arriveront avec leur jalon,
+restent. C'est la dernière : les migrations suivantes gardent les données.
+`0015_vus_et_alertes.sql` ajoute `watchlist_items.watched_at` (« Vu ») et
+`title_alerts`, le dernier état connu des titres suivis par les comptes
+libres. Les tables des jalons suivants arriveront avec leur jalon,
 dans de nouvelles migrations, rattachées à `users` par `ON DELETE CASCADE`.
 
 ## Secrets du Worker

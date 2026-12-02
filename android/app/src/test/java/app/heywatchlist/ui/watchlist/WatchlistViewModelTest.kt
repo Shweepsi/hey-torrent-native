@@ -68,6 +68,21 @@ class WatchlistViewModelTest {
     }
 
     @Test
+    fun aWatchedTitleMovesToTheWatchedEntriesAndBack() = runTest(main.dispatcher) {
+        gateway.stored += entryOf(603, state = null)
+        val viewModel = WatchlistViewModel(gateway)
+        viewModel.setWatched(titleOf(603), watched = true)
+        advanceUntilIdle()
+        assertEquals(listOf("watched Movie-603 true"), gateway.calls)
+        assertEquals(true, viewModel.uiState.value.entryFor(MediaKind.Movie, 603)?.watched)
+
+        viewModel.setWatched(titleOf(603), watched = false)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.entryFor(MediaKind.Movie, 603)?.watched)
+        assertTrue(viewModel.uiState.value.busy.isEmpty())
+    }
+
+    @Test
     fun aChangeIsNotSentTwiceWhileItIsOnItsWay() = runTest(main.dispatcher) {
         val viewModel = WatchlistViewModel(gateway)
         viewModel.add(titleOf(603), null)

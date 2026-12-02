@@ -201,6 +201,18 @@ describe("GET /v1/discover/for-you", () => {
     expect(await results("/v1/discover/for-you")).toEqual([]);
   });
 
+  it("se sert des titres marqués « Vu » comme d'un historique, et les écarte", async () => {
+    titles["/3/movie/603"] = { id: 603, recommendations: { results: [rec(1), rec(438631)] } };
+    titles["/3/movie/438631"] = { id: 438631, recommendations: { results: [rec(2), rec(603)] } };
+    await inWatchlist(member, "movie", 603, NOW - 20);
+    await inWatchlist(member, "movie", 438631, NOW - 10);
+    await env.DB.prepare("UPDATE watchlist_items SET watched_at = ? WHERE user_id = ? AND tmdb_id = 603")
+      .bind(NOW - 5, member.user.id)
+      .run();
+    // Matrix, vu, reste une graine (en deuxième, comme un titre vu sur Plex) et n'est jamais proposé.
+    expect((await results("/v1/discover/for-you")).map((t) => t.id)).toEqual([2, 1]);
+  });
+
   it("ne lit que les cinq derniers ajouts", async () => {
     for (let id = 1; id <= 7; id += 1) {
       titles[`/3/movie/${id}`] = { id, recommendations: { results: [rec(100 + id)] } };

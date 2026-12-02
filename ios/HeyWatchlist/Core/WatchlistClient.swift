@@ -12,6 +12,7 @@ enum RequestState: Equatable, Sendable {
 }
 
 /// Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
+/// Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
 struct WatchlistEntry: Identifiable, Equatable, Sendable {
     let ref: TitleRef
     let name: String
@@ -26,8 +27,12 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     let refusalReason: String?
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
     let pending: Bool
+    /// Compte libre : marqué « Vu » à cette date ; `nil` : à voir.
+    var watchedAt: Date? = nil
 
     var id: TitleRef { ref }
+    /// Dans les « Déjà vus ».
+    var watched: Bool { watchedAt != nil }
 
     /// Le titre tel que la fiche l'attend ; elle complète le reste en se chargeant.
     var title: Title {
@@ -86,4 +91,6 @@ protocol WatchlistClient: Sendable {
     /// `seasons` : `nil` pour un film ou une série entière.
     func add(_ title: Title, seasons: [Int]?) async throws -> WatchlistSync
     func remove(_ ref: TitleRef) async throws -> WatchlistSync
+    /// Compte libre : marque le titre « Vu » (ajouté s'il n'y était pas), ou le remet à voir.
+    func setWatched(_ title: Title, watched: Bool) async throws -> WatchlistSync
 }

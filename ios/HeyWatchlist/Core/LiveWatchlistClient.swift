@@ -77,6 +77,11 @@ actor LiveWatchlistClient: WatchlistClient {
             try await WatchlistSync(core: $0.remove(mediaType: ref.kind.core, tmdbId: UInt64(clamping: ref.id)))
         }
     }
+
+    func setWatched(_ title: Title, watched: Bool) async throws -> WatchlistSync {
+        let summary = TitleSummary(title: title)
+        return try await call { try await WatchlistSync(core: $0.setWatched(title: summary, watched: watched)) }
+    }
 }
 
 // MARK: Traduction entre le cœur et le domaine
@@ -124,7 +129,8 @@ extension WatchlistEntry {
             addedAt: Date(timeIntervalSince1970: TimeInterval(core.addedAt)),
             state: core.status.map(RequestState.init(core:)),
             refusalReason: core.refusalReason,
-            pending: core.pending
+            pending: core.pending,
+            watchedAt: core.watchedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         )
     }
 }

@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente
-/// d'abord. Une ligne ouvre la fiche, où l'on change les saisons ou retire le titre.
+/// d'abord. Une ligne ouvre la fiche, où l'on change les saisons ou retire le
+/// titre. Compte libre : chaque titre à voir se marque « Vu » d'un geste, et
+/// les « Déjà vus » suivent, dans leur section.
 struct WatchlistView: View {
     let catalog: any CatalogClient
 
@@ -49,21 +51,55 @@ struct WatchlistView: View {
             .frame(maxWidth: .infinity)
             .glassEffect(.regular, in: .rect(cornerRadius: 28))
         } else {
-            ForEach(watchlist.entries) { entry in
-                let route = TitleRoute(entry.title, in: "watchlist")
-                NavigationLink(value: route) {
-                    WatchlistRow(entry: entry)
-                        .matchedTransitionSource(id: route.source, in: zoom)
+            // Le cœur range les titres à voir d'abord, puis les « Déjà vus » (comptes libres seulement).
+            let watched = watchlist.entries.filter(\.watched)
+            ForEach(watchlist.entries.filter { !$0.watched }) { entry in
+                row(entry, markable: !watchlist.plexMode)
+            }
+            if !watched.isEmpty {
+                Text("watchlist.section.watched")
+                    .font(.title2.bold())
+                    .padding(.top, 12)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(watched) { entry in
+                    row(entry, markable: false)
                 }
-                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// `markable` : bouton « Vu » sur la ligne, à la place du chevron.
+    private func row(_ entry: WatchlistEntry, markable: Bool) -> some View {
+        let route = TitleRoute(entry.title, in: "watchlist")
+        return NavigationLink(value: route) {
+            WatchlistRow(entry: entry, markable: markable)
+                .matchedTransitionSource(id: route.source, in: zoom)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if markable {
+                Button {
+                    Task { await watchlist.setWatched(entry.title, watched: true) }
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .disabled(watchlist.busy.contains(entry.ref))
+                .padding(.trailing, 10)
+                .accessibilityLabel(Text("watchlist.markWatched.title \(entry.name)"))
             }
         }
     }
 }
 
 /// Une ligne : vignette, titre, type et année, saisons, état de la demande.
+/// `markable` : la place du bouton « Vu », posé par-dessus, remplace le chevron.
 private struct WatchlistRow: View {
     let entry: WatchlistEntry
+    let markable: Bool
 
     var body: some View {
         HStack(spacing: 14) {
@@ -83,9 +119,13 @@ private struct WatchlistRow: View {
                     .padding(.top, 2)
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            if markable {
+                Color.clear.frame(width: 52, height: 44)
+            } else {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

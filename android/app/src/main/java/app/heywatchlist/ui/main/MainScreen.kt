@@ -61,6 +61,7 @@ import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.WatchlistFailure
 import app.heywatchlist.core.WatchlistGateway
+import app.heywatchlist.push.PushRegistrationEffect
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.account.AccountViewModel
 import app.heywatchlist.ui.components.AuroraBackground
@@ -161,6 +162,10 @@ fun MainScreen(
             onLater = { consentLater = true },
         )
     }
+    // Compte libre : les notifications (arrivée en streaming, nouvelle saison) ne servent
+    // qu'une fois un titre dans la watchlist ; la permission se demande alors, après l'accord IA.
+    val consentSettled = profile.aiConsentAnswered || consentLater
+    if (!profile.plexMode && watchlistState.entries.isNotEmpty() && consentSettled) PushRegistrationEffect()
     // Titres demandés pas encore disponibles : pastille « En attente » sur leurs affiches.
     LaunchedEffect(watchlist, profile.plexMode) { watchlist.setPlexMode(profile.plexMode) }
     val waiting = remember(watchlistState.entries) {
