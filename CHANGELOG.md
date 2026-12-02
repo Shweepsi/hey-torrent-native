@@ -25,6 +25,12 @@ récentes sont en tête.
 
 ### Modifié
 
+- **Icône de l'IA** : un cerveau (« neurology » des Material Symbols sur
+  Android, « brain » des SF Symbols sur iPhone) remplace l'étoile et les
+  étincelles : bouton « Demander à l'IA » et sa légende, « Conseillée par
+  Claude », assistant des Serveurs et des Statistiques. Il respire doucement
+  pendant que l'IA cherche, et reste fixe sinon ou si les animations sont
+  coupées.
 - **Ajouts, retraits et « Vu » aussitôt à l'écran** (Android et iPhone) : le
   cœur écrit en local et rend la liste sans attendre le réseau ; l'envoi au
   Worker part ensuite en arrière-plan, et un titre que le serveur refuse

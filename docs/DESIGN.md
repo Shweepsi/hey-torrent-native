@@ -50,7 +50,7 @@ lancés avec les captures d'écran de la CI Android.
   neutre, pleine largeur) ; passage animé au choix des saisons (fondu et
   agrandissement, rien si les animations sont coupées) ; feuille d'accord
   « Choisi pour toi » ouverte d'elle-même ; adresse et compte Plex sous le rôle
-  dans Réglages ; dans Rechercher, un bouton étoile « Demander à l'IA » et une
+  dans Réglages ; dans Rechercher, un bouton « Demander à l'IA » (une étoile, remplacée par un cerveau en v0.25.0) et une
   légende au-dessus de ses résultats ; dans Serveurs (APK admin),
   « Notifications Plex » réduit à une ligne qui ouvre une feuille.
 - **Ajouts de la v0.16.2** (demandés par le propriétaire) : plus de rôle
@@ -96,7 +96,17 @@ lancés avec les captures d'écran de la CI Android.
   tous les comptes. Découvrir cache les titres vus. Carte des notifications :
   « Activées » ou « Désactivées » dans le téléphone, et « Activer dans les
   réglages » quand elles sont refusées (le bouton ouvre les réglages de
-  notification de l'app dans le système).
+  notification de l'app dans le système). **Icône de l'IA** : un cerveau
+  remplace l'étoile (Android) et les étincelles de la recherche (iPhone) sur
+  tout ce que fait l'IA : le bouton « Demander à l'IA » et sa légende, la
+  « Conseillée par Claude » d'une demande, l'assistant des Serveurs et des
+  Statistiques. Android : l'icône « neurology » des Material Symbols (Google,
+  Apache 2.0), pas un dessin à nous ; iPhone : le symbole système « brain ».
+  Pendant que l'IA cherche, il « respire » (il gonfle de 7 % et s'éclaircit de
+  45 %, en une seconde, aller-retour : `breathe` sur iPhone) ; il reste fixe au
+  repos et si les animations sont coupées dans le système. L'étoile reste la
+  note des films et l'annonce des notifications à l'accueil ; l'onglet
+  Découvrir de l'iPhone garde ses étincelles.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

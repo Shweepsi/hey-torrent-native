@@ -132,9 +132,10 @@ internal fun SearchContent(
                         )
                         // Recherche avec l'IA : la phrase saisie part chez Claude.
                         HeyIconButton(
-                            icon = HeyIcons.Star,
+                            icon = HeyIcons.Brain,
                             contentDescription = stringResource(R.string.search_ask),
                             onClick = onAsk,
+                            breathing = state.asked && state.state is SearchState.Loading,
                         )
                     }
                 }

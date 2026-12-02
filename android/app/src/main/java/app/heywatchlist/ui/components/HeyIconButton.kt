@@ -11,19 +11,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-/** Bouton rond en verre portant une icône, cible de 48 dp. [contentDescription] dit ce qu'il fait. */
+/**
+ * Bouton rond en verre portant une icône, cible de 48 dp. [contentDescription] dit ce qu'il fait ;
+ * [breathing] : l'icône souffle (l'IA répond).
+ */
 @Composable
 fun HeyIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    breathing: Boolean = false,
 ) {
     GlassSurface(
         // Le découpage précède le toucher : le retour visuel suit le rond, pas le carré.
         modifier = modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         shape = CircleShape,
     ) {
-        HeyIcon(icon = icon, contentDescription = contentDescription, modifier = Modifier.align(Alignment.Center))
+        HeyIcon(
+            icon = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.align(Alignment.Center).breathing(breathing),
+        )
     }
 }
