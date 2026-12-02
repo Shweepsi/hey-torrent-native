@@ -10,9 +10,10 @@ use std::time::{Duration, Instant};
 
 use heywatchlist_core::{
     AccessStatus, Account, AdminError, AdminSpace, AssistantStatus, AudioLanguage, DownloadState,
-    IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, PushPlatform, QbitAuth,
-    QbitSettings, Release, RequestFilter, RequestStatus, SearchObserver, SearchQuery,
-    ServerSettings, SessionStore, SignInRequest, SourceFailure, SourceReport, TorznabSource,
+    DynamicRange, IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, PushPlatform,
+    QbitAuth, QbitSettings, Release, RequestFilter, RequestStatus, Resolution, SearchObserver,
+    SearchQuery, ServerSettings, SessionStore, SignInRequest, SourceFailure, SourceReport,
+    TorznabSource,
 };
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
@@ -748,6 +749,72 @@ async fn downloads_are_listed_and_controlled_with_the_routes_of_each_version() {
             Err(AdminError::TorrentNotFound)
         ));
     }
+}
+
+#[tokio::test]
+async fn downloads_get_a_readable_title_and_their_request_poster() {
+    let worker = MockServer::start().await;
+    let qbit = MockServer::start().await;
+    mount_qbit(&qbit, "v5.0.2").await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/torrents/info"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            { "hash": HASH, "name": "Dune.Part.Two.2024.MULTi.2160p.WEB.DV.x265-GRP.mkv", "category": "films",
+              "state": "uploading", "progress": 1.0, "tags": format!("heywatchlist,hw-{REQUEST_ID}"),
+              "added_on": 20, "completion_on": 25 },
+            { "hash": "2".repeat(40), "name": "Slow.Horses.S05E06.MULTi.1080p.WEB.H264-GRP", "category": "series",
+              "state": "downloading", "progress": 0.5, "added_on": 30, "completion_on": -1 },
+            { "hash": "3".repeat(40), "name": "Le.Bureau.Saison.1.720p.HDTV", "category": "films",
+              "state": "stalledUP", "progress": 1.0, "tags": "heywatchlist,hw-inconnue", "added_on": 10 }
+        ])))
+        .mount(&qbit)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/admin/requests"))
+        .and(query_param("status", "all"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({ "requests": [worker_request("in_progress")] })),
+        )
+        .expect(1)
+        .mount(&worker)
+        .await;
+    let settings = ServerSettings {
+        qbittorrent: Some(qbit_settings(&qbit, password())),
+        ..ServerSettings::default()
+    };
+    let (space, _) = space(admin_account(&worker).await, &settings);
+
+    let downloads = space.downloads().await.unwrap();
+    let series = &downloads[0];
+    assert_eq!(series.title, "Slow Horses");
+    assert_eq!((series.season, series.episode), (Some(5), Some(6)));
+    assert_eq!(series.media_type, Some(MediaType::Tv));
+    assert_eq!(series.completed_at, None, "pas encore fini");
+    assert_eq!(series.resolution, Resolution::FullHd);
+
+    let movie = &downloads[1];
+    assert_eq!(movie.title, "Dune : Deuxième partie", "titre de la demande");
+    assert_eq!(movie.year, Some(2024));
+    assert!(
+        movie
+            .poster_url
+            .as_deref()
+            .is_some_and(|url| url.ends_with("/dune.jpg"))
+    );
+    assert_eq!(movie.completed_at, Some(25));
+    assert_eq!(movie.resolution, Resolution::Uhd);
+    assert_eq!(movie.dynamic_range, DynamicRange::DolbyVision);
+
+    // Demande inconnue : titre lu dans le nom, type donné par la catégorie.
+    let unknown = &downloads[2];
+    assert_eq!(unknown.title, "Le Bureau");
+    assert_eq!(unknown.season, Some(1));
+    assert_eq!(unknown.media_type, Some(MediaType::Movie));
+    assert_eq!(unknown.poster_url, None);
+
+    // Relecture rapprochée (toutes les 5 s) : les demandes ne sont pas relues.
+    space.downloads().await.unwrap();
 }
 
 #[tokio::test]

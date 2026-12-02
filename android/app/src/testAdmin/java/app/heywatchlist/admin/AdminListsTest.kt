@@ -8,8 +8,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 import uniffi.heywatchlist_core.AccessStatus
 import uniffi.heywatchlist_core.DownloadState
+import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.RequestFilter
@@ -94,6 +97,73 @@ class AdminListsTest {
         // Ce qui demande une action d'abord.
         assertEquals(listOf("erreur", "actif", "pause"), state.inProgress.map { it.hash })
         assertEquals(listOf("fini-recent", "fini-ancien"), state.completed.map { it.hash })
+    }
+
+    @Test
+    fun `les terminés se rangent par jour de fin`() {
+        val zone = ZoneId.of("Europe/Paris")
+        val today = LocalDate.of(2026, 12, 2)
+        fun finished(hash: String, day: LocalDate, hour: Int = 12) =
+            download(hash, DownloadState.COMPLETED).copy(completedAt = day.atTime(hour, 0).atZone(zone).toEpochSecond())
+        val groups = groupCompleted(
+            listOf(
+                finished("ancien", today.minusDays(7)),
+                finished("matin", today, hour = 0),
+                finished("hier", today.minusDays(1)),
+                finished("soir", today, hour = 23),
+                finished("semaine", today.minusDays(6)),
+            ),
+            today,
+            zone,
+        )
+        assertEquals(listOf(DownloadPeriod.Today, DownloadPeriod.ThisWeek, DownloadPeriod.Older), groups.map { it.period })
+        assertEquals(listOf("soir", "matin"), groups[0].downloads.map { it.hash })
+        assertEquals(listOf("hier", "semaine"), groups[1].downloads.map { it.hash })
+        assertEquals(listOf("ancien"), groups[2].downloads.map { it.hash })
+        assertEquals(9_000_000_000L, groups[0].totalBytes)
+    }
+
+    @Test
+    fun `un groupe ancien se montre en aperçu jusqu'à ce qu'on le déplie`() {
+        val many = List(GROUP_PREVIEW + 5) { download("h$it", DownloadState.COMPLETED) }
+        val older = DownloadGroup(DownloadPeriod.Older, many)
+        assertEquals(GROUP_PREVIEW, older.visible(expanded = false).size)
+        assertEquals(many.size, older.visible(expanded = true).size)
+        assertEquals(many.size, DownloadGroup(DownloadPeriod.Today, many).visible(expanded = false).size)
+    }
+
+    @Test
+    fun `la recherche ignore accents et casse, le filtre sépare films et séries`() {
+        val film = download("film", DownloadState.COMPLETED).copy(title = "Le Comte de Monte-Cristo")
+        val serie = download("serie", DownloadState.COMPLETED)
+            .copy(title = "Slow Horses", name = "Slow.Horses.S05E06.1080p", mediaType = MediaType.TV)
+        val inconnu = download("inconnu", DownloadState.COMPLETED).copy(title = "Concert", mediaType = null)
+        val state = DownloadsUiState(downloads = listOf(film, serie, inconnu))
+
+        assertEquals(listOf("film"), state.copy(query = "comte").completed.map { it.hash })
+        assertEquals(listOf("serie"), state.copy(query = "s05e06").completed.map { it.hash })
+        assertEquals(listOf("serie"), state.copy(kind = DownloadKind.Series).completed.map { it.hash })
+        assertEquals(listOf("film"), state.copy(kind = DownloadKind.Movies).completed.map { it.hash })
+        assertEquals(3, state.copy(query = "  ").completed.size)
+        assertEquals(listOf("film"), state.copy(query = "MONTÉ").completed.map { it.hash })
+    }
+
+    @Test
+    fun `une suppression réussie retire la ligne et annonce la place libérée`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply { downloadsResult = Result.success(listOf(download(state = DownloadState.COMPLETED))) }
+        val model = DownloadsViewModel(gateway)
+        advanceUntilIdle()
+        model.reveal("h1")
+        model.askDelete(model.uiState.value.downloads.first())
+        assertNull(model.uiState.value.revealed)
+        gateway.downloadsResult = Result.success(emptyList())
+        model.delete(deleteFiles = true)
+        advanceUntilIdle()
+
+        assertEquals(DeleteNotice("Le Voyage de Chihiro", 4_500_000_000L), model.uiState.value.notice)
+        assertEquals(emptyList<String>(), model.uiState.value.downloads.map { it.hash })
+        model.dismissNotice()
+        assertNull(model.uiState.value.notice)
     }
 
     @Test

@@ -1,7 +1,8 @@
 //! Code d'administration, compilé seulement avec la fonctionnalité `admin`
 //! (édition admin Android). L'app publique n'en contient aucun symbole.
 //!
-//! - [`text`], [`release`], [`scoring`] : lecture et tri des noms de releases ;
+//! - [`text`], [`release`], [`scoring`], [`naming`] : lecture et tri des noms
+//!   de releases, titre lisible d'un téléchargement ;
 //! - [`torznab`], [`search`] : recherche sur les sources de l'administrateur ;
 //! - [`qbittorrent`] : envoi et suivi des téléchargements ;
 //! - [`settings`] : réglages des serveurs ;
@@ -10,6 +11,7 @@
 //! - [`stats`] : statistiques et état des services ;
 //! - [`space`] : l'objet exposé à l'app, qui relie le tout.
 
+mod naming;
 mod qbittorrent;
 mod release;
 mod scoring;
@@ -21,6 +23,7 @@ mod text;
 mod torznab;
 mod worker;
 
+pub use naming::DynamicRange;
 pub use qbittorrent::{Download, DownloadState};
 pub use release::{AudioLanguage, ReleaseInfo, ReleaseSource, Resolution, VideoCodec};
 pub use search::{
