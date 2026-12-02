@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -68,11 +70,7 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
                     .aspectRatio(POSTER_ASPECT_RATIO)
                     .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
             )
-            val badge = Modifier.align(Alignment.TopStart).padding(6.dp)
-            when {
-                title.onPlex -> OnPlexBadge(modifier = badge)
-                title.key in LocalWaitingTitles.current -> WaitingBadge(modifier = badge)
-            }
+            PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         // Légende de hauteur fixe (deux lignes de titre et une de légende) : dans une rangée qui
         // défile, une carte à titre court puis une à deux lignes feraient sinon sauter la rangée.
@@ -170,6 +168,79 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
  * prévenu de son arrivée.
  */
 val LocalWaitingTitles = compositionLocalOf { emptySet<String>() }
+
+/**
+ * Titres de la watchlist de la personne, par clé ([Title.key]) : [seen] déjà
+ * vus (pastille « Vu », tous les comptes), [saved] à voir dans sa watchlist
+ * personnelle (petit marque-page ; compte libre seulement, car en mode Plex
+ * « Sur Plex » et « En attente » parlent). Fournies par l'écran principal.
+ */
+data class PosterMarks(val seen: Set<String> = emptySet(), val saved: Set<String> = emptySet())
+
+val LocalPosterMarks = compositionLocalOf { PosterMarks() }
+
+/** Les titres que la personne n'a pas marqués « Vu » : Découvrir cache les vus, la recherche les garde. */
+fun List<Title>.unseen(marks: PosterMarks): List<Title> =
+    if (marks.seen.isEmpty()) this else filter { it.key !in marks.seen }
+
+/**
+ * La pastille de l'affiche de [title], une seule : « Vu » d'abord (la personne
+ * l'a dit), puis « Sur Plex », « En attente », enfin le marque-page d'un
+ * compte libre.
+ */
+@Composable
+fun PosterBadges(title: Title, modifier: Modifier = Modifier) {
+    val marks = LocalPosterMarks.current
+    when {
+        title.key in marks.seen -> SeenBadge(modifier)
+        title.onPlex -> OnPlexBadge(modifier)
+        title.key in LocalWaitingTitles.current -> WaitingBadge(modifier)
+        title.key in marks.saved -> SavedMark(modifier)
+    }
+}
+
+/**
+ * Marque discrète sur l'affiche du titre [key], pour une vignette de liste :
+ * « Vu » (icône seule si [compact], la vignette étant trop étroite pour le
+ * mot) s'il est déjà vu, un marque-page s'il est dans la watchlist
+ * personnelle d'un compte libre, rien sinon.
+ */
+@Composable
+fun PosterMark(key: String, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val marks = LocalPosterMarks.current
+    when {
+        key in marks.seen -> if (compact) SeenMark(modifier) else SeenBadge(modifier)
+        key in marks.saved -> SavedMark(modifier)
+    }
+}
+
+/** Pastille « Vu », même style que « Sur Plex » : titre déjà vu d'un compte libre. */
+@Composable
+fun SeenBadge(modifier: Modifier = Modifier) {
+    PosterBadge(icon = HeyIcons.Eye, text = stringResource(R.string.badge_seen), modifier = modifier)
+}
+
+/** « Vu » en icône seule, pour une petite vignette. */
+@Composable
+fun SeenMark(modifier: Modifier = Modifier) {
+    PosterDot(icon = HeyIcons.Eye, description = stringResource(R.string.badge_seen), modifier = modifier)
+}
+
+/** Marque-page : le titre est dans la watchlist de ce compte libre. Discret, sans texte. */
+@Composable
+fun SavedMark(modifier: Modifier = Modifier) {
+    PosterDot(icon = HeyIcons.BookmarkFilled, description = stringResource(R.string.watchlist_in_list), modifier = modifier)
+}
+
+@Composable
+private fun PosterDot(icon: ImageVector, description: String, modifier: Modifier) {
+    Box(
+        modifier = modifier.size(22.dp).clip(CircleShape).background(ScrimColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        HeyIcon(icon = icon, contentDescription = description, tint = OnScrim, iconSize = 13.dp)
+    }
+}
 
 /**
  * Pastille « Sur Plex » posée sur une affiche : fond sombre opaque, jamais de

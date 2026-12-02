@@ -48,6 +48,7 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
+import app.heywatchlist.ui.components.PosterMark
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
@@ -131,9 +132,10 @@ internal fun SearchContent(
                         )
                         // Recherche avec l'IA : la phrase saisie part chez Claude.
                         HeyIconButton(
-                            icon = HeyIcons.Star,
+                            icon = HeyIcons.Brain,
                             contentDescription = stringResource(R.string.search_ask),
                             onClick = onAsk,
+                            breathing = state.asked && state.state is SearchState.Loading,
                         )
                     }
                 }
@@ -222,7 +224,10 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HeyPoster(url = title.posterUrl, modifier = Modifier.width(RowPosterWidth).aspectRatio(POSTER_ASPECT_RATIO))
+        Box(modifier = Modifier.width(RowPosterWidth)) {
+            HeyPoster(url = title.posterUrl, modifier = Modifier.fillMaxWidth().aspectRatio(POSTER_ASPECT_RATIO))
+            PosterMark(title.key, modifier = Modifier.align(Alignment.TopStart).padding(4.dp), compact = true)
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HeyText(
                 text = title.title,

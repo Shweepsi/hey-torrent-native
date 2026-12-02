@@ -104,10 +104,16 @@ private struct HeroCard: View {
 
     @ViewBuilder
     private var badge: some View {
-        if title.onPlex {
+        // « Vu » d'abord : la personne l'a dit.
+        let mark = title.posterMark(in: watchlist)
+        if mark == .seen {
+            PosterMarkView(mark: .seen).padding(12)
+        } else if title.onPlex {
             OnPlexBadge().padding(12)
         } else if title.isWaiting(in: watchlist) {
             PosterBadge(text: "badge.waiting", systemImage: "clock").padding(12)
+        } else if let mark {
+            PosterMarkView(mark: mark).padding(12)
         }
     }
 

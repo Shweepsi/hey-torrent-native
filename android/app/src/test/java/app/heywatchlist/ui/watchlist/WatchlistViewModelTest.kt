@@ -7,7 +7,9 @@ import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.WatchlistFailure
 import app.heywatchlist.core.entryOf
 import app.heywatchlist.core.titleOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,10 +63,48 @@ class WatchlistViewModelTest {
         assertTrue(watchlistKey(MediaKind.Tv, 95396) in viewModel.uiState.value.busy)
         advanceUntilIdle()
 
-        assertEquals(listOf("add Tv-95396 [1, 2]"), gateway.calls)
+        assertEquals(listOf("add Tv-95396 [1, 2]", "refresh"), gateway.calls)
         val state = viewModel.uiState.value
         assertTrue(state.busy.isEmpty())
         assertEquals(listOf(1, 2), state.entryFor(MediaKind.Tv, 95396)?.seasons)
+    }
+
+    @Test
+    fun aChangeShowsAtOnceWhileTheServerIsStillSlow() = runTest(main.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        gateway.syncGate = gate
+        val viewModel = WatchlistViewModel(gateway)
+        viewModel.add(titleOf(603), null)
+        runCurrent()
+        // L'envoi est lancé mais n'a pas fini : le titre est déjà à l'écran, en attente, et plus rien n'est bloqué.
+        assertEquals(listOf("add Movie-603 null", "refresh"), gateway.calls)
+        val shown = viewModel.uiState.value
+        assertTrue(shown.entryFor(MediaKind.Movie, 603)?.pending == true)
+        assertTrue(shown.busy.isEmpty())
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.entryFor(MediaKind.Movie, 603)?.pending == false)
+        assertFalse(viewModel.uiState.value.refreshing)
+    }
+
+    @Test
+    fun aChangeMadeDuringASyncIsSentByAnotherOne() = runTest(main.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        gateway.syncGate = gate
+        val viewModel = WatchlistViewModel(gateway)
+        viewModel.add(titleOf(603), null)
+        runCurrent()
+        viewModel.add(titleOf(604), null)
+        runCurrent()
+        // Le premier envoi est en cours : le second titre est déjà là, sans attendre, et n'ouvre pas d'envoi parallèle.
+        assertEquals(2, viewModel.uiState.value.entries.size)
+        assertEquals(1, gateway.calls.count { it == "refresh" })
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, gateway.calls.count { it == "refresh" })
+        assertTrue(viewModel.uiState.value.entries.none { it.pending })
     }
 
     @Test
@@ -73,7 +113,7 @@ class WatchlistViewModelTest {
         val viewModel = WatchlistViewModel(gateway)
         viewModel.setWatched(titleOf(603), watched = true)
         advanceUntilIdle()
-        assertEquals(listOf("watched Movie-603 true"), gateway.calls)
+        assertEquals(listOf("watched Movie-603 true", "refresh"), gateway.calls)
         assertEquals(true, viewModel.uiState.value.entryFor(MediaKind.Movie, 603)?.watched)
 
         viewModel.setWatched(titleOf(603), watched = false)
@@ -88,7 +128,7 @@ class WatchlistViewModelTest {
         viewModel.add(titleOf(603), null)
         viewModel.add(titleOf(603), null)
         advanceUntilIdle()
-        assertEquals(1, gateway.calls.size)
+        assertEquals(1, gateway.calls.count { it.startsWith("add") })
     }
 
     @Test
@@ -98,6 +138,7 @@ class WatchlistViewModelTest {
         viewModel.add(titleOf(603), null)
         advanceUntilIdle()
 
+        // L'envoi n'a pas joint le serveur : le titre reste là, en attente, sans message d'erreur.
         val state = viewModel.uiState.value
         assertTrue(state.offline)
         assertTrue(state.entryFor(MediaKind.Movie, 603)?.pending == true)
@@ -105,13 +146,20 @@ class WatchlistViewModelTest {
     }
 
     @Test
-    fun aRefusedChangeShowsAMessageOnceAndRereadsTheLocalCopy() = runTest(main.dispatcher) {
+    fun aChangeRefusedByTheServerDisappearsWithAMessage() = runTest(main.dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        gateway.syncGate = gate
+        gateway.rejectOnSync = true
         val viewModel = WatchlistViewModel(gateway)
-        gateway.failure = WatchlistFailure.Rejected
         viewModel.add(titleOf(999), null)
+        runCurrent()
+        // Montré aussitôt, le temps que le serveur réponde…
+        assertTrue(viewModel.uiState.value.entryFor(MediaKind.Movie, 999) != null)
+        gate.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(listOf("add Movie-999 null", "entries"), gateway.calls)
+        // … puis retiré, avec le message, quand le serveur refuse.
+        assertEquals(listOf("add Movie-999 null", "refresh"), gateway.calls)
         assertEquals(WatchlistFailure.Rejected, viewModel.uiState.value.message)
         assertNull(viewModel.uiState.value.entryFor(MediaKind.Movie, 999))
         viewModel.consumeMessage()
@@ -126,6 +174,8 @@ class WatchlistViewModelTest {
         advanceUntilIdle()
 
         viewModel.remove(MediaKind.Movie, 603)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.entries.isEmpty())
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.entries.isEmpty())
     }

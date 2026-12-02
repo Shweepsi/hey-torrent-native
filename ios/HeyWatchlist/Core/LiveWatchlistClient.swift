@@ -137,6 +137,6 @@ extension WatchlistEntry {
 
 extension WatchlistSync {
     init(core: WatchlistSnapshot) {
-        self.init(entries: core.items.map(WatchlistEntry.init(core:)), offline: core.offline)
+        self.init(entries: core.items.map(WatchlistEntry.init(core:)), offline: core.offline, rejected: core.rejected)
     }
 }

@@ -68,6 +68,18 @@ struct TitleList: Equatable, Sendable {
     var page: Int? = nil
     /// Rangée « Pour toi » choisie par l'assistant (titre « Choisi pour toi »).
     var byAssistant = false
+
+    /// La liste sans les titres donnés (ceux que la personne a déjà vus).
+    func without(_ hidden: Set<TitleRef>) -> TitleList {
+        guard !hidden.isEmpty else { return self }
+        return TitleList(
+            items: items.filter { !hidden.contains($0.ref) },
+            totalPages: totalPages,
+            stale: stale,
+            page: page,
+            byAssistant: byAssistant
+        )
+    }
 }
 
 struct TitleGenre: Identifiable, Hashable, Sendable {

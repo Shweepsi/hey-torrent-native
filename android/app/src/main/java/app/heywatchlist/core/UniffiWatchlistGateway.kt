@@ -90,6 +90,7 @@ internal fun WatchlistItem.toEntry() = WatchlistEntry(
 internal fun CoreWatchlistSnapshot.toSnapshot() = WatchlistSnapshot(
     entries = items.map { it.toEntry() },
     offline = offline,
+    rejected = rejected,
 )
 
 internal fun WatchlistException.toFailure(): WatchlistFailure = when (this) {

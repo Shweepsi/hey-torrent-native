@@ -11,7 +11,7 @@ struct DiscoverModelTests {
             #expect(model.state(of: shelf) == .loading)
         }
         #expect(model.genres == .loading)
-        #expect(model.heroTitles.isEmpty)
+        #expect(model.heroTitles().isEmpty)
     }
 
     @Test func startLoadsEveryShelfAndTheMovieGenres() async {
@@ -148,7 +148,20 @@ struct DiscoverModelTests {
         })
         let model = DiscoverModel(client: client)
         await model.start()
-        #expect(model.heroTitles.map(\.ref.id) == [1, 3, 4, 5, 6, 7])
+        #expect(model.heroTitles().map(\.ref.id) == [1, 3, 4, 5, 6, 7])
+        // Les titres déjà vus laissent la place aux suivants.
+        let seen: Set<TitleRef> = [Title.sample(1).ref, Title.sample(4).ref]
+        #expect(model.heroTitles(hiding: seen).map(\.ref.id) == [3, 5, 6, 7, 8, 9])
+    }
+
+    @Test func aListWithoutTheSeenTitlesKeepsItsOtherFields() {
+        var list = TitleList.sample([1, 2, 3], totalPages: 4, stale: true)
+        list.page = 2
+        list.byAssistant = true
+        let kept = list.without([Title.sample(2).ref])
+        #expect(kept.ids == [1, 3])
+        #expect(kept.totalPages == 4 && kept.stale && kept.page == 2 && kept.byAssistant)
+        #expect(list.without([]) == list)
     }
 
     @Test func theBannerAppearsWhenARowComesFromTheCache() async {

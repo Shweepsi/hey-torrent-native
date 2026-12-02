@@ -5,6 +5,41 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.26.0] - 2026-12-02
+
+### Ajouté
+
+- **« Vu » pour tous les comptes**, y compris associés (mode Plex) : le bouton
+  « Marquer comme vu » sur la fiche et sur chaque titre à voir de la
+  watchlist, la section « Déjà vus ». Un titre vu quitte sa demande (la demande
+  disparaît si plus personne ne l'attend, ou reste si elle est lancée) ;
+  « Remettre à voir » la refait. L'IA le compte avec l'historique Plex.
+- **Pastille « Vu »** sur les affiches de tous les titres vus (Découvrir,
+  recherche, watchlist, carrousel) : elle l'emporte sur « Sur Plex ». Un compte
+  libre voit en plus un **petit marque-page** sur les titres de sa watchlist.
+- **Découvrir ne propose plus les titres vus** (rangées, carrousel, genres) ; la
+  recherche et les fiches les gardent, avec la pastille.
+- **Notifications** (Réglages) : la carte dit si le téléphone autorise les
+  notifications et propose « Activer dans les réglages » quand elles sont
+  refusées (pas de notification d'essai).
+
+### Modifié
+
+- **Icône de l'IA** : un cerveau (« neurology » des Material Symbols sur
+  Android, « brain » des SF Symbols sur iPhone) remplace l'étoile et les
+  étincelles : bouton « Demander à l'IA » et sa légende, « Conseillée par
+  Claude », assistant des Serveurs et des Statistiques. Il respire doucement
+  pendant que l'IA cherche, et reste fixe sinon ou si les animations sont
+  coupées.
+- **Ajouts, retraits et « Vu » aussitôt à l'écran** (Android et iPhone) : le
+  cœur écrit en local et rend la liste sans attendre le réseau ; l'envoi au
+  Worker part ensuite en arrière-plan, et un titre que le serveur refuse
+  disparaît avec un message.
+- `PUT /v1/watchlist/{type}/{id}` accepte `watched: true` en mode Plex (il
+  était refusé) ; `GET /v1/watchlist?watched=1` rend aussi les titres vus d'un
+  compte associé (`status: "saved"`).
+- « Vider les demandes » (Serveurs, Données) garde les titres « Vu ».
+
 ## [0.25.0] - 2026-12-02
 
 ### Modifié

@@ -187,7 +187,7 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
                     ServiceRow(
                         title = stringResource(R.string.admin_assistant_title),
                         subtitle = assistantSummary(form, state.automation),
-                        badge = { IconBadge(HeyIcons.Star) },
+                        badge = { IconBadge(HeyIcons.Brain) },
                         status = { AssistantPill(form, state.automation) },
                         onClick = { editingKey = Editing.Assistant.key },
                     )

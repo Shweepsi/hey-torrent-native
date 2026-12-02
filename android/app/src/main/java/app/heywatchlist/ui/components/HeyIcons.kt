@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -97,6 +98,24 @@ object HeyIcons {
         }
     }
 
+    /**
+     * Cerveau : tout ce que fait l'IA (recherche, conseil de Claude, assistant).
+     * C'est l'icône « neurology » des Material Symbols (Google, licence Apache 2.0),
+     * telle quelle sur sa grille de 960 (moins un point sans surface), pas un dessin à nous.
+     */
+    val Brain: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Brain",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = BRAIN_VIEWPORT,
+            viewportHeight = BRAIN_VIEWPORT,
+        ).addPath(
+            pathData = addPathNodes(BRAIN_PATH),
+            fill = SolidColor(Color.Black),
+        ).build()
+    }
+
     val Star: ImageVector by lazy {
         filled("Star") {
             moveTo(12f, 2.5f)
@@ -174,6 +193,31 @@ object HeyIcons {
             lineTo(12f, 16.2f)
             lineTo(6.5f, 20f)
             close()
+        }
+    }
+
+    /** Titre de la watchlist, sur une affiche : le même marque-page, plein. */
+    val BookmarkFilled: ImageVector by lazy {
+        filled("BookmarkFilled") {
+            moveTo(6.5f, 4f)
+            lineTo(17.5f, 4f)
+            lineTo(17.5f, 20f)
+            lineTo(12f, 16.2f)
+            lineTo(6.5f, 20f)
+            close()
+        }
+    }
+
+    /** Titre déjà vu : un œil. */
+    val Eye: ImageVector by lazy {
+        stroked("Eye") {
+            moveTo(2.5f, 12f)
+            curveTo(5f, 7.5f, 8.3f, 5.5f, 12f, 5.5f)
+            curveTo(15.7f, 5.5f, 19f, 7.5f, 21.5f, 12f)
+            curveTo(19f, 16.5f, 15.7f, 18.5f, 12f, 18.5f)
+            curveTo(8.3f, 18.5f, 5f, 16.5f, 2.5f, 12f)
+            close()
+            circle(12f, 12f, 3f)
         }
     }
 
@@ -335,6 +379,32 @@ object HeyIcons {
             fill = SolidColor(Color.Black),
             pathBuilder = pathBuilder,
         ).build()
+
+    private const val BRAIN_VIEWPORT = 960f
+    private const val BRAIN_PATH =
+        "M390,840Q339,840 302,804.5Q265,769 260,719Q200,711 160,666Q120,621 120,560" +
+        "Q120,539 125.5,518.5Q131,498 142,480Q131,462 125.5,442Q120,422 120,400Q120,339 160,294.5" +
+        "Q200,250 259,242Q259,242 259,242Q259,242 259,242Q262,191 300,155.5Q338,120 390,120" +
+        "Q416,120 438.5,130Q461,140 480,157Q498,140 521,130Q544,120 570,120Q622,120 659.5,155" +
+        "Q697,190 700,241Q700,241 700,241Q700,241 700,241Q759,249 799.5,294Q840,339 840,400" +
+        "Q840,422 834.5,442Q829,462 818,480Q829,498 834.5,518.5Q840,539 840,560Q840,622 799.5,666.5" +
+        "Q759,711 699,719Q694,769 657.5,804.5Q621,840 570,840Q545,840 521.5,830.5Q498,821 480,804" +
+        "Q461,821 438,830.5Q415,840 390,840ZM520,250L520,710Q520,731 534.5,745.5Q549,760 570,760" +
+        "Q590,760 604.5,744Q619,728 620,708Q599,700 581.5,686.5Q564,673 550,654Q540,640 542.5,624" +
+        "Q545,608 559,598Q573,588 589,590.5Q605,593 615,607Q626,623 643,631.5Q660,640 680,640" +
+        "Q713,640 736.5,616.5Q760,593 760,560Q760,555 759.5,550Q759,545 757,540Q740,550 720.5,555" +
+        "Q701,560 680,560Q663,560 651.5,548.5Q640,537 640,520Q640,503 651.5,491.5Q663,480 680,480" +
+        "Q713,480 736.5,456.5Q760,433 760,400Q760,367 736.5,344Q713,321 680,320Q669,338 651.5,351.5" +
+        "Q634,365 613,373Q597,379 582,372Q567,365 562,349Q557,333 563.5,318Q570,303 586,298" +
+        "Q601,293 610.5,280Q620,267 620,250Q620,229 605.5,214.5Q591,200 570,200Q549,200 534.5,214.5" +
+        "Q520,229 520,250ZM440,710L440,250Q440,229 425.5,214.5Q411,200 390,200Q369,200 354.5,214.5" +
+        "Q340,229 340,250Q340,266 349,279.5Q358,293 373,298Q389,303 396,318Q403,333 398,349" +
+        "Q392,365 377,372Q362,379 346,373Q325,365 307.5,351.5Q290,338 279,320Q247,321 223.5,344.5" +
+        "Q200,368 200,400Q200,433 223.5,456.5Q247,480 280,480Q297,480 308.5,491.5Q320,503 320,520" +
+        "Q320,537 308.5,548.5Q297,560 280,560Q259,560 239.5,555Q220,550 203,540Q201,545 200.5,550" +
+        "Q200,555 200,560Q200,593 223.5,616.5Q247,640 280,640Q300,640 317,631.5Q334,623 345,607" +
+        "Q355,593 371,590.5Q387,588 401,598Q415,608 417.5,624Q420,640 410,654Q396,673 378,687" +
+        "Q360,701 339,709Q340,729 355,744.5Q370,760 390,760Q411,760 425.5,745.5Q440,731 440,710Z"
 }
 
 /**

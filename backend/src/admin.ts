@@ -267,15 +267,15 @@ async function available(request: Request, env: Env, now: number, id: string): P
   return json({ request: await oneRequest(env, id) });
 }
 
-/** Entrées de watchlist qui font des demandes. */
-const PLEX_ITEMS = "(request_id IS NOT NULL OR user_id IN (SELECT id FROM users WHERE plex_mode = 1))";
+/** Entrées de watchlist qui font des demandes (les titres « Vu » n'en font pas). */
+const PLEX_ITEMS = "(request_id IS NOT NULL OR (watched_at IS NULL AND user_id IN (SELECT id FROM users WHERE plex_mode = 1)))";
 
 /**
  * `POST /v1/admin/requests/clear` `{confirm: true}` : vide la file (essais de
  * l'administrateur). Toutes les demandes partent, avec les watchlists des
  * comptes en mode Plex et les traces de notification. Les watchlists
- * personnelles des comptes libres, les comptes, les réglages et la
- * bibliothèque Plex restent.
+ * personnelles des comptes libres, les titres marqués « Vu », les comptes, les
+ * réglages et la bibliothèque Plex restent.
  * Rend `{requests, people}` : demandes supprimées, personnes concernées.
  */
 async function clearRequests(request: Request, env: Env, now: number): Promise<Response> {

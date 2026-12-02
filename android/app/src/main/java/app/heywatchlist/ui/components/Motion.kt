@@ -1,9 +1,15 @@
 package app.heywatchlist.ui.components
 
 import android.provider.Settings
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -52,4 +58,33 @@ fun Modifier.pressScale(press: Press): Modifier = graphicsLayer {
     scaleY = press.scale.value
 }
 
+/**
+ * Le « souffle » d'une icône pendant que l'IA répond : elle gonfle et s'éclaircit
+ * à peine, puis revient. Rien ne bouge quand [active] est faux ni quand les
+ * animations sont supprimées dans l'accessibilité d'Android.
+ */
+@Composable
+fun Modifier.breathing(active: Boolean): Modifier {
+    if (!active || !rememberAnimationsEnabled()) return this
+    val breath = rememberInfiniteTransition(label = "breathing").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = BREATH_MILLIS, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "breath",
+    )
+    // La valeur n'est lue qu'au dessin : le souffle ne recompose rien.
+    return graphicsLayer {
+        val scale = 1f + BREATH_GROWTH * breath.value
+        scaleX = scale
+        scaleY = scale
+        alpha = 1f - BREATH_FADE * breath.value
+    }
+}
+
 private const val PRESSED_SCALE = 0.97f
+private const val BREATH_MILLIS = 1000
+private const val BREATH_GROWTH = 0.07f
+private const val BREATH_FADE = 0.45f

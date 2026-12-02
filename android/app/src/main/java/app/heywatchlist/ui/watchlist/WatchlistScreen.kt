@@ -47,6 +47,7 @@ import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
+import app.heywatchlist.ui.components.SeenMark
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.barsPadding
 import app.heywatchlist.ui.components.glassEdge
@@ -100,7 +101,7 @@ private fun WatchlistList(
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit,
 ) {
-    // Le cœur range les titres à voir d'abord, puis les « Déjà vus » (comptes libres seulement).
+    // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
     val (watched, toWatch) = state.entries.partition { it.watched }
     HeyPullToRefresh(
         refreshing = state.refreshing,
@@ -155,7 +156,7 @@ private fun WatchlistList(
                             entry = entry,
                             busy = entry.key in state.busy,
                             onClick = { onOpenTitle(entry.toTitle()) },
-                            onMarkWatched = if (state.plexMode) null else { { onMarkWatched(entry) } },
+                            onMarkWatched = { onMarkWatched(entry) },
                         )
                     }
                     if (watched.isNotEmpty()) {
@@ -179,7 +180,7 @@ private fun WatchlistList(
 /**
  * Une ligne : vignette, titre, année et type, saisons, état de la demande.
  * Teinte translucide sans flou : la ligne se répète dans une liste qui défile.
- * [onMarkWatched] : bouton « Vu » à droite (titre à voir d'un compte libre).
+ * [onMarkWatched] : bouton « Vu » à droite (titre à voir).
  */
 @Composable
 private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, onMarkWatched: (() -> Unit)?) {
@@ -200,11 +201,14 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HeyPoster(
-            url = entry.posterUrl,
-            modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
-            shape = RoundedCornerShape(14.dp),
-        )
+        Box {
+            HeyPoster(
+                url = entry.posterUrl,
+                modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
+                shape = RoundedCornerShape(14.dp),
+            )
+            if (entry.watched) SeenMark(modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HeyText(
                 text = entry.title,

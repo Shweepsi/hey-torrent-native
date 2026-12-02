@@ -439,7 +439,7 @@ private fun ReleaseRow(release: Release, enabled: Boolean, onClick: () -> Unit, 
             StatusPill(
                 text = stringResource(if (advice.automatic) R.string.admin_advice_found else R.string.admin_advice_badge),
                 tone = StatusTone.Success,
-                icon = HeyIcons.Star,
+                icon = HeyIcons.Brain,
             )
             if (advice.reason.isNotBlank()) HeyText(text = advice.reason, style = HeyTheme.typography.label)
         }

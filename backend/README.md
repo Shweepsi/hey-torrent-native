@@ -114,8 +114,8 @@ font partie des réglages chiffrés de l'administrateur.
 | `GET /v1/me` | jeton d'accès, tout état | Profil : `id`, `role`, `display_name`, `status` (`active`, `refused` : bloqué), `plex_mode` (associé par l'administrateur), `providers`, `plex_linked` (relié à un compte Plex par l'administrateur), `ai_consent`, `ai_consent_answered` (déjà répondu à la demande), `email` (adresse du compte, si connue), `plex_account_name` (compte Plex relié) |
 | `DELETE /v1/me` | jeton d'accès, tout état | Supprime le compte ; `{apple_authorization_code?}` |
 | `PUT /v1/me/ai-consent` | jeton d'accès | `{granted}` : accord pour envoyer la watchlist (et l'historique Plex d'un compte relié) à Claude ; le retirer efface les choix gardés → `{user}` |
-| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande (compte libre : `status: "saved"`, aucune demande) ; les titres marqués « Vu » (`watched_at`) seulement avec `?watched=1` |
-| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?, watched?}` → `{item}` ; en mode Plex, crée ou rejoint la demande du titre et refuse `watched: true` ; `watched` absent : « Vu » inchangé |
+| `GET /v1/watchlist` | jeton d'accès | `{items}` : ma watchlist, la plus récente d'abord, avec l'état de chaque demande (`status: "saved"` : aucune demande, compte libre ou titre « Vu ») ; les titres marqués « Vu » (`watched_at`) seulement avec `?watched=1` |
+| `PUT /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Ajoute ou met à jour un titre ; `{seasons?, watched?}` → `{item}` ; en mode Plex, crée ou rejoint la demande du titre ; `watched: true` (dans les deux modes) le sort de sa demande, qui disparaît si plus personne ne l'attend ; `watched` absent : « Vu » inchangé |
 | `DELETE /v1/watchlist/{movie\|tv}/{id}` | jeton d'accès | Retire un titre (204) |
 | `PUT /v1/devices` | jeton d'accès, tout état | `{platform: "ios"\|"android", token}` : jeton push de cet appareil, rattaché à la session (204) |
 | `DELETE /v1/devices` | jeton d'accès, tout état | Oublie l'appareil de cette session (204) |

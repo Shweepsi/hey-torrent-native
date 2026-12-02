@@ -1,20 +1,24 @@
 //! Watchlist et demandes (`/v1/watchlist`). Pour un compte en mode Plex,
 //! ajouter un titre crée sa demande (ou rattache à la demande existante) sur
 //! le Worker ; pour un compte libre, la watchlist est personnelle, sans
-//! demande (état `None`), et un titre peut y être marqué « Vu » : il passe
-//! dans les « Déjà vus », après les titres à voir.
+//! demande (état `None`). Dans les deux modes, un titre peut être marqué
+//! « Vu » : il passe dans les « Déjà vus », après les titres à voir, sans
+//! demande (état `None`).
 //!
 //! D1 est la source de vérité. Le téléphone en garde une copie dans SQLite et
-//! une **file d'attente** des changements faits hors ligne : un ajout ou un
-//! retrait est d'abord écrit en local (l'interface le montre tout de suite),
-//! puis envoyé au Worker dès que possible. Une seule modification en attente
-//! par titre : la dernière remplace la précédente. Les envois sont idempotents
-//! et la dernière modification reçue par le Worker l'emporte.
+//! une **file d'attente** des changements pas encore reçus par le serveur : un
+//! ajout, un retrait ou un « Vu » est écrit en local et rendu **aussitôt**,
+//! sans attendre le réseau (l'interface le montre tout de suite) ; l'envoi au
+//! Worker est un second temps, [`Watchlist::refresh`], que l'interface lance en
+//! arrière-plan. Une seule modification en attente par titre : la dernière
+//! remplace la précédente. Les envois sont idempotents et la dernière
+//! modification reçue par le Worker l'emporte.
 //!
 //! La copie locale appartient à un compte : un autre compte connecté sur le
 //! même téléphone repart d'une watchlist vide.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -89,24 +93,31 @@ pub struct WatchlistItem {
     /// Date d'ajout, en secondes Unix.
     pub added_at: i64,
     /// État de la demande ; `None` : pas de demande (compte libre, watchlist
-    /// personnelle), ou ajout pas encore reçu par le serveur d'un compte libre.
+    /// personnelle ; ou titre « Vu », dans les deux modes), ou ajout pas encore
+    /// reçu par le serveur d'un compte libre.
     pub status: Option<RequestStatus>,
     /// Motif d'un refus, écrit par l'administrateur (donnée, pas un texte de l'app).
     pub refusal_reason: Option<String>,
     /// Changement fait sur ce téléphone, pas encore reçu par le serveur.
     pub pending: bool,
-    /// Compte libre : marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
+    /// Marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
     pub watched_at: Option<i64>,
 }
 
-/// La watchlist après une synchronisation.
+/// La watchlist après un changement local ou une synchronisation.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct WatchlistSnapshot {
     /// La plus récente d'abord.
     pub items: Vec<WatchlistItem>,
-    /// Le serveur n'a pas pu être joint : la liste est la copie locale, et les
-    /// changements en attente partiront plus tard.
+    /// Le serveur n'a pas pu être joint à la dernière synchronisation : la
+    /// liste est la copie locale, et les changements en attente partiront
+    /// plus tard. Après un changement local, c'est ce que la dernière
+    /// synchronisation a su.
     pub offline: bool,
+    /// Le serveur a refusé un changement de cette synchronisation (titre
+    /// inconnu, saisons invalides) : il est abandonné et le titre a disparu de
+    /// la liste. Toujours faux après un changement local.
+    pub rejected: bool,
 }
 
 /// Erreur d'une opération sur la watchlist. Le réseau n'en est jamais une :
@@ -136,6 +147,9 @@ pub struct Watchlist {
     store: OnceCell<Option<Store>>,
     /// Une seule synchronisation à la fois : la file part dans l'ordre.
     sync_lock: AsyncMutex<()>,
+    /// La dernière synchronisation n'a pas joint le serveur ; rendu tel quel
+    /// avec un changement local, qui ne touche pas au réseau.
+    offline: AtomicBool,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -150,6 +164,7 @@ impl Watchlist {
             store_path,
             store: OnceCell::new(),
             sync_lock: AsyncMutex::new(()),
+            offline: AtomicBool::new(false),
         })
     }
 
@@ -172,23 +187,29 @@ impl Watchlist {
     }
 
     /// Envoie les changements en attente, puis relit la watchlist du serveur.
+    /// C'est le seul appel qui touche au réseau : la session expirée y est
+    /// signalée ([`WatchlistError::SignedOut`], la file reste), et un changement
+    /// refusé par le serveur y est abandonné (`rejected`).
     pub async fn refresh(&self) -> Result<WatchlistSnapshot, WatchlistError> {
         let store = self.store_for_user().await?;
         let outcome = self.sync(store).await?;
+        self.offline.store(outcome.offline, Ordering::Relaxed);
         Ok(WatchlistSnapshot {
             items: store.view(self.new_entry_status().await),
             offline: outcome.offline,
+            rejected: outcome.rejected,
         })
     }
 
     /// Ajoute le titre à voir (ou change les saisons demandées) ; un titre
-    /// marqué « Vu » redevient à voir. En mode Plex, sa demande est créée, ou
-    /// la personne est rattachée à celle qui existe. `seasons` : `None` pour
-    /// un film ou une série entière ; une liste non vide de saisons sinon
-    /// (ignorée pour un film).
+    /// marqué « Vu » redevient à voir. Le changement est mis en file et rendu
+    /// aussitôt, `pending` ; [`Watchlist::refresh`] l'envoie. En mode Plex, sa
+    /// demande est alors créée, ou la personne est rattachée à celle qui
+    /// existe. `seasons` : `None` pour un film ou une série entière ; une liste
+    /// non vide de saisons sinon (ignorée pour un film).
     ///
-    /// Sans réseau, l'ajout attend dans la file et le résultat est `offline`.
-    /// [`WatchlistError::Rejected`] : le serveur refuse ce titre ou ces saisons.
+    /// [`WatchlistError::Rejected`] : saisons ou identifiant invalides, refusés
+    /// sans réseau. Un refus du serveur ne vient qu'à la synchronisation.
     pub async fn add(
         &self,
         title: TitleSummary,
@@ -210,13 +231,15 @@ impl Watchlist {
                 watched: false,
             }),
         })?;
-        self.after_change(store, title.media_type, title.id).await
+        Ok(self.local_snapshot(store).await)
     }
 
-    /// Compte libre : marque le titre « Vu » (il passe dans les « Déjà vus »,
-    /// ajouté s'il n'était pas dans la watchlist), ou le remet à voir. Les
-    /// saisons choisies restent. [`WatchlistError::Rejected`] : le serveur
-    /// refuse (titre inconnu, compte en mode Plex).
+    /// Marque le titre « Vu » (il passe dans les « Déjà vus », ajouté s'il
+    /// n'était pas dans la watchlist), ou le remet à voir. Les saisons choisies
+    /// restent. En mode Plex, un titre vu quitte sa demande (qui disparaît si
+    /// personne d'autre ne l'attend) et, remis à voir, sa demande est refaite.
+    /// Mis en file et rendu aussitôt, comme [`Watchlist::add`] ; le serveur
+    /// peut encore refuser (titre inconnu) à la synchronisation.
     pub async fn set_watched(
         &self,
         title: TitleSummary,
@@ -242,11 +265,12 @@ impl Watchlist {
                 watched,
             }),
         })?;
-        self.after_change(store, title.media_type, title.id).await
+        Ok(self.local_snapshot(store).await)
     }
 
-    /// Retire le titre. La demande disparaît si personne d'autre ne l'attend
-    /// et qu'elle n'est pas encore lancée (règle du serveur).
+    /// Retire le titre, aussitôt de la liste. La demande disparaît du serveur,
+    /// à la synchronisation, si personne d'autre ne l'attend et qu'elle n'est
+    /// pas encore lancée (règle du serveur).
     pub async fn remove(
         &self,
         media_type: MediaType,
@@ -258,7 +282,7 @@ impl Watchlist {
             tmdb_id,
             action: Action::Delete,
         })?;
-        self.after_change(store, media_type, tmdb_id).await
+        Ok(self.local_snapshot(store).await)
     }
 }
 
@@ -295,20 +319,13 @@ impl Watchlist {
         Ok(store)
     }
 
-    async fn after_change(
-        &self,
-        store: &Store,
-        media_type: MediaType,
-        tmdb_id: u64,
-    ) -> Result<WatchlistSnapshot, WatchlistError> {
-        let outcome = self.sync(store).await?;
-        if outcome.rejected.contains(&(media_type, tmdb_id)) {
-            return Err(WatchlistError::Rejected);
-        }
-        Ok(WatchlistSnapshot {
+    /// La copie locale avec ses changements en attente, sans réseau.
+    async fn local_snapshot(&self, store: &Store) -> WatchlistSnapshot {
+        WatchlistSnapshot {
             items: store.view(self.new_entry_status().await),
-            offline: outcome.offline,
-        })
+            offline: self.offline.load(Ordering::Relaxed),
+            rejected: false,
+        }
     }
 
     /// Vide la file dans l'ordre, puis relit la liste du serveur.
@@ -321,7 +338,7 @@ impl Watchlist {
     /// - Session expirée : [`WatchlistError::SignedOut`], la file reste.
     async fn sync(&self, store: &Store) -> Result<SyncOutcome, WatchlistError> {
         let _guard = self.sync_lock.lock().await;
-        let mut rejected = Vec::new();
+        let mut rejected = false;
         let mut postponed = Vec::new();
         while let Some(change) = store.next_change(&postponed) {
             let target = format!(
@@ -348,7 +365,7 @@ impl Watchlist {
                 Err(ApiFailure::SignedOut) => return Err(WatchlistError::SignedOut),
                 Err(ApiFailure::NotFound | ApiFailure::Rejected) => {
                     store.drop_change(&change);
-                    rejected.push((change.change.media_type, change.change.tmdb_id));
+                    rejected = true;
                 }
                 Err(ApiFailure::Unexpected) => postponed.push(change.seq),
                 Err(_) => {
@@ -379,7 +396,8 @@ impl Watchlist {
 
 struct SyncOutcome {
     offline: bool,
-    rejected: Vec<(MediaType, u64)>,
+    /// Au moins un changement refusé par le serveur, abandonné.
+    rejected: bool,
 }
 
 /// Saisons demandées, triées et sans doublon. Un film n'en a pas ; une liste
@@ -480,7 +498,7 @@ struct Draft {
     year: Option<u32>,
     poster_url: Option<String>,
     seasons: Option<Vec<u32>>,
-    /// « Vu » (compte libre) ; faux : à voir.
+    /// « Vu » ; faux : à voir.
     watched: bool,
 }
 
@@ -796,6 +814,13 @@ impl Store {
                     item.watched_at = draft
                         .watched
                         .then(|| item.watched_at.unwrap_or(queued.queued_at));
+                    // Vu : plus de demande. À voir : en mode Plex, la demande est
+                    // (re)faite, comme pour tout ajout.
+                    item.status = if draft.watched {
+                        None
+                    } else {
+                        item.status.or(new_status)
+                    };
                 }
             }
         }

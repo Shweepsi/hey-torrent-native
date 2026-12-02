@@ -13,6 +13,7 @@ import app.heywatchlist.core.WatchlistFailureException
 import app.heywatchlist.core.WatchlistGateway
 import app.heywatchlist.core.WatchlistSnapshot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,12 +43,19 @@ fun watchlistKey(kind: MediaKind, id: Long): String = "${kind.name}-$id"
 
 /**
  * Watchlist de l'utilisateur. Vit avec l'activité : l'onglet et les fiches
- * voient la même liste. Le réseau n'est jamais un échec : le cœur met les
- * changements en attente et l'état passe [WatchlistUiState.offline].
+ * voient la même liste. Un ajout, un retrait ou un « Vu » s'écrit d'abord dans
+ * la copie locale du cœur et s'affiche aussitôt ; l'envoi au serveur suit en
+ * arrière-plan, sans rien bloquer. Le réseau n'est jamais un échec : le cœur
+ * met les changements en attente et l'état passe [WatchlistUiState.offline] ;
+ * un refus du serveur retire le titre et affiche un message.
  */
 class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
     private val _uiState = MutableStateFlow(WatchlistUiState())
     val uiState: StateFlow<WatchlistUiState> = _uiState.asStateFlow()
+
+    /** Envoi en cours ; un changement fait pendant ce temps en demande un autre ([syncAgain]). */
+    private var syncJob: Job? = null
+    private var syncAgain = false
 
     /** Affiche la copie locale tout de suite, puis synchronise. À l'arrivée sur les onglets. */
     fun open() {
@@ -60,10 +68,7 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
     fun refresh() {
         if (_uiState.value.refreshing) return
         _uiState.update { it.copy(refreshing = true) }
-        viewModelScope.launch {
-            val snapshot = safely { gateway.refresh() }
-            _uiState.update { it.applied(snapshot).copy(refreshing = false) }
-        }
+        synchronize()
     }
 
     /** [seasons] : `null` pour un film ou une série entière. */
@@ -79,14 +84,40 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
     /** Mode du compte connecté, lu dans son profil : il change les textes de la watchlist. */
     fun setPlexMode(on: Boolean) = _uiState.update { it.copy(plexMode = on) }
 
+    /**
+     * Écrit le changement dans la copie locale du cœur, sans réseau : la liste
+     * à l'écran change tout de suite. L'envoi au serveur part ensuite, en
+     * arrière-plan. [busy] ne couvre que l'écriture locale, qui prend un instant.
+     */
     private fun change(key: String, operation: suspend () -> WatchlistSnapshot) {
         if (key in _uiState.value.busy) return
         _uiState.update { it.copy(busy = it.busy + key) }
         viewModelScope.launch {
             val snapshot = safely(operation)
             _uiState.update { it.applied(snapshot).copy(busy = it.busy - key) }
-            // Un refus laisse la copie locale à jour sans le titre : on la relit.
-            if (snapshot == null) safely { gateway.entries() }?.let { entries -> _uiState.update { it.copy(entries = entries) } }
+            if (snapshot != null) synchronize()
+        }
+    }
+
+    /**
+     * Envoie les changements en attente et relit la liste du serveur, un envoi
+     * à la fois. Un changement fait pendant un envoi en déclenche un autre ; le
+     * résultat du premier, plus ancien que ce que l'écran montre, ne le recouvre
+     * pas. Un changement refusé par le serveur a disparu de la liste : message.
+     */
+    private fun synchronize() {
+        if (syncJob?.isActive == true) {
+            syncAgain = true
+            return
+        }
+        syncJob = viewModelScope.launch {
+            do {
+                syncAgain = false
+                val snapshot = safely { gateway.refresh() }
+                if (!syncAgain) _uiState.update { it.applied(snapshot) }
+                if (snapshot?.rejected == true) _uiState.update { it.copy(message = WatchlistFailure.Rejected) }
+            } while (syncAgain)
+            _uiState.update { it.copy(refreshing = false) }
         }
     }
 

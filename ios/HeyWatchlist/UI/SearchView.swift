@@ -8,6 +8,7 @@ struct SearchView: View {
     let catalog: any CatalogClient
 
     @Namespace private var zoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -22,7 +23,9 @@ struct SearchView: View {
                     Button {
                         model.askAssistant()
                     } label: {
-                        Label("search.ask", systemImage: "sparkle.magnifyingglass")
+                        // Le cerveau « respire » seulement pendant que l'IA cherche, et pas sous « Réduire les animations ».
+                        Label("search.ask", systemImage: "brain")
+                            .symbolEffect(.breathe, isActive: model.asked && model.pager.phase == .loading && !reduceMotion)
                     }
                     .disabled(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -74,7 +77,7 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if model.asked {
-                    Label("search.ask.caption", systemImage: "sparkle.magnifyingglass")
+                    Label("search.ask.caption", systemImage: "brain")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)

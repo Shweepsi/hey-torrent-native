@@ -74,8 +74,9 @@ import app.heywatchlist.ui.theme.HeyTheme
  * watchlist. [plexLink] : liens « Ouvrir dans Plex » d'un titre présent sur
  * Plex ; le bouton remplace l'encart « Disponible sur Plex » et se place à
  * droite de la bande-annonce. Le passage au choix des saisons (et le retour)
- * est animé. Compte libre ([plexMode] faux) : « Marquer comme vu » sous l'ajout
- * ([onSetWatched]) ; un titre vu passe dans les « Déjà vus », et se remet à voir.
+ * est animé. « Marquer comme vu » sous l'ajout ([onSetWatched]) ; un titre vu
+ * passe dans les « Déjà vus » (en mode [plexMode], il quitte sa demande), et se
+ * remet à voir.
  */
 @Composable
 fun WatchlistPanel(
@@ -163,7 +164,7 @@ fun WatchlistPanel(
                 )
             }
         }
-        if (!plexMode && !showPicker) WatchedToggle(watched = entry?.watched == true, busy = busy, onSetWatched = onSetWatched)
+        if (!showPicker) WatchedToggle(watched = entry?.watched == true, busy = busy, onSetWatched = onSetWatched)
         val link = plexLink.takeIf { title.onPlex }
         when {
             // Déjà dans la rangée du dessus.
@@ -191,12 +192,8 @@ private fun LoadingPanel(
     modifier: Modifier,
 ) {
     // Série sur Plex pas encore demandée : l'ajout puis Plex, sur deux rangées.
-    // Compte libre : « Marquer comme vu » en plus.
-    val rows = when {
-        !plexMode -> 2
-        entry == null && title.onPlex && title.kind == MediaKind.Tv -> 2
-        else -> 1
-    }
+    // « Marquer comme vu » en plus, sous l'ajout.
+    val rows = if (plexMode && entry == null && title.onPlex && title.kind == MediaKind.Tv) 3 else 2
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (entry != null) {
             // « Modifier les saisons » garde sa place ; il agit une fois les saisons lues.
@@ -297,7 +294,7 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
 /** Paquet de l'app Plex pour Android. */
 private const val PLEX_PACKAGE = "com.plexapp.android"
 
-/** Compte libre : « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu. */
+/** « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu. */
 @Composable
 private fun WatchedToggle(watched: Boolean, busy: Boolean, onSetWatched: (Boolean) -> Unit) {
     HeyButton(

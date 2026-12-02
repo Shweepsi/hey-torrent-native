@@ -166,11 +166,32 @@ async fn adding_a_movie_creates_its_request_on_the_server() {
     mount_list(&server, vec![matrix.clone()]).await;
 
     let watchlist = Watchlist::new(account, None);
+    // L'ajout est rendu aussitôt, sans réseau : en attente d'envoi.
     let snapshot = watchlist
         .add(title(MediaType::Movie, 603, "Matrix"), Some(vec![1]))
         .await
         .unwrap();
-    assert!(!snapshot.offline);
+    assert!(!snapshot.offline && !snapshot.rejected);
+    assert_eq!(snapshot.items.len(), 1);
+    assert_eq!(snapshot.items[0].title, "Matrix");
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::Requested));
+    assert!(snapshot.items[0].pending);
+    assert_eq!(
+        snapshot.items[0].poster_url.as_deref(),
+        Some("https://image.tmdb.org/t/p/w342/local.jpg")
+    );
+    assert!(
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .all(|r| r.method.as_str() != "PUT")
+    );
+
+    // La synchronisation l'envoie : la demande existe, l'affiche vient du serveur.
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert!(!snapshot.offline && !snapshot.rejected);
     assert_eq!(snapshot.items.len(), 1);
     let item = &snapshot.items[0];
     assert_eq!((item.tmdb_id, item.pending), (603, false));
@@ -212,6 +233,8 @@ async fn a_series_sends_the_chosen_seasons() {
         .await
         .unwrap();
     assert_eq!(snapshot.items[0].seasons, Some(vec![1, 2]));
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert_eq!(snapshot.items[0].seasons, Some(vec![1, 2]));
     assert_eq!(snapshot.items[0].status, Some(RequestStatus::InProgress));
 }
 
@@ -236,10 +259,16 @@ async fn marking_a_title_watched_keeps_its_seasons_and_moves_it_last() {
         .mount(&server)
         .await;
     mount_list(&server, vec![severance, matrix]).await;
+    // Marqué « Vu » aussitôt, avant tout envoi.
     let snapshot = watchlist
         .set_watched(title(MediaType::Tv, 95396, "Severance"), true)
         .await
         .unwrap();
+    assert_eq!(
+        snapshot.items.last().map(|i| (i.tmdb_id, i.pending)),
+        Some((95396, true))
+    );
+    let snapshot = watchlist.refresh().await.unwrap();
     // À voir d'abord, puis les « Déjà vus ».
     let order: Vec<_> = snapshot
         .items
@@ -256,7 +285,79 @@ async fn marking_a_title_watched_keeps_its_seasons_and_moves_it_last() {
 }
 
 #[tokio::test]
-async fn a_watched_change_made_offline_shows_at_once() {
+async fn in_plex_mode_a_watched_title_leaves_its_request_and_comes_back_requested() {
+    let server = MockServer::start().await;
+    // Le compte des tests est en mode Plex.
+    let (account, _) = signed_in(&server).await;
+    let mut matrix = wire_item("movie", 603, "Matrix", "in_progress", json!(null));
+    mount_list(&server, vec![matrix.clone()]).await;
+    let watchlist = Watchlist::new(account, None);
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::InProgress));
+
+    // « Vu » : plus de demande, aussitôt, avant tout envoi.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items[0].status, None);
+    assert!(snapshot.items[0].watched_at.is_some() && snapshot.items[0].pending);
+
+    // Un titre absent de la watchlist, marqué « Vu » : pas de demande non plus.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 438_631, "Dune"), true)
+        .await
+        .unwrap();
+    let dune = snapshot
+        .items
+        .iter()
+        .find(|i| i.tmdb_id == 438_631)
+        .unwrap();
+    assert_eq!(dune.status, None);
+
+    // Remis à voir avant l'envoi : la demande du serveur est toujours là.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), false)
+        .await
+        .unwrap();
+    let matrix_now = snapshot.items.iter().find(|i| i.tmdb_id == 603).unwrap();
+    assert_eq!(matrix_now.status, Some(RequestStatus::InProgress));
+    assert_eq!(matrix_now.watched_at, None);
+
+    // Le serveur garde le titre vu, sans demande.
+    server.reset().await;
+    matrix["status"] = json!("saved");
+    matrix["watched_at"] = json!(1_800_000_100);
+    Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": matrix })))
+        .mount(&server)
+        .await;
+    mount_list(&server, vec![matrix.clone()]).await;
+    watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
+        .await
+        .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert_eq!(
+        snapshot
+            .items
+            .iter()
+            .map(|i| (i.tmdb_id, i.status, i.watched_at.is_some()))
+            .collect::<Vec<_>>(),
+        vec![(603, None, true)]
+    );
+
+    // Remis à voir : la demande est refaite, comme pour tout ajout.
+    let snapshot = watchlist
+        .set_watched(title(MediaType::Movie, 603, "Matrix"), false)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items[0].status, Some(RequestStatus::Requested));
+    assert_eq!(snapshot.items[0].watched_at, None);
+}
+
+#[tokio::test]
+async fn a_change_made_offline_shows_at_once_and_waits() {
     let server = MockServer::start().await;
     let (_, store) = signed_in(&server).await;
     let offline = Account::new(unreachable_uri(), store).unwrap();
@@ -265,14 +366,19 @@ async fn a_watched_change_made_offline_shows_at_once() {
         .set_watched(title(MediaType::Movie, 603, "Matrix"), true)
         .await
         .unwrap();
-    assert!(snapshot.offline);
     assert!(snapshot.items[0].pending);
     assert!(snapshot.items[0].watched_at.is_some());
-    // « Ajouter à ma watchlist » remet le titre à voir.
+    // L'envoi échoue faute de réseau : le changement reste là, hors ligne.
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert!(snapshot.offline);
+    assert!(snapshot.items[0].pending && snapshot.items[0].watched_at.is_some());
+    // « Ajouter à ma watchlist » remet le titre à voir ; l'état hors ligne est
+    // celui de la dernière synchronisation.
     let snapshot = watchlist
         .add(title(MediaType::Movie, 603, "Matrix"), None)
         .await
         .unwrap();
+    assert!(snapshot.offline);
     assert_eq!(snapshot.items[0].watched_at, None);
 }
 
@@ -302,13 +408,14 @@ async fn offline_changes_wait_in_the_queue_and_leave_when_the_network_returns() 
     let server = MockServer::start().await;
     let (_, store) = signed_in(&server).await;
 
-    // Sans réseau : l'ajout est montré tout de suite, en attente.
+    // Sans réseau : l'ajout est montré tout de suite, en attente, et l'envoi échoue sans le perdre.
     let offline = Account::new(unreachable_uri(), store.clone()).unwrap();
     let watchlist = Watchlist::new(offline, Some(workspace.store_file()));
-    let snapshot = watchlist
+    watchlist
         .add(title(MediaType::Movie, 603, "Matrix"), None)
         .await
         .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
     assert!(snapshot.offline);
     assert_eq!(snapshot.items.len(), 1);
     assert!(snapshot.items[0].pending);
@@ -362,10 +469,11 @@ async fn a_server_failure_keeps_the_change_queued() {
         .await;
 
     let watchlist = Watchlist::new(account, None);
-    let snapshot = watchlist
+    watchlist
         .add(title(MediaType::Movie, 603, "Matrix"), None)
         .await
         .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
     assert!(snapshot.offline);
     assert!(snapshot.items[0].pending);
 }
@@ -383,15 +491,18 @@ async fn a_change_refused_by_the_server_is_dropped() {
     mount_list(&server, vec![]).await;
 
     let watchlist = Watchlist::new(account, None);
-    assert!(matches!(
-        watchlist
-            .add(title(MediaType::Movie, 999, "Inconnu"), None)
-            .await,
-        Err(WatchlistError::Rejected)
-    ));
+    // Montré aussitôt ; le refus ne vient qu'à l'envoi, qui retire le titre.
+    let snapshot = watchlist
+        .add(title(MediaType::Movie, 999, "Inconnu"), None)
+        .await
+        .unwrap();
+    assert_eq!(snapshot.items.len(), 1);
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert!(snapshot.rejected && snapshot.items.is_empty());
     assert!(watchlist.items().await.is_empty());
-    // La file est vide : le rafraîchissement ne renvoie rien.
-    assert!(watchlist.refresh().await.unwrap().items.is_empty());
+    // La file est vide : le rafraîchissement suivant ne renvoie rien, sans refus.
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert!(!snapshot.rejected && snapshot.items.is_empty());
 }
 
 #[tokio::test]
@@ -428,19 +539,21 @@ async fn an_unexpected_answer_keeps_the_change_for_later() {
     .await;
 
     let watchlist = Watchlist::new(account, None);
-    let snapshot = watchlist
+    watchlist
         .add(title(MediaType::Movie, 603, "Matrix"), None)
         .await
         .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
     // L'ajout n'est pas perdu : il attend, comme hors ligne.
     assert!(snapshot.offline);
     assert!(snapshot.items.iter().any(|i| i.tmdb_id == 603 && i.pending));
 
     // Il ne bloque pas le changement suivant.
-    let snapshot = watchlist
+    watchlist
         .add(title(MediaType::Movie, 604, "Matrix Reloaded"), None)
         .await
         .unwrap();
+    let snapshot = watchlist.refresh().await.unwrap();
     assert!(
         snapshot
             .items
@@ -474,9 +587,12 @@ async fn removing_a_title_deletes_it_on_the_server() {
         .mount(&server)
         .await;
     mount_list(&server, vec![]).await;
+    // Retiré aussitôt de la liste, avant l'envoi.
     let snapshot = watchlist.remove(MediaType::Movie, 603).await.unwrap();
     assert!(snapshot.items.is_empty());
     assert!(watchlist.entry(MediaType::Movie, 603).await.is_none());
+    let snapshot = watchlist.refresh().await.unwrap();
+    assert!(snapshot.items.is_empty());
 }
 
 #[tokio::test]
@@ -531,10 +647,13 @@ async fn an_expired_session_stops_the_sync() {
         .mount(&server)
         .await;
     let watchlist = Watchlist::new(account, Some(workspace.store_file()));
+    // L'ajout est local : il réussit ; la session expirée ne se voit qu'à l'envoi.
+    watchlist
+        .add(title(MediaType::Movie, 603, "Matrix"), None)
+        .await
+        .unwrap();
     assert!(matches!(
-        watchlist
-            .add(title(MediaType::Movie, 603, "Matrix"), None)
-            .await,
+        watchlist.refresh().await,
         Err(WatchlistError::SignedOut)
     ));
 }

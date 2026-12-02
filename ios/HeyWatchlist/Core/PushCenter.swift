@@ -44,10 +44,16 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Permission accordée pour afficher des alertes.
-    func isAllowed() async -> Bool {
+    /// Ce que le téléphone permet aujourd'hui, relu à chaque appel : la
+    /// personne peut changer d'avis dans les Réglages de l'iPhone.
+    func status() async -> PushStatus {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return .allowed
+        case .notDetermined: return .notAsked
+        case .denied: return .denied
+        @unknown default: return .denied
+        }
     }
 
     nonisolated func userNotificationCenter(
@@ -56,6 +62,16 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate {
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+}
+
+/// Permission d'afficher des notifications.
+enum PushStatus: Equatable, Sendable {
+    /// Autorisées.
+    case allowed
+    /// Jamais demandée : le système n'a pas encore posé la question.
+    case notAsked
+    /// Refusées (ou coupées depuis) dans les Réglages de l'iPhone.
+    case denied
 }
 
 /// Reçoit le jeton APNs, que SwiftUI ne donne pas autrement.

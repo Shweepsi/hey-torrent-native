@@ -46,10 +46,10 @@ final class DiscoverModel {
         PersonalRow.allCases.filter { personal[$0]?.isEmpty == false }
     }
 
-    /// Les premiers titres des tendances qui ont un fond d'écran.
-    var heroTitles: [Title] {
+    /// Les premiers titres des tendances qui ont un fond d'écran, sans ceux de `hidden` (déjà vus).
+    func heroTitles(hiding hidden: Set<TitleRef> = []) -> [Title] {
         guard let list = state(of: .trending).value else { return [] }
-        return Array(list.items.filter { $0.backdropURL != nil }.prefix(Self.heroCount))
+        return Array(list.without(hidden).items.filter { $0.backdropURL != nil }.prefix(Self.heroCount))
     }
 
     /// Une rangée au moins vient du cache faute de réseau.

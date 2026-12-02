@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import app.heywatchlist.ui.components.HeySpinner
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
+import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
@@ -48,6 +50,7 @@ import app.heywatchlist.ui.components.navigationBarHeight
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.underBars
+import app.heywatchlist.ui.components.unseen
 import app.heywatchlist.ui.theme.HeyTheme
 
 private val MinCardWidth = 104.dp
@@ -83,6 +86,8 @@ internal fun GenreContent(
     val gridState = rememberSaveable(state.kind, saver = LazyGridState.Saver) { LazyGridState() }
     val haze = LocalHazeState.current
     val list = state.list
+    val marks = LocalPosterMarks.current
+    val unseenTitles = remember(list, marks) { (list as? GenreListState.Loaded)?.titles.orEmpty().unseen(marks) }
     val loading = stringResource(R.string.status_loading)
     CompositionLocalProvider(LocalSkeletonPulse provides pulse) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -127,7 +132,8 @@ internal fun GenreContent(
                             )
                         }
                     } else {
-                        loadedItems(list, onLoadMore, onOpenTitle)
+                        // Les titres déjà vus ne sont pas proposés ; la page suivante vient quand même.
+                        loadedItems(list, unseenTitles, onLoadMore, onOpenTitle)
                     }
                 }
             }
@@ -164,11 +170,16 @@ private fun GenreHeader(genre: Genre, kind: MediaKind, onSelect: (MediaKind) -> 
     }
 }
 
-private fun LazyGridScope.loadedItems(list: GenreListState.Loaded, onLoadMore: () -> Unit, onOpenTitle: (Title) -> Unit) {
+private fun LazyGridScope.loadedItems(
+    list: GenreListState.Loaded,
+    titles: List<Title>,
+    onLoadMore: () -> Unit,
+    onOpenTitle: (Title) -> Unit,
+) {
     if (list.stale) {
         item(key = "stale", span = { GridItemSpan(maxLineSpan) }) { StaleBanner() }
     }
-    items(list.titles, key = { it.key }) { title ->
+    items(titles, key = { it.key }) { title ->
         TitleCard(
             title = title,
             onClick = { onOpenTitle(title) },

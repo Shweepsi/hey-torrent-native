@@ -166,7 +166,7 @@ private fun serviceIcon(service: MonitoredService) = when (service) {
     MonitoredService.PLEX -> HeyIcons.Film
     MonitoredService.QBITTORRENT -> HeyIcons.Download
     MonitoredService.SOURCES -> HeyIcons.Search
-    MonitoredService.ASSISTANT -> HeyIcons.Star
+    MonitoredService.ASSISTANT -> HeyIcons.Brain
     MonitoredService.TASKS -> HeyIcons.Clock
 }
 

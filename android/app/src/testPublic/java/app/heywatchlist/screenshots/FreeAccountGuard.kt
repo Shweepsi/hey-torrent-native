@@ -1,7 +1,11 @@
 package app.heywatchlist.screenshots
 
 import android.app.Application
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -10,9 +14,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.WatchOptions
 import app.heywatchlist.ui.components.AppBackdrop
+import app.heywatchlist.ui.components.LocalPosterMarks
+import app.heywatchlist.ui.components.PosterMarks
+import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.discover.DetailContent
 import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.discover.DiscoverContent
@@ -134,6 +142,35 @@ class FreeAccountGuard {
         scrollTo(seen.title)
         rule.onAllNodesWithText("Déjà vus").assertCountEquals(1)
         rule.onAllNodes(hasContentDescription("Marquer «\u00A0${seen.title}\u00A0» comme vu")).assertCountEquals(0)
+    }
+
+    @Test
+    fun postersCarryDiscreteMarksForSeenAndSavedTitles() {
+        val titles = SampleData.titles(3)
+        val marks = PosterMarks(seen = setOf(titles[0].key), saved = setOf(titles[1].key))
+        show {
+            CompositionLocalProvider(LocalPosterMarks provides marks) {
+                Row {
+                    titles.forEach { TitleCard(it, onClick = {}, modifier = Modifier.width(110.dp)) }
+                }
+            }
+        }
+        // « Vu » sur le titre vu, un marque-page sur celui de la watchlist, rien sur le troisième.
+        rule.onAllNodesWithText("Vu").assertCountEquals(1)
+        rule.onAllNodes(hasContentDescription("Dans ma watchlist")).assertCountEquals(1)
+        assertNoPlex()
+    }
+
+    @Test
+    fun postersCarryNoMarkWithoutAFreeWatchlist() {
+        val titles = SampleData.titles(3)
+        show {
+            Row {
+                titles.forEach { TitleCard(it, onClick = {}, modifier = Modifier.width(110.dp)) }
+            }
+        }
+        rule.onAllNodesWithText("Vu").assertCountEquals(0)
+        rule.onAllNodes(hasContentDescription("Dans ma watchlist")).assertCountEquals(0)
     }
 
     @Test

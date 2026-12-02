@@ -518,8 +518,9 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   à voir ») et sur chaque ligne à voir de la watchlist. Un titre vu reste dans
   la watchlist, dans une section **« Déjà vus »** (choix du propriétaire),
   après les titres à voir. Il nourrit l'IA comme un historique Plex (« Choisi
-  pour toi », « Pour toi ») et n'est plus proposé. Pas de « Vu » en mode
-  Plex ; une association ne transforme pas les titres vus en demandes.
+  pour toi », « Pour toi ») et n'est plus proposé. (Étendu au mode Plex le
+  même jour : voir plus bas.) Une association ne transforme pas les titres vus
+  en demandes.
 - Versions antérieures de l'app : le serveur ne leur montre pas les titres
   vus, et un ajout qui ne dit rien de « Vu » ne le change pas.
 - **Notifications** des comptes libres, d'après les fiches TMDB relues au plus
@@ -528,6 +529,38 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
   fois par mois au plus), « La saison … est sortie » pour une série suivie,
   vue ou non. Rien au premier passage : l'état est seulement noté. La
   permission est demandée au premier titre ajouté, après l'accord pour l'IA.
+
+## Décidé le 2026-12-02 : « Vu » pour tous, vitesse, notifications
+
+- **« Vu » pour tous les comptes**, mode Plex compris (choix du propriétaire).
+  En mode Plex, un titre vu **quitte sa demande** : l'entrée reste (avec sa
+  date) sans demande, et la demande disparaît si plus personne ne l'attend
+  (une demande déjà lancée reste, comme après un retrait). « Remettre à voir »
+  refait la demande. L'IA compte les titres vus avec l'historique Plex.
+  L'association d'un compte garde ses titres vus à part ; « Vider les
+  demandes » ne les efface pas. Cela remplace « Pas de « Vu » en mode Plex » de
+  la décision précédente.
+- **Découvrir ne propose plus les titres vus**, pour tous les comptes : rangées,
+  carrousel et genres. La recherche et les fiches les gardent, avec la
+  pastille « Vu ». (Le propriétaire l'a demandé pour les comptes libres ;
+  appliqué à tous par cohérence, à défaire d'une ligne.)
+- **Pastilles** : « Vu » > « Sur Plex » > « En attente » > marque-page (compte
+  libre seulement). Le marque-page est discret : une petite pastille ronde, pas
+  un mot.
+- **Vitesse** : ajouter, retirer et marquer « Vu » ne passent plus par le
+  réseau avant de répondre. Le cœur écrit dans sa file locale et rend la liste
+  aussitôt ; `refresh()` est le seul appel réseau, lancé en arrière-plan par
+  l'app (une seule synchronisation à la fois, une de plus si un changement
+  arrive pendant l'envoi). Si le serveur refuse un changement, le titre
+  disparaît et un message le dit.
+- **Notifications** (Réglages) : la carte dit si le téléphone les autorise et
+  ouvre les réglages du système quand elles sont refusées. Pas de notification
+  d'essai.
+- **Icône de l'IA** : le **cerveau** (choix du propriétaire, le 2026-12-02), en
+  vraie icône du système : « neurology » (Material Symbols) sur Android,
+  « brain » (SF Symbols) sur iPhone. Il « respire » seulement pendant la
+  recherche avec l'IA. Écartés : la bulle de discussion, la puce « IA » et un
+  cerveau dessiné par nous (« peu convaincant », propriétaire).
 
 ## Par défaut, à confirmer par le propriétaire
 

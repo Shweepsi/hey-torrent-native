@@ -50,8 +50,13 @@ data class WatchlistEntry(
     )
 }
 
-/** La watchlist après une synchronisation. [offline] : le serveur n'a pas répondu, les changements attendent. */
-data class WatchlistSnapshot(val entries: List<WatchlistEntry>, val offline: Boolean)
+/**
+ * La watchlist après un changement local ou une synchronisation. [offline] : le
+ * serveur n'a pas répondu à la dernière synchronisation, les changements
+ * attendent. [rejected] : le serveur a refusé un changement, abandonné et déjà
+ * retiré de [entries] (synchronisation seulement).
+ */
+data class WatchlistSnapshot(val entries: List<WatchlistEntry>, val offline: Boolean, val rejected: Boolean = false)
 
 /** Cause d'un échec d'une opération sur la watchlist. Le réseau n'en est jamais une. */
 enum class WatchlistFailure(@param:StringRes val messageRes: Int) {
@@ -75,10 +80,18 @@ interface WatchlistGateway {
     /** Watchlist connue sur le téléphone, sans réseau. */
     suspend fun entries(): List<WatchlistEntry>
 
-    /** Envoie les changements en attente et relit la watchlist du serveur. */
+    /**
+     * Envoie les changements en attente et relit la watchlist du serveur : le
+     * seul appel qui touche au réseau.
+     */
     suspend fun refresh(): WatchlistSnapshot
 
-    /** [seasons] : `null` pour un film ou une série entière. */
+    /**
+     * Les trois changements suivants s'écrivent dans la copie locale et rendent
+     * la liste aussitôt (sans réseau) ; [refresh] les envoie.
+     *
+     * [seasons] : `null` pour un film ou une série entière.
+     */
     suspend fun add(title: Title, seasons: List<Int>?): WatchlistSnapshot
 
     suspend fun remove(kind: MediaKind, id: Long): WatchlistSnapshot
