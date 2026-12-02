@@ -128,7 +128,6 @@
     <string name="watchlist_watched">Déjà vu</string>
     <string name="watchlist_mark_watched">Marquer comme vu</string>
     <string name="watchlist_mark_watched_title">Marquer «&#160;%1$s&#160;» comme vu</string>
-    <string name="watchlist_unmark_watched">Remettre à voir</string>
     <string name="watchlist_section_watched">Déjà vus</string>
     <string name="watchlist_remove">Retirer</string>
     <string name="watchlist_remove_long">Retirer de ma watchlist</string>

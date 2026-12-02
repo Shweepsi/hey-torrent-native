@@ -75,8 +75,9 @@ import app.heywatchlist.ui.theme.HeyTheme
  * Plex ; le bouton remplace l'encart « Disponible sur Plex » et se place à
  * droite de la bande-annonce. Le passage au choix des saisons (et le retour)
  * est animé. « Marquer comme vu » sous l'ajout ([onSetWatched]) ; un titre vu
- * passe dans les « Déjà vus » (en mode [plexMode], il quitte sa demande), et se
- * remet à voir.
+ * passe dans les « Déjà vus » (en mode [plexMode], il quitte sa demande) et
+ * n'a plus que « Retirer » : le remettre à voir, c'est le retirer puis le
+ * rajouter.
  */
 @Composable
 fun WatchlistPanel(
@@ -164,7 +165,7 @@ fun WatchlistPanel(
                 )
             }
         }
-        if (!showPicker) WatchedToggle(watched = entry?.watched == true, busy = busy, onSetWatched = onSetWatched)
+        if (!showPicker && entry?.watched != true) MarkWatchedButton(busy = busy, onClick = { onSetWatched(true) })
         val link = plexLink.takeIf { title.onPlex }
         when {
             // Déjà dans la rangée du dessus.
@@ -294,16 +295,16 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
 /** Paquet de l'app Plex pour Android. */
 private const val PLEX_PACKAGE = "com.plexapp.android"
 
-/** « Marquer comme vu », ou « Remettre à voir » pour un titre déjà vu. */
+/** « Marquer comme vu » ; un titre déjà vu n'a que « Retirer » (dans son encart). */
 @Composable
-private fun WatchedToggle(watched: Boolean, busy: Boolean, onSetWatched: (Boolean) -> Unit) {
+private fun MarkWatchedButton(busy: Boolean, onClick: () -> Unit) {
     HeyButton(
-        text = stringResource(if (watched) R.string.watchlist_unmark_watched else R.string.watchlist_mark_watched),
-        icon = if (watched) HeyIcons.Bookmark else HeyIcons.Check,
+        text = stringResource(R.string.watchlist_mark_watched),
+        icon = HeyIcons.Check,
         kind = HeyButtonKind.Secondary,
         enabled = !busy,
         modifier = Modifier.fillMaxWidth(),
-        onClick = { onSetWatched(!watched) },
+        onClick = onClick,
     )
 }
 

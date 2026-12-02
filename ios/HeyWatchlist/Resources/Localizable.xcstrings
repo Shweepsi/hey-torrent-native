@@ -2005,18 +2005,6 @@
         }
       }
     },
-    "watchlist.unmarkWatched" : {
-      "comment" : "Bouton de la fiche d’un titre déjà vu : il revient dans les titres à voir.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remettre à voir"
-          }
-        }
-      }
-    },
     "watchlist.watched" : {
       "comment" : "Fiche : le titre est marqué « Vu » (compte libre).",
       "extractionState" : "manual",

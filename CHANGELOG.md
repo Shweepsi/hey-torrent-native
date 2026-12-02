@@ -7,6 +7,12 @@ récentes sont en tête.
 
 ## [0.26.1] - 2026-12-02
 
+### Modifié
+
+- **Un titre déjà vu n'a plus que « Retirer »** sur sa fiche (Android et
+  iPhone) : le bouton « Remettre à voir » doublait « Retirer ». Pour le remettre
+  à voir, on le retire puis on le rajoute.
+
 ### Corrigé
 
 - **Le compte « Démo » se passe enfin en mode libre** (Accès, APK admin) : son

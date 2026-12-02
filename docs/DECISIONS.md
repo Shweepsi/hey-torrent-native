@@ -514,8 +514,8 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
 
 ## Décidé le 2026-12-02 : « Vu » et notifications des comptes libres
 
-- **« Vu »** (comptes libres) : sur la fiche (« Marquer comme vu », « Remettre
-  à voir ») et sur chaque ligne à voir de la watchlist. Un titre vu reste dans
+- **« Vu »** (comptes libres) : sur la fiche (« Marquer comme vu ») et sur
+  chaque ligne à voir de la watchlist. Un titre vu reste dans
   la watchlist, dans une section **« Déjà vus »** (choix du propriétaire),
   après les titres à voir. Il nourrit l'IA comme un historique Plex (« Choisi
   pour toi », « Pour toi ») et n'est plus proposé. (Étendu au mode Plex le
@@ -535,11 +535,14 @@ Audit des comptes libres après la 0.22.0, réponses du propriétaire :
 - **« Vu » pour tous les comptes**, mode Plex compris (choix du propriétaire).
   En mode Plex, un titre vu **quitte sa demande** : l'entrée reste (avec sa
   date) sans demande, et la demande disparaît si plus personne ne l'attend
-  (une demande déjà lancée reste, comme après un retrait). « Remettre à voir »
-  refait la demande. L'IA compte les titres vus avec l'historique Plex.
+  (une demande déjà lancée reste, comme après un retrait). Retirer le titre
+  puis le rajouter refait la demande. L'IA compte les titres vus avec l'historique Plex.
   L'association d'un compte garde ses titres vus à part ; « Vider les
   demandes » ne les efface pas. Cela remplace « Pas de « Vu » en mode Plex » de
   la décision précédente.
+- **Un titre vu n'a que « Retirer »** sur sa fiche (propriétaire, le
+  2026-12-02) : plus de bouton « Remettre à voir », qui doublait « Retirer ».
+  Le remettre à voir, c'est le retirer puis le rajouter.
 - **Découvrir ne propose plus les titres vus**, pour tous les comptes : rangées,
   carrousel et genres. La recherche et les fiches les gardent, avec la
   pastille « Vu ». (Le propriétaire l'a demandé pour les comptes libres ;
