@@ -9,7 +9,9 @@
  *   l'historique des comptes reliés avec le jeton de l'administrateur et le
  *   garde ramené à des identifiants TMDB (`plex_history`). Il sert sans IA à
  *   « Pour toi » (`discover.ts`) : titres déjà vus écartés, derniers titres vus
- *   comme graines.
+ *   comme graines. Il sert aussi à marquer « Vu » (`seenimport.ts`) : un film
+ *   de l'historique, une série dont la personne a lu tous les épisodes
+ *   présents sur Plex (`seen_all`).
  * - Avec l'accord de l'invité (`PUT /v1/me/ai-consent`), Claude choisit chaque
  *   jour une quinzaine de titres parmi des candidats TMDB
  *   (`picks`). Ce qui part chez Anthropic : des titres vus, la watchlist et les
@@ -26,7 +28,7 @@ import { MAX_PICKS, pickTitles, type TasteTitle } from "./claude";
 import { rankRecommendations, recommendationsOf, refKey, tasteOf, tmdbDetail, type Title } from "./discover";
 import type { Env } from "./env";
 import { ApiError, json, noContent, readJson } from "./http";
-import { plexAccounts, plexHistory } from "./plex";
+import { plexAccounts, plexHistory, plexShowEpisodes } from "./plex";
 import { authenticate } from "./sessions";
 import type { MediaType } from "./watchlist";
 
@@ -58,10 +60,11 @@ export async function listPlexAccounts(plex: PlexConnection | null, fetcher: Fet
   return json({ accounts: await plexAccounts(plex, fetcher) });
 }
 
-/** Oublie ce que le Worker garde de l'historique Plex d'un compte. */
+/** Oublie ce que le Worker garde de l'historique Plex d'un compte (les « Vu » déjà posés restent). */
 export async function forgetHistory(env: Env, userId: string): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM plex_history WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM plex_episode_views WHERE user_id = ?").bind(userId),
     env.DB.prepare("DELETE FROM picks WHERE user_id = ?").bind(userId),
   ]);
 }
@@ -69,7 +72,8 @@ export async function forgetHistory(env: Env, userId: string): Promise<void> {
 /**
  * `PUT /v1/admin/members/{id}/plex` `{account_id, account_name}` : relie le
  * compte à ce compte Plex. Un compte Plex ne sert qu'à une personne
- * (`409 conflict` sinon). Changer de compte Plex efface l'ancien historique.
+ * (`409 conflict` sinon). Changer de compte Plex efface l'ancien historique
+ * et retire les « Vu » que l'import avait posés d'après lui.
  */
 export async function linkPlexAccount(request: Request, env: Env, userId: string): Promise<Response> {
   const body = await readJson(request);
@@ -82,17 +86,40 @@ export async function linkPlexAccount(request: Request, env: Env, userId: string
   if (!user) throw new ApiError("not_found");
   const taken = await env.DB.prepare("SELECT 1 FROM users WHERE plex_account_id = ? AND id <> ? LIMIT 1").bind(accountId, userId).first();
   if (taken) throw new ApiError("conflict");
-  if (user.plex_account_id !== accountId) await forgetHistory(env, userId);
-  await env.DB.prepare("UPDATE users SET plex_account_id = ?, plex_account_name = ?, picks_checked_at = NULL WHERE id = ?")
+  if (user.plex_account_id !== accountId) {
+    // D'après un autre compte Plex : ces « Vu » ne sont plus ceux de la personne.
+    if (user.plex_account_id !== null) await forgetImportedSeen(env, userId);
+    await forgetHistory(env, userId);
+  }
+  await env.DB.prepare(
+    "UPDATE users SET plex_account_id = ?, plex_account_name = ?, picks_checked_at = NULL, plex_import_at = NULL WHERE id = ?",
+  )
     .bind(accountId, name, userId)
     .run();
   return noContent();
 }
 
-/** `DELETE /v1/admin/members/{id}/plex` : retire le lien, l'historique et les choix gardés. */
+/**
+ * Retire de la watchlist les entrées que l'import a créées comme « Vu » (même
+ * retirées depuis par la personne : le prochain import repart de zéro). Un
+ * titre que la personne avait déjà dans sa watchlist reste « Vu ».
+ */
+async function forgetImportedSeen(env: Env, userId: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM watchlist_items WHERE user_id = ? AND watched_source = 'plex' AND watched_at IS NOT NULL").bind(userId),
+    env.DB.prepare("UPDATE watchlist_items SET watched_source = NULL WHERE user_id = ? AND watched_source = 'plex'").bind(userId),
+  ]);
+}
+
+/**
+ * `DELETE /v1/admin/members/{id}/plex` : retire le lien, l'historique et les
+ * choix gardés. Les « Vu » déjà posés restent : ils sont à la personne.
+ */
 export async function unlinkPlexAccount(env: Env, userId: string): Promise<Response> {
   if (!(await findUser(env, userId))) throw new ApiError("not_found");
-  await env.DB.prepare("UPDATE users SET plex_account_id = NULL, plex_account_name = NULL, picks_checked_at = NULL WHERE id = ?")
+  await env.DB.prepare(
+    "UPDATE users SET plex_account_id = NULL, plex_account_name = NULL, picks_checked_at = NULL, plex_import_at = NULL WHERE id = ?",
+  )
     .bind(userId)
     .run();
   await forgetHistory(env, userId);
@@ -133,17 +160,23 @@ export async function setAiConsent(request: Request, env: Env, now: number): Pro
 
 // ── Lecture de l'historique ──────────────────────────────────────
 
+/** Séries dont on vérifie au plus, par compte et par passage, si elles sont vues en entier. */
+const MAX_SHOW_CHECKS = 40;
+
 /**
  * Lit sur Plex les nouvelles lectures de chaque compte relié et les range par
- * titre TMDB (la date de la dernière lecture). Une lecture d'un titre que
- * `library` ne connaît pas est ignorée ; un compte illisible n'arrête pas les
- * autres.
+ * titre TMDB (la date de la dernière lecture). Un film de l'historique est
+ * « vu » (`seen_all`) ; une série le devient quand la personne a lu tous ses
+ * épisodes présents sur Plex. Un compte relié depuis peu (ou avant l'import)
+ * est relu en entier une fois. Une lecture d'un titre que `library` ne connaît
+ * pas est ignorée ; un compte illisible n'arrête pas les autres.
  */
-export async function syncHistory(env: Env, fetcher: FetchLike, connection: PlexConnection): Promise<void> {
+export async function syncHistory(env: Env, fetcher: FetchLike, connection: PlexConnection, now: number): Promise<void> {
   const { results: users } = await env.DB.prepare(
-    `SELECT u.id, u.plex_account_id, (SELECT MAX(h.viewed_at) FROM plex_history h WHERE h.user_id = u.id) AS since
+    `SELECT u.id, u.plex_account_id, u.plex_import_at,
+            (SELECT MAX(h.viewed_at) FROM plex_history h WHERE h.user_id = u.id) AS since
      FROM users u WHERE u.plex_account_id IS NOT NULL AND u.status = 'active'`,
-  ).all<{ id: string; plex_account_id: number; since: number | null }>();
+  ).all<{ id: string; plex_account_id: number; plex_import_at: number | null; since: number | null }>();
   if (users.length === 0) return;
   const { results: known } = await env.DB.prepare("SELECT rating_key, media_type, tmdb_id FROM library WHERE rating_key IS NOT NULL").all<{
     rating_key: string;
@@ -151,15 +184,25 @@ export async function syncHistory(env: Env, fetcher: FetchLike, connection: Plex
     tmdb_id: number;
   }>();
   const byKey = new Map(known.map((row) => [row.rating_key, row]));
+  const showKeys = new Map(known.filter((row) => row.media_type === "tv").map((row) => [row.tmdb_id, row.rating_key]));
   for (const user of users) {
     try {
       const latest = new Map<string, { mediaType: MediaType; tmdbId: number; viewedAt: number }>();
-      for (const view of await plexHistory(fetcher, connection, user.plex_account_id, user.since ?? 0)) {
+      const episodes = new Map<string, { tmdbId: number; episode: string; viewedAt: number }>();
+      // Pas encore relu en entier : on repart du début, pour les épisodes aussi.
+      const since = user.plex_import_at === null ? 0 : (user.since ?? 0);
+      for (const view of await plexHistory(fetcher, connection, user.plex_account_id, since)) {
         const title = byKey.get(view.ratingKey);
         if (!title) continue;
         const key = `${title.media_type}:${title.tmdb_id}`;
         if ((latest.get(key)?.viewedAt ?? 0) < view.viewedAt) {
           latest.set(key, { mediaType: title.media_type, tmdbId: title.tmdb_id, viewedAt: view.viewedAt });
+        }
+        if (view.episode && title.media_type === "tv") {
+          const episodeKey = `${title.tmdb_id}:${view.episode}`;
+          if ((episodes.get(episodeKey)?.viewedAt ?? 0) < view.viewedAt) {
+            episodes.set(episodeKey, { tmdbId: title.tmdb_id, episode: view.episode, viewedAt: view.viewedAt });
+          }
         }
       }
       const rows = [...latest.values()];
@@ -167,14 +210,70 @@ export async function syncHistory(env: Env, fetcher: FetchLike, connection: Plex
         await env.DB.batch(
           rows.slice(start, start + 100).map((row) =>
             env.DB.prepare(
-              `INSERT INTO plex_history (user_id, media_type, tmdb_id, viewed_at) VALUES (?1, ?2, ?3, ?4)
+              `INSERT INTO plex_history (user_id, media_type, tmdb_id, viewed_at, seen_all) VALUES (?1, ?2, ?3, ?4, ?5)
                ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET viewed_at = MAX(plex_history.viewed_at, ?4)`,
-            ).bind(user.id, row.mediaType, row.tmdbId, row.viewedAt),
+            ).bind(user.id, row.mediaType, row.tmdbId, row.viewedAt, row.mediaType === "movie" ? 1 : 0),
           ),
         );
       }
+      const episodeRows = [...episodes.values()];
+      for (let start = 0; start < episodeRows.length; start += 100) {
+        await env.DB.batch(
+          episodeRows.slice(start, start + 100).map((row) =>
+            env.DB.prepare(
+              `INSERT INTO plex_episode_views (user_id, tmdb_id, episode_key, viewed_at) VALUES (?1, ?2, ?3, ?4)
+               ON CONFLICT (user_id, tmdb_id, episode_key) DO UPDATE SET viewed_at = MAX(plex_episode_views.viewed_at, ?4)`,
+            ).bind(user.id, row.tmdbId, row.episode, row.viewedAt),
+          ),
+        );
+      }
+      const touched = new Set(episodeRows.map((row) => row.tmdbId));
+      await checkShows(env, fetcher, connection, user.id, touched, showKeys);
+      if (user.plex_import_at === null) {
+        await env.DB.prepare("UPDATE users SET plex_import_at = ? WHERE id = ? AND plex_account_id = ?").bind(now, user.id, user.plex_account_id).run();
+      }
     } catch (error) {
       console.warn("plex history failed", error instanceof Error ? error.name : typeof error);
+    }
+  }
+}
+
+/**
+ * Séries commencées d'un compte : vérifie sur Plex combien d'épisodes elles
+ * ont (saisons réelles, sans les spéciaux) et marque `seen_all` celles dont la
+ * personne a tout lu. Sont vérifiées celles qui ont de nouvelles lectures et
+ * celles qui ne l'ont jamais été (`MAX_SHOW_CHECKS` au plus par passage, le
+ * reste au passage suivant). Une série que Plex ne sait pas décrire, ou qui a
+ * quitté la bibliothèque, est laissée de côté.
+ */
+async function checkShows(
+  env: Env,
+  fetcher: FetchLike,
+  connection: PlexConnection,
+  userId: string,
+  touched: Set<number>,
+  showKeys: Map<number, string>,
+): Promise<void> {
+  const { results: shows } = await env.DB.prepare(
+    "SELECT tmdb_id, episodes_total FROM plex_history WHERE user_id = ? AND media_type = 'tv' AND seen_all = 0",
+  )
+    .bind(userId)
+    .all<{ tmdb_id: number; episodes_total: number | null }>();
+  const due = shows.filter((show) => (show.episodes_total === null || touched.has(show.tmdb_id)) && showKeys.has(show.tmdb_id)).slice(0, MAX_SHOW_CHECKS);
+  for (const show of due) {
+    try {
+      const total = await plexShowEpisodes(fetcher, connection, showKeys.get(show.tmdb_id) ?? "");
+      if (total === null) continue;
+      const viewed = await env.DB.prepare("SELECT COUNT(*) AS n FROM plex_episode_views WHERE user_id = ? AND tmdb_id = ?")
+        .bind(userId, show.tmdb_id)
+        .first<{ n: number }>();
+      await env.DB.prepare(
+        "UPDATE plex_history SET episodes_total = ?1, seen_all = ?2 WHERE user_id = ?3 AND media_type = 'tv' AND tmdb_id = ?4",
+      )
+        .bind(total, total > 0 && (viewed?.n ?? 0) >= total ? 1 : 0, userId, show.tmdb_id)
+        .run();
+    } catch (error) {
+      console.warn("plex show check failed", error instanceof Error ? error.name : typeof error);
     }
   }
 }

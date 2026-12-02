@@ -133,12 +133,28 @@ export interface PlexView {
   /** Identifiant Plex du film, ou de la série d'un épisode. */
   ratingKey: string;
   viewedAt: number;
+  /**
+   * Épisode lu : `s<saison>e<épisode>`, ou `k<clé Plex>` quand Plex ne donne
+   * pas les numéros. Absent pour un film et pour un épisode spécial (saison 0),
+   * qui ne compte pas pour dire qu'une série est vue en entier.
+   */
+  episode?: string;
 }
 
 const ratingKeyOf = (value: unknown): string | undefined => {
   const key = typeof value === "number" ? String(value) : typeof value === "string" ? value : "";
   return /^[0-9]+$/.test(key) ? key : undefined;
 };
+
+/** Épisode d'une entrée de l'historique ; `undefined` pour un épisode spécial (saison 0) ou sans clé. */
+function episodeOf(entry: Record<string, unknown>): string | undefined {
+  const season = integerOf(entry.parentIndex);
+  const number = integerOf(entry.index);
+  if (season === 0) return undefined;
+  if (season !== undefined && number !== undefined) return `s${season}e${number}`;
+  const key = ratingKeyOf(entry.ratingKey);
+  return key ? `k${key}` : undefined;
+}
 
 /**
  * Dernières lectures d'un compte Plex (`/status/sessions/history/all`), de la
@@ -169,17 +185,38 @@ export async function plexHistory(fetcher: FetchLike, connection: PlexConnection
       }
       if (integerOf(entry.accountID) !== accountId) continue;
       let ratingKey: string | undefined;
+      let episode: string | undefined;
       if (entry.type === "movie") {
         ratingKey = ratingKeyOf(entry.ratingKey);
       } else if (entry.type === "episode") {
         const fromKey = typeof entry.grandparentKey === "string" ? /^\/library\/metadata\/([0-9]+)$/.exec(entry.grandparentKey)?.[1] : undefined;
         ratingKey = ratingKeyOf(entry.grandparentRatingKey) ?? fromKey;
+        episode = episodeOf(entry);
       }
-      if (ratingKey) views.push({ ratingKey, viewedAt });
+      if (ratingKey) views.push(episode ? { ratingKey, viewedAt, episode } : { ratingKey, viewedAt });
     }
     if (reachedKnown || entries.length < HISTORY_PAGE) break;
   }
   return views;
+}
+
+/**
+ * Nombre d'épisodes d'une série sur Plex, saison par saison (`/children`),
+ * hors épisodes spéciaux (saison 0). `null` si Plex ne le dit pas.
+ */
+export async function plexShowEpisodes(fetcher: FetchLike, connection: PlexConnection, showKey: string): Promise<number | null> {
+  if (!/^[0-9]+$/.test(showKey)) return null;
+  const container = await get(fetcher, connection, `/library/metadata/${showKey}/children`);
+  let total = 0;
+  let known = false;
+  for (const season of list(container, "Metadata")) {
+    if (integerOf(season.index) === 0) continue;
+    const count = integerOf(season.leafCount);
+    if (count === undefined) continue;
+    total += count;
+    known = true;
+  }
+  return known ? total : null;
 }
 
 /** Test depuis Serveurs : nombre de bibliothèques films et séries. */
