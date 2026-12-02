@@ -14,8 +14,9 @@
 #   HEYWATCHLIST_API_URL              : adresse https:// de l'API, écrite dans
 #                                       Version.xcconfig (défaut : vide, l'app
 #                                       indique alors qu'elle n'a pas de serveur).
-#   SIMULATOR_ONLY=1                  : XCFramework sans la bibliothèque de l'appareil
-#                                       (tests sur simulateur : une compilation de moins).
+#   IOS_LIBS                          : bibliothèques du XCFramework : « simulator »
+#                                       (tests) ou « device » (compilation seule), une
+#                                       compilation de moins ; défaut : les deux.
 #
 # Compatible avec le bash 3.2 livré par macOS : ni tableaux associatifs, ni mapfile.
 set -euo pipefail
@@ -71,11 +72,12 @@ build_number="${BUILD_NUMBER:-${GITHUB_RUN_NUMBER:-1}}"
 [[ "$build_number" =~ ^[1-9][0-9]*$ ]] \
   || fail "numéro de build invalide : « $build_number » (attendu : entier strictement positif)"
 
-if [[ "${SIMULATOR_ONLY:-}" == "1" ]]; then
-  ios_targets="$SIMULATOR_TARGET"
-else
-  ios_targets="$DEVICE_TARGET $SIMULATOR_TARGET"
-fi
+case "${IOS_LIBS:-}" in
+  simulator) ios_targets="$SIMULATOR_TARGET" ;;
+  device) ios_targets="$DEVICE_TARGET" ;;
+  "") ios_targets="$DEVICE_TARGET $SIMULATOR_TARGET" ;;
+  *) fail "IOS_LIBS invalide : « $IOS_LIBS » (simulator, device ou vide)" ;;
+esac
 
 # Cibles Rust manquantes.
 installed_targets="$(rustup target list --installed)"

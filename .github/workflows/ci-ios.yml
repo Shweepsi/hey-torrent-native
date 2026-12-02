@@ -9,12 +9,13 @@
 # refait pas : le code fusionné les a déjà passés, et la compilation Release de
 # l'envoi vérifie qu'il compile toujours. Gain : 13 minutes macOS par fusion.
 #
-# Tests d'une PR (mesuré le 2026-12-01 : 15 à 20 minutes) : xcodebuild direct
-# (.github/scripts/ios-tests.sh) au lieu de fastlane, simulateur démarré pendant
-# la compilation, cœur compilé pour le simulateur seulement, fastlane installé
-# seulement pour un envoi. Reste incompressible : le premier xcodebuild qui vise
-# un simulateur attend 3 à 5 minutes avant de compiler, quoi qu'on lance avant
-# (essayé : xcdevice en arrière-plan, services Apple coupés).
+# Pull request : tests sur simulateur seulement si ios/ change ; sinon (cœur,
+# Cargo…) l'app et les tests sont seulement compilés, sans simulateur. Les
+# tests passent par xcodebuild direct (.github/scripts/ios-tests.sh), simulateur
+# démarré pendant la compilation ; fastlane n'est installé que pour un envoi.
+# Le premier xcodebuild qui vise un simulateur attend 3 à 5 minutes avant de
+# compiler, quoi qu'on lance avant (essayé : xcdevice en arrière-plan, services
+# Apple coupés) : d'où la compilation seule quand ios/ ne change pas.
 name: CI iOS
 
 on:
@@ -115,6 +116,41 @@ jobs:
         with:
           persist-credentials: false
 
+      # Ce que fait ce passage. Pull request : tests sur simulateur seulement si
+      # le code iPhone (hors fastlane) ou son script de tests change, sinon
+      # compilation seule. Les bibliothèques du cœur suivent : celle du
+      # simulateur, de l'appareil ou les deux pour un envoi.
+      - name: Choisir tests ou compilation seule
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          tests=false
+          compile=false
+          if [[ "$ENVOI_TESTFLIGHT" == "true" ]]; then
+            libs=""
+          elif [[ "$CAPTURES_STORE" == "true" ]]; then
+            libs=simulator
+          elif [[ "$EVENT" == "pull_request" ]]; then
+            git fetch --quiet --depth=1 origin "$BASE_SHA"
+            if git diff --name-only "$BASE_SHA" HEAD -- ios ':!ios/fastlane' ':!*.md' .github/scripts/ios-tests.sh | grep -q .; then
+              tests=true
+            else
+              compile=true
+            fi
+          else
+            tests=true
+          fi
+          if [[ "$tests" == "true" ]]; then libs=simulator; fi
+          if [[ "$compile" == "true" ]]; then libs=device; fi
+          {
+            echo "TESTS_SIMULATEUR=$tests"
+            echo "COMPILATION_SEULE=$compile"
+            echo "IOS_LIBS=${libs:-}"
+          } >>"$GITHUB_ENV"
+          echo "Tests sur simulateur : $tests ; compilation seule : $compile ; bibliothèques : ${libs:-toutes}"
+
       # Dernier Xcode stable de l'image (27.x), qui embarque le SDK iOS 27.
       - name: Choisir Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -150,8 +186,6 @@ jobs:
       # (version lue dans Cargo.toml, numéro de build = GITHUB_RUN_NUMBER).
       # Tests et captures : bibliothèque du simulateur seulement.
       - name: Compiler le cœur Rust pour iOS
-        env:
-          SIMULATOR_ONLY: ${{ env.ENVOI_TESTFLIGHT == 'true' && '0' || '1' }}
         run: scripts/build-ios-xcframework.sh
 
       - name: Générer le projet Xcode
@@ -159,9 +193,24 @@ jobs:
         run: xcodegen generate
 
       - name: Tests sur simulateur iPhone
-        if: env.ENVOI_TESTFLIGHT != 'true' && env.CAPTURES_STORE != 'true'
+        if: env.TESTS_SIMULATEUR == 'true'
         working-directory: ios
         run: bash ../.github/scripts/ios-tests.sh
+
+      # Sans simulateur : xcodebuild n'a pas l'attente de 3 à 5 minutes du
+      # premier lancement vers un simulateur. Compile l'app et les tests.
+      - name: Compiler l'app iPhone (sans simulateur)
+        if: env.COMPILATION_SEULE == 'true'
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -project HeyWatchlist.xcodeproj \
+            -scheme HeyWatchlist \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            -enableCodeCoverage NO \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Captures App Store dans le journal
         if: env.CAPTURES_STORE == 'true'
