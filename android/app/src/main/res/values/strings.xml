@@ -231,8 +231,10 @@
     <string name="settings_push_body">Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex.</string>
     <string name="settings_push_body_personal">Vous êtes prévenu quand un titre de votre watchlist arrive en streaming en France, ou qu’une série sort une nouvelle saison.</string>
     <string name="settings_push_unavailable">Les notifications ne sont pas disponibles dans cette version de l’app.</string>
-    <string name="settings_push_denied">Les notifications sont coupées pour HeyWatchlist dans les réglages du téléphone.</string>
-    <string name="settings_push_open_settings">Ouvrir les réglages</string>
+    <string name="settings_push_state_on">Activées sur ce téléphone</string>
+    <string name="settings_push_state_off">Désactivées sur ce téléphone</string>
+    <string name="settings_push_denied">Vous ne serez pas prévenu des nouveautés de votre watchlist : les notifications sont coupées pour HeyWatchlist dans les réglages du téléphone.</string>
+    <string name="settings_push_open_settings">Activer dans les réglages</string>
 
     <string name="crash_title">L’app s’est arrêtée la dernière fois</string>
     <string name="crash_body">Envoyez-nous ce rapport : il aide à corriger le problème. Rien n’est envoyé sans vous.</string>

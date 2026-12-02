@@ -1364,7 +1364,31 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les notifications sont coupées pour HeyWatchlist dans les réglages de l’iPhone."
+            "value" : "Vous ne serez pas prévenu des nouveautés de votre watchlist : les notifications sont coupées pour HeyWatchlist dans les Réglages de l’iPhone."
+          }
+        }
+      }
+    },
+    "settings.push.enable" : {
+      "comment" : "Bouton qui pose la question du système sur les notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        }
+      }
+    },
+    "settings.push.notAsked" : {
+      "comment" : "Réglages, notifications pas encore demandées.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez-les pour être prévenu des nouveautés de votre watchlist."
           }
         }
       }
@@ -1376,7 +1400,43 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir les réglages"
+            "value" : "Activer dans les Réglages"
+          }
+        }
+      }
+    },
+    "settings.push.state.notAsked" : {
+      "comment" : "Réglages, état des notifications : la permission n’a pas encore été demandée.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore activées"
+          }
+        }
+      }
+    },
+    "settings.push.state.off" : {
+      "comment" : "Réglages, état des notifications : refusées dans les Réglages.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivées sur cet iPhone"
+          }
+        }
+      }
+    },
+    "settings.push.state.on" : {
+      "comment" : "Réglages, état des notifications : autorisées.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activées sur cet iPhone"
           }
         }
       }
