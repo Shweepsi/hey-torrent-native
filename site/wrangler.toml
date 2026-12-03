@@ -1,0 +1,27 @@
+# Page de téléchargement (site/README.md). Déployée par
+# .github/workflows/ci-site.yml. Le domaine se rattache une fois dans le
+# tableau de bord Cloudflare (Workers › heywatchlist-site › Domaines) : un
+# déploiement sans `routes` ici ne le retire pas.
+name = "heywatchlist-site"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+
+[vars]
+# Identifiant Apple de l'app, public (il est dans l'adresse App Store). La
+# page passe seule au bouton App Store dès que l'app y est en vente.
+APP_STORE_ID = "6839356493"
+
+# Pages /confidentialite et /suppression-du-compte, servies par le backend.
+[[services]]
+binding = "API"
+service = "heywatchlist-api"
+
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
