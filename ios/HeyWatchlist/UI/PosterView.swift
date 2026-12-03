@@ -77,6 +77,17 @@ struct RemoteImage: View {
     }
 }
 
+extension View {
+    /// Image découpée par `shape`, avec un filet de 1 point à l'intérieur du bord,
+    /// couleur des bordures du thème : une image claire ne se fond plus dans un fond
+    /// clair (docs/DESIGN.md, « Finition »). Trait de 2 coupé par la forme :
+    /// `ConcentricRectangle` n'a pas `strokeBorder`. Jamais sur un fond plein cadre.
+    func imageEdge(_ shape: some Shape) -> some View {
+        overlay { shape.stroke(HeyTheme.stroke, lineWidth: 2) }
+            .clipShape(shape)
+    }
+}
+
 /// Affiche en 2:3, coins arrondis et filet clair. Aucun texte à même l'image :
 /// seule une pastille (« Vu », « Sur Plex », « Demandé », dans cet ordre), sur
 /// son fond sombre opaque, ou le petit marque-page d'un titre de la watchlist
@@ -102,14 +113,11 @@ struct PosterView: View {
         }
     }
 
-    /// Filet de 1 point à l'intérieur : trait de 2 coupé par la forme
-    /// (`ConcentricRectangle` n'a pas `strokeBorder`).
     private func framed(_ shape: some Shape) -> some View {
         Color.clear
             .aspectRatio(2.0 / 3.0, contentMode: .fit)
             .overlay { RemoteImage(url: url) }
-            .overlay { shape.stroke(HeyTheme.stroke, lineWidth: 2) }
-            .clipShape(shape)
+            .imageEdge(shape)
             .overlay(alignment: .topLeading) {
                 // « Vu » d'abord : la personne l'a dit.
                 if mark == .seen {

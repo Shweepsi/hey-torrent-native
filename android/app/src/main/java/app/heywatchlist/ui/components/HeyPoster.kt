@@ -3,6 +3,7 @@ package app.heywatchlist.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +40,10 @@ import kotlinx.coroutines.launch
  * Quand [url] change (l'aperçu d'une liste, puis la même image en plus grand sur
  * la fiche), la dernière image affichée reste dessous jusqu'à la fin du fondu de
  * la nouvelle, et lui sert de repli si elle échoue.
+ *
+ * Toute image à bord porte un filet de 1 dp à l'intérieur de ce bord, couleur des
+ * bordures du thème : une image claire ne se fond plus dans un fond clair
+ * (`docs/DESIGN.md`, « Finition »). Un fond plein cadre ([RectangleShape]) n'en a pas.
  */
 @Composable
 fun HeyPoster(
@@ -61,7 +67,11 @@ fun HeyPoster(
     val before = remember(url) { shown }
     val previous = if (url != null && !covered) before?.takeIf { it != url } else null
     Box(
-        modifier = modifier.clip(shape).background(colors.glassFillFallback),
+        // Le filet vient après le fond : il se dessine par-dessus l'image.
+        modifier = modifier
+            .clip(shape)
+            .background(colors.glassFillFallback)
+            .then(if (shape != RectangleShape) Modifier.border(1.dp, colors.glassBorder, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (previous != null) {
@@ -101,4 +111,4 @@ fun HeyPoster(
     }
 }
 
-private const val FADE_MILLIS = 220
+private const val FADE_MILLIS = 200

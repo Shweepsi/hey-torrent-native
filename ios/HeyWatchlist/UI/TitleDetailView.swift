@@ -322,7 +322,7 @@ private struct PlatformBadge: View {
         VStack(spacing: 4) {
             RemoteImage(url: platform.logoURL, fallbackSymbol: "play.tv")
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .imageEdge(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
             // Deux lignes réservées : la rangée ne saute pas selon la longueur des noms.
             Text(verbatim: platform.name)
@@ -362,7 +362,7 @@ private struct CastCard: View {
         VStack(spacing: 6) {
             RemoteImage(url: person.profileURL, fallbackSymbol: "person.fill")
                 .frame(width: 76, height: 76)
-                .clipShape(Circle())
+                .imageEdge(Circle())
             // Nom puis rôle collés, place libre en bas : la rangée ne saute pas.
             ZStack(alignment: .top) {
                 VStack(spacing: 2) {
@@ -416,7 +416,7 @@ private struct SeasonRow: View {
         HStack(spacing: 14) {
             RemoteImage(url: season.posterURL, fallbackSymbol: "tv")
                 .frame(width: 48, height: 72)
-                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+                .imageEdge(ConcentricRectangle(corners: .concentric, isUniform: true))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: season.name).font(.headline)

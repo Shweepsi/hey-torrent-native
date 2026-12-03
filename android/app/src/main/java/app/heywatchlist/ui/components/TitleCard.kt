@@ -2,7 +2,6 @@ package app.heywatchlist.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,10 +64,7 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Box {
             HeyPoster(
                 url = title.posterUrl,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(POSTER_ASPECT_RATIO)
-                    .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
+                modifier = Modifier.fillMaxWidth().aspectRatio(POSTER_ASPECT_RATIO),
             )
             PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }

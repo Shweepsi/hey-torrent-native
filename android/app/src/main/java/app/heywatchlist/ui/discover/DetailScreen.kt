@@ -6,7 +6,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -477,8 +476,8 @@ private fun DetailHeader(
                     modifier = Modifier
                         .width(PosterWidth)
                         .aspectRatio(POSTER_ASPECT_RATIO)
-                        .shadow(elevation = 18.dp, shape = HeyTheme.shapes.poster)
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), HeyTheme.shapes.poster),
+                        // Ombre douce : le filet du thème, posé par HeyPoster, détache déjà l'affiche.
+                        .shadow(elevation = 8.dp, shape = HeyTheme.shapes.poster),
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HeyText(
