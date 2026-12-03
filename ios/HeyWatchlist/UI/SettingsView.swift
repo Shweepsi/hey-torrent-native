@@ -204,7 +204,7 @@ struct DeleteAccountSheet: View {
                     isPresented = false
                     Task { await model.deleteAccount(appleAuthorizationCode: nil) }
                 } label: {
-                    Text("delete.confirm").frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
+                    Text("delete.confirm").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
@@ -213,7 +213,7 @@ struct DeleteAccountSheet: View {
             Button {
                 isPresented = false
             } label: {
-                Text("delete.cancel").frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
+                Text("delete.cancel").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
             .controlSize(.large)

@@ -76,7 +76,7 @@ struct WelcomeView: View {
             Task { await signInWithGoogle() }
         } label: {
             Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.google")
-                .frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
         .controlSize(.large)

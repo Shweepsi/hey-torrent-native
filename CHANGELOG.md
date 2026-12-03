@@ -22,9 +22,10 @@ fixées dans `docs/DESIGN.md`, « Finition ».
   `HeyPoster` ; la grande affiche de la fiche perd son filet blanc fixe et
   son ombre passe de 18 à 8 dp. iPhone : modificateur `imageEdge`.
 - **Boutons iPhone à 44 pt minimum** : les 22 boutons en verre en grande
-  taille d'Apple, rond « Vu » de la Watchlist en 44 × 44 ; sous « Continuer
-  avec Apple » (accueil, suppression du compte), les boutons prennent ses
-  50 pt.
+  taille d'Apple (50 pt, contre 34 pour « Bande-annonce » et environ 46 pour
+  les boutons à hauteur forcée), rond « Vu » de la Watchlist en 44 × 44 ; sous
+  « Continuer avec Apple » (accueil, suppression du compte), les boutons ont
+  désormais ses 50 pt.
 - **Icônes** : sur Android, trait constant de 1,75 dp quelle que soit la
   taille (de 1 à 3 dp avant), cinq tailles au lieu de douze, triangle de la
   pastille « Sur Plex » recalé sur l'horloge et l'œil ; sur iPhone, « Sur

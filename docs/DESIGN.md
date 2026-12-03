@@ -299,9 +299,9 @@ d'aucun écran.
   `imageEdge`), jamais écran par écran ; pas sur un fond plein cadre. Ombre
   d'une affiche : 8 dp au plus.
 - **Cibles tactiles** : 48 dp sur Android. Sur iPhone, boutons en verre en
-  `.controlSize(.large)` (44,5 pt pour une ligne), rond « Vu » de 44 × 44, et
-  50 pt pour les boutons posés sous « Continuer avec Apple »
-  (`HeyTheme.appleButtonHeight`).
+  `.controlSize(.large)` : 50 pt pour une ligne (34 pt en taille normale,
+  mesurés sur les captures de la CI), la hauteur du bouton « Continuer avec
+  Apple » (`HeyTheme.appleButtonHeight`) ; rond « Vu » de 44 × 44.
 - **Icônes** : sur Android, trait constant de 1,75 dp à l'écran
   (`ICON_STROKE`, recalculé par `HeyIcon`, vérifié par `HeyIconStrokeTest`)
   et cinq tailles : 12 (pastilles), 16 (lignes d'état), 20 (boutons, champ de

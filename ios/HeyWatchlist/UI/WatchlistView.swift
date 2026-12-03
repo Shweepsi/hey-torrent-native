@@ -87,10 +87,11 @@ struct WatchlistView: View {
                 Button {
                     Task { await watchlist.setWatched(entry.title, watched: true) }
                 } label: {
-                    // 36 + les 4 pt que le verre ajoute de chaque côté : 44 × 44, la cible minimale d'Apple.
+                    // Le verre ajoute environ 6 pt de chaque côté (34 pt mesurés pour une ligne
+                    // de 22) : 32 + 12 = 44 × 44, la cible minimale d'Apple.
                     Image(systemName: "eye")
                         .font(.body.weight(.semibold))
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
