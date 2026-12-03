@@ -554,14 +554,13 @@ private fun DetailUiState.backdropUrl(): String? = artwork.backdropUrl ?: previe
  * l'app, ou si elle refuse le lien, Plex dans le navigateur.
  */
 @Composable
-private fun OpenInPlexButton(link: PlexLinks, compact: Boolean, modifier: Modifier = Modifier) {
+private fun OpenInPlexButton(link: PlexLinks, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val unavailable = stringResource(R.string.settings_privacy_unavailable)
     HeyButton(
         text = stringResource(R.string.detail_open_in_plex),
         icon = HeyIcons.Play,
         kind = HeyButtonKind.Secondary,
-        compact = compact,
         modifier = modifier,
         onClick = {
             val inApp = link.app?.let { app ->
@@ -587,7 +586,7 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
 private const val PLEX_PACKAGE = "com.plexapp.android"
 
 @Composable
-private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = Modifier) {
+private fun TrailerButton(video: Video, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val label = stringResource(R.string.detail_trailer)
     val unavailable = stringResource(R.string.detail_trailer_unavailable)
@@ -606,7 +605,6 @@ private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = M
         text = label,
         icon = HeyIcons.Play,
         kind = HeyButtonKind.Secondary,
-        compact = compact,
         modifier = modifier,
         onClick = open,
     )
@@ -638,8 +636,8 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
 }
 
 /**
- * « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte, à
- * parts égales (seul, un bouton prend la largeur), puis, pour un compte libre,
+ * « Où regarder » : « Regarder sur Plex » et la bande-annonce l'un sous l'autre,
+ * en pleine largeur, puis, pour un compte libre,
  * les plateformes en France : abonnement, gratuit, location ou achat. Simple
  * affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
  */
@@ -647,11 +645,11 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
 private fun WatchSection(watch: WatchOptions?, trailer: Video?, plexLink: PlexLinks?, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle(text = stringResource(R.string.detail_watch_title), modifier = Modifier.screenPadding())
+        // L'un sous l'autre, en pleine largeur : côte à côte, « Regarder sur Plex » était coupé.
         if (trailer != null || plexLink != null) {
-            Row(modifier = Modifier.screenPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val both = trailer != null && plexLink != null
-                plexLink?.let { OpenInPlexButton(it, compact = both, modifier = Modifier.weight(1f)) }
-                trailer?.let { TrailerButton(it, compact = both, modifier = Modifier.weight(1f)) }
+            Column(modifier = Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                plexLink?.let { OpenInPlexButton(it, modifier = Modifier.fillMaxWidth()) }
+                trailer?.let { TrailerButton(it, modifier = Modifier.fillMaxWidth()) }
             }
         }
         if (watch == null) return@Column

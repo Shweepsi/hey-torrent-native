@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.30.2] - 2026-12-03
+
+### Corrigé
+
+- **« Regarder sur Plex » coupé** dans « Où regarder » à côté de la
+  bande-annonce : sur iPhone, les deux boutons passent l'un sous l'autre
+  quand ils ne tiennent pas côte à côte ; sur Android, ils sont toujours l'un
+  sous l'autre, en pleine largeur.
+
 ## [0.30.1] - 2026-12-03
 
 Retours du propriétaire sur la v0.30.0.

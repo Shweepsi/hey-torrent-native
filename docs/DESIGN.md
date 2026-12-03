@@ -40,8 +40,9 @@ lancés avec les captures d'écran de la CI Android.
   (bouton principal, puis teintée de bleu avec le marque-page plein) à droite ;
   « Modifier les saisons » en lien dessous pour une série. L'état est une
   pastille sous le titre. Une bascule allumée au plus (v0.30.1). La
-  bande-annonce libellée et « Regarder sur Plex » (verre neutre) sont côte à
-  côte en haut de « Où regarder », sur les deux apps (v0.30.1). Confirmations en feuille du bas (Android) ou feuille
+  bande-annonce libellée et « Regarder sur Plex » (verre neutre) sont en haut
+  de « Où regarder », sur les deux apps (v0.30.1) : l'un sous l'autre sur
+  Android, côte à côte sur iPhone s'ils tiennent en entier (v0.30.2). Confirmations en feuille du bas (Android) ou feuille
   d'action du système (iPhone), seulement quand on perd quelque chose.
 - **Ajouts demandés par le propriétaire en v0.14.0** : pastille « Sur Plex »
   en haut à gauche de l'affiche (fond sombre opaque, coche et texte clairs,
