@@ -63,7 +63,7 @@ struct SearchView: View {
         case .failed(let failure):
             ScrollView {
                 FailureCard(failure: failure) { Task { await model.pager.retry() } }
-                    .padding(16)
+                    .padding(20)
             }
         case .loading, .loaded:
             if !pager.items.isEmpty {
@@ -96,7 +96,7 @@ struct SearchView: View {
                     Text("search.ask.caption")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
                 }
                 TitleRows(pager: model.pager, context: "search", zoom: zoom)
             }

@@ -45,7 +45,7 @@ struct NotificationsCard: View {
                 EmptyView()
             }
         }
-        .padding(24)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .task(id: scenePhase) { status = await PushCenter.shared.status() }

@@ -228,7 +228,7 @@ struct PosterBadge: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.caption2.weight(.semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)

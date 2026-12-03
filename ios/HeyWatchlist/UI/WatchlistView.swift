@@ -52,7 +52,7 @@ struct WatchlistView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(24)
+            .padding(20)
             .frame(maxWidth: .infinity)
             .glassEffect(.regular, in: .rect(cornerRadius: 28))
         } else {

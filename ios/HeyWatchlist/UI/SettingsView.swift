@@ -62,7 +62,7 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .padding(24)
+                    .padding(20)
                 }
                 .revealsTabBarOnScrollUp()
             }
@@ -98,9 +98,9 @@ struct SettingsView: View {
             }
         }
         .disabled(state.busy)
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
     private var accountCard: some View {
@@ -117,10 +117,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let name = state.profile.firstName {
                 Text("settings.hello \(name)")
-                    .font(.title3.bold())
+                    .font(.title2.bold())
             } else {
                 Text("settings.helloAnonymous")
-                    .font(.title3.bold())
+                    .font(.title2.bold())
             }
             if let email = state.profile.email {
                 Text(verbatim: email)

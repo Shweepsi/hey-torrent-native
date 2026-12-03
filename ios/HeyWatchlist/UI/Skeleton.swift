@@ -113,6 +113,6 @@ struct FailureCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

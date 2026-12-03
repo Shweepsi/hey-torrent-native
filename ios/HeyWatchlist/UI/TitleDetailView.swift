@@ -266,7 +266,7 @@ private struct SectionHeader: View {
 
     var body: some View {
         Text(key)
-            .font(.title3.bold())
+            .font(.title2.bold())
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -371,7 +371,7 @@ private struct CastCard: View {
                 VStack(spacing: 2) {
                     Text(verbatim: " ").font(.caption.weight(.semibold))
                         .lineLimit(2, reservesSpace: true)
-                    Text(verbatim: " ").font(.caption2)
+                    Text(verbatim: " ").font(.caption)
                         .lineLimit(2, reservesSpace: true)
                 }
                 .hidden()
@@ -382,7 +382,7 @@ private struct CastCard: View {
                         .multilineTextAlignment(.center)
                     if let character = person.character {
                         Text(verbatim: character)
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .multilineTextAlignment(.center)

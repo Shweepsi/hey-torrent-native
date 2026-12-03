@@ -14,7 +14,7 @@ struct UpdateRequiredView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 16) {
                 Text("update.title")
-                    .font(.title3.weight(.semibold))
+                    .font(.title2.weight(.semibold))
                 Text("update.body")
                     .foregroundStyle(.secondary)
             }

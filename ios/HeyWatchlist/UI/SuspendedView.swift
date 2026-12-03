@@ -18,7 +18,7 @@ struct SuspendedView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 16) {
                 Text("suspended.title")
-                    .font(.title3.weight(.semibold))
+                    .font(.title2.weight(.semibold))
                 Text(contactEmail == nil ? LocalizedStringKey("suspended.body") : "suspended.bodyContact")
                     .foregroundStyle(.secondary)
                 if let contactEmail {

@@ -146,9 +146,9 @@ private struct StartCard: View {
             Text("discover.start.body")
                 .foregroundStyle(.secondary)
         }
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .accessibilityElement(children: .combine)
     }
 }

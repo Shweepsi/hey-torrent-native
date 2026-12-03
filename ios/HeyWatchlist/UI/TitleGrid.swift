@@ -30,7 +30,7 @@ struct TitleGrid: View {
                 FailureCard(failure: failure) { pager.retryMore() }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
     }
 
     static var columns: [GridItem] {
@@ -46,7 +46,7 @@ struct TitleGridSkeleton: View {
                 PosterSkeleton()
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("common.loading"))
     }
@@ -74,7 +74,7 @@ struct TitleRows: View {
                 FailureCard(failure: failure) { pager.retryMore() }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
     }
 
     static let posterWidth: CGFloat = 72
@@ -143,7 +143,7 @@ struct TitleRowsSkeleton: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("common.loading"))
     }

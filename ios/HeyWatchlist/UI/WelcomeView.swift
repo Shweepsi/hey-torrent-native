@@ -21,7 +21,7 @@ struct WelcomeView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Wordmark()
                             Text("welcome.tagline")
-                                .font(.title3.weight(.semibold))
+                                .font(.title2.weight(.semibold))
                                 .foregroundStyle(.secondary)
                         }
                         VStack(alignment: .leading, spacing: 16) {
