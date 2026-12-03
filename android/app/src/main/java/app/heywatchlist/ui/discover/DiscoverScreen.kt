@@ -383,7 +383,7 @@ private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier =
             }
         }
         // Mêmes pastilles que sur les affiches.
-        PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(12.dp))
+        PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(16.dp))
         // Reflet du verre sur le bord de la carte, par-dessus l'image.
         Box(modifier = Modifier.matchParentSize().border(1.dp, HeroEdge, shape))
     }

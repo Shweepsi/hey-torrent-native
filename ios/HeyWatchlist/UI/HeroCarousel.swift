@@ -71,8 +71,8 @@ private struct HeroCard: View {
                 .overlay { RemoteImage(url: title.backdropURL) }
                 .overlay { scrim }
                 .overlay(alignment: .bottom) { caption }
-                // Mêmes pastilles que sur les affiches.
-                .overlay(alignment: .topLeading) { badge }
+                // Mêmes pastilles que sur les affiches ; marge de 16, celle de la légende.
+                .overlay(alignment: .topLeading) { badge.padding(16) }
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(HeyTheme.stroke, lineWidth: 1) }
                 .matchedTransitionSource(id: route.source, in: zoom)
@@ -107,13 +107,13 @@ private struct HeroCard: View {
         // « Vu » d'abord : la personne l'a dit.
         let mark = title.posterMark(in: watchlist)
         if mark == .seen {
-            PosterMarkView(mark: .seen).padding(12)
+            PosterMarkView(mark: .seen)
         } else if title.onPlex {
-            OnPlexBadge().padding(12)
+            OnPlexBadge()
         } else if title.isWaiting(in: watchlist) {
-            PosterBadge(text: "badge.waiting", systemImage: "clock").padding(12)
+            PosterBadge(text: "badge.waiting", systemImage: "clock")
         } else if let mark {
-            PosterMarkView(mark: mark).padding(12)
+            PosterMarkView(mark: mark)
         }
     }
 
