@@ -1,0 +1,71 @@
+# Page de téléchargement (Worker `heywatchlist-site`, site/README.md) : tests
+# sur chaque PR, déploiement sur `main`. Les tests n'appellent ni Apple ni
+# Google : leurs réponses sont simulées.
+name: CI site
+
+on:
+  pull_request:
+    paths:
+      - site/**
+      - .github/workflows/ci-site.yml
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/ci-site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  test:
+    name: Tests de la page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Tests
+        run: npm test
+
+  deploy:
+    name: Déploiement
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Vérifier les secrets Cloudflare
+        id: secrets
+        working-directory: .
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash .github/scripts/check-secrets.sh CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+      - uses: actions/setup-node@v6
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - name: Déployer le Worker
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        # Même version de wrangler que le backend.
+        run: npx --yes wrangler@4.168.0 deploy
