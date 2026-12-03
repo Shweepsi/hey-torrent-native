@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -150,6 +152,35 @@ class WatchedGuard {
         rule.onNodeWithText("Vu").performClick()
         rule.waitForIdle()
         rule.onAllNodesWithText("Marquer comme vu ?").assertCountEquals(1)
+    }
+
+    // Une bascule allumée au plus (retour du propriétaire, 2026-12-03) : un titre vu
+    // n'allume pas « Watchlist », qui le remet à voir.
+    @Test
+    fun aWatchedTitleLeavesWatchlistOff() {
+        val detail = SampleData.seriesDetail
+        val seen = SampleData.watchlist.first()
+            .copy(kind = detail.summary.kind, id = detail.summary.id, title = detail.summary.title, state = null, watchedAt = 1_790_000_000L)
+        var unwatched = 0
+        show {
+            DetailContent(
+                state = DetailUiState.Loaded(detail),
+                watchlist = WatchlistUiState(entries = listOf(seen), loaded = true, plexMode = true),
+                onBack = {},
+                onOpenTitle = {},
+                onRetry = {},
+                onToggleSeason = {},
+                onRetrySeason = {},
+                onAddToWatchlist = {},
+                onRemoveFromWatchlist = {},
+                onSetWatched = { watched -> if (!watched) unwatched++ },
+            )
+        }
+        rule.onNodeWithText("Vu").assertIsSelected()
+        rule.onNodeWithText("Watchlist").assertIsNotSelected().performClick()
+        rule.waitForIdle()
+        assertEquals("remis à voir, sans question", 1, unwatched)
+        rule.onAllNodesWithText("Retirer de ma watchlist ?").assertCountEquals(0)
     }
 
     @Test

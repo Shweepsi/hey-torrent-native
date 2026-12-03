@@ -124,7 +124,6 @@ private fun WatchlistList(
         ConfirmSheet(
             confirm = Confirm.WatchPending,
             hasRequest = true,
-            watched = false,
             onConfirm = { onMarkWatched(entry) },
             onDismiss = { pendingWatch = null },
         )

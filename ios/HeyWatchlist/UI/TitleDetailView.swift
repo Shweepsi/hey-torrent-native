@@ -19,7 +19,6 @@ struct TitleDetailView: View {
     @State private var model: DetailModel
     let zoom: Namespace.ID
 
-    @Environment(\.openURL) private var openURL
     @Environment(WatchlistModel.self) private var watchlist
 
     init(route: TitleRoute, client: any CatalogClient, zoom: Namespace.ID) {
@@ -35,7 +34,6 @@ struct TitleDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     backdrop
-                        .overlay(alignment: .bottomLeading) { mediaButtons }
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
@@ -74,7 +72,13 @@ struct TitleDetailView: View {
     private var backdrop: some View {
         Color.clear
             .frame(height: 280)
-            .overlay { RemoteImage(url: artwork.backdropURL ?? model.shownTitle.backdropURL) }
+            .overlay {
+                // Sans adresse (fiche ouverte depuis la Watchlist, qui n'a que
+                // l'affiche), rien : un pictogramme puis l'image clignotait.
+                if let url = artwork.backdropURL ?? model.shownTitle.backdropURL {
+                    RemoteImage(url: url)
+                }
+            }
             .overlay {
                 // Assombrit sous la barre d'état.
                 LinearGradient(
@@ -97,33 +101,6 @@ struct TitleDetailView: View {
             }
             .clipped()
             .accessibilityHidden(true)
-    }
-
-    /// Ce qui se regarde, sur l'image, à droite de l'affiche : la bande-annonce
-    /// et, pour un titre sur Plex, « Regarder sur Plex ». Une place fixe : rien
-    /// ne bouge en dessous quand la fiche les apporte.
-    private var mediaButtons: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let plexLink {
-                // L'app Plex si elle prend le lien, sinon le navigateur.
-                Link(destination: plexLink) {
-                    Label("detail.openInPlex", systemImage: "play.fill")
-                }
-                .buttonStyle(.glass)
-            }
-            if let trailer = model.sheet?.trailerURL {
-                Button {
-                    openURL(trailer)
-                } label: {
-                    Label("detail.trailer", systemImage: "play.fill")
-                }
-                .buttonStyle(.glass)
-                .accessibilityHint(Text("detail.trailer.hint"))
-            }
-        }
-        // À droite de l'affiche (20 de marge + 120 d'affiche + 16), au-dessus de son haut.
-        .padding(.leading, 156)
-        .padding(.bottom, 16)
     }
 
     private var header: some View {
@@ -202,9 +179,9 @@ struct TitleDetailView: View {
         if !sheet.directors.isEmpty {
             credits(of: sheet)
         }
-        // Compte libre seulement : un compte en mode Plex n'a pas la section (le cœur ne la donne pas).
-        if let watch = sheet.watch {
-            WatchSection(watch: watch)
+        // Plateformes : compte libre seulement (le cœur ne les donne pas en mode Plex).
+        if sheet.watch != nil || sheet.trailerURL != nil || plexLink != nil {
+            WatchSection(watch: sheet.watch, trailer: sheet.trailerURL, plexLink: plexLink)
         }
         if !sheet.cast.isEmpty {
             CastSection(cast: sheet.cast)
@@ -265,24 +242,57 @@ private struct SectionHeader: View {
     }
 }
 
-/// « Où regarder » en France : abonnement, gratuit, location ou achat. Simple
-/// affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
+/// « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte,
+/// puis, pour un compte libre, les plateformes en France (abonnement, gratuit,
+/// location ou achat ; les logos ne s'ouvrent pas, TMDB impose la mention de
+/// JustWatch).
 private struct WatchSection: View {
-    let watch: WatchOffers
+    let watch: WatchOffers?
+    let trailer: URL?
+    let plexLink: URL?
+
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader("detail.watch")
-            if watch.isEmpty {
-                Text("detail.watch.none").foregroundStyle(.secondary)
-            } else {
-                WatchGroup(label: "detail.watch.subscription", platforms: watch.subscription)
-                WatchGroup(label: "detail.watch.free", platforms: watch.free)
-                WatchGroup(label: "detail.watch.rentOrBuy", platforms: watch.rentOrBuy)
+            if plexLink != nil || trailer != nil {
+                HStack(spacing: 10) {
+                    if let plexLink {
+                        // L'app Plex si elle prend le lien, sinon le navigateur.
+                        Link(destination: plexLink) {
+                            Label("detail.openInPlex", systemImage: "play.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                    }
+                    if let trailer {
+                        Button {
+                            openURL(trailer)
+                        } label: {
+                            Label("detail.trailer", systemImage: "play.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .accessibilityHint(Text("detail.trailer.hint"))
+                    }
+                }
+                .lineLimit(1)
             }
-            Text("detail.watch.credit")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if let watch {
+                if watch.isEmpty {
+                    Text("detail.watch.none").foregroundStyle(.secondary)
+                } else {
+                    WatchGroup(label: "detail.watch.subscription", platforms: watch.subscription)
+                    WatchGroup(label: "detail.watch.free", platforms: watch.free)
+                    WatchGroup(label: "detail.watch.rentOrBuy", platforms: watch.rentOrBuy)
+                }
+                Text("detail.watch.credit")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

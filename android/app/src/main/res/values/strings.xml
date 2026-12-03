@@ -124,7 +124,6 @@
     <string name="watchlist_toggle_watched">Vu</string>
     <string name="watchlist_watched_on">Vu le %1$s</string>
     <string name="watchlist_remove_confirm_title">Retirer de ma watchlist ?</string>
-    <string name="watchlist_remove_confirm_watched">Le titre quitte aussi vos Déjà vus.</string>
     <string name="watchlist_remove_request_title">Retirer votre demande ?</string>
     <string name="watchlist_remove_request_message">Elle est annulée si personne d’autre ne l’attend et qu’elle n’est pas encore lancée.</string>
     <string name="watchlist_remove_request_action">Retirer la demande</string>

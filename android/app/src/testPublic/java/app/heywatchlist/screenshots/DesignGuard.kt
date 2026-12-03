@@ -3,10 +3,13 @@ package app.heywatchlist.screenshots
 import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import app.heywatchlist.core.TitleDetail
@@ -67,18 +70,27 @@ class DesignGuard {
     }
 
     // Zone d'actions de la fiche (refaite avec le propriétaire, 2026-12-03) : « Vu » à
-    // gauche, « Watchlist » à droite, à parts égales, sur une rangée ; la bande-annonce
-    // garde son libellé, sous les bascules. Jamais un rond ▶ sans libellé.
+    // gauche, « Watchlist » à droite, à parts égales, sur une rangée, seules.
     @Test
     fun watchedAndWatchlistShareTheRow() {
         showDetail(entries = emptyList())
         val watched = rule.onNodeWithText("Vu").getBoundsInRoot()
         val watchlist = rule.onNodeWithText("Watchlist").getBoundsInRoot()
-        val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
         assertTrue("même rangée", abs((watched.top - watchlist.top).value) < 1f)
         assertTrue("Vu à gauche", watched.right <= watchlist.left)
         assertTrue("parts égales", abs((watched.width - watchlist.width).value) < 1f)
-        assertTrue("bande-annonce sous les bascules", trailer.top >= watchlist.bottom)
+    }
+
+    // La bande-annonce (et « Regarder sur Plex ») sont dans « Où regarder » (2026-12-03),
+    // pas sous les bascules : pas de bloc de quatre boutons. Toujours un libellé : un
+    // rond ▶ seul désoriente.
+    @Test
+    fun trailerLivesInWhereToWatch() {
+        showDetail(entries = emptyList())
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Bande-annonce"))
+        val section = rule.onNodeWithText("Où regarder").getBoundsInRoot()
+        val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
+        assertTrue("bande-annonce sous le titre de la section", trailer.top >= section.bottom)
         assertTrue("libellé lisible", trailer.width > 120.dp)
     }
 
@@ -91,9 +103,7 @@ class DesignGuard {
         rule.onAllNodesWithText("Watchlist").assertCountEquals(1)
         val state = rule.onNodeWithText("En cours de téléchargement").getBoundsInRoot()
         val watched = rule.onNodeWithText("Vu").getBoundsInRoot()
-        val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
         assertTrue("pastille au-dessus des bascules", state.bottom <= watched.top)
-        assertTrue("bande-annonce sous les bascules", trailer.top >= watched.bottom)
     }
 
     // Film déjà sur Plex, en mode Plex : la même zone qu'ailleurs (« Watchlist » le garde

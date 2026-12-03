@@ -3,14 +3,17 @@ import SwiftUI
 /// Zone d'actions de la fiche : deux bascules côte à côte, « Vu » à gauche et
 /// « Watchlist » à droite, qui s'allument et s'éteignent au même endroit
 /// (comme `WatchlistPanel` d'Android). L'état de la demande se lit dans la
-/// pastille sous le titre ; la bande-annonce et Plex sont sur l'image.
+/// pastille sous le titre ; la bande-annonce et Plex sont dans « Où regarder ».
 ///
-/// « Watchlist » ajoute (en mode Plex : demande ; une série ouvre le choix des
-/// saisons) ; allumée, elle propose de retirer, après confirmation. « Vu »
-/// range le titre dans les « Déjà vus » ; allumé, il le remet à voir, sans
-/// question. Une demande qui attend demande confirmation avant « Vu », qui la
-/// retire. `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le
-/// choix des saisons attend).
+/// Trois états, une bascule allumée au plus : rien, à voir (« Watchlist »)
+/// ou vu (« Vu »). « Watchlist » ajoute (en mode Plex : demande ; une série
+/// ouvre le choix des saisons), remet à voir un titre vu, et, allumée, propose
+/// de retirer après confirmation. « Vu » range le titre dans les « Déjà vus »
+/// (une demande qui attend, après confirmation, car elle est retirée) ;
+/// allumé, il retire la marque, sans question. Un appui pendant un envoi est
+/// ignoré : les bascules ne grisent pas, elles ne clignotent donc pas.
+/// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
+/// saisons attend).
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
@@ -25,6 +28,8 @@ struct WatchlistSection: View {
     private var isSeries: Bool { title.kind == .series }
     private var choices: [SeasonEntry] { seasons ?? [] }
     private var watched: Bool { entry?.watched == true }
+    /// À voir : dans la watchlist et pas encore vu.
+    private var inList: Bool { entry != nil && !watched }
     /// Une demande est attachée (mode Plex) : son retrait se dit autrement.
     private var hasRequest: Bool { entry?.state != nil }
     private var removeTitle: LocalizedStringKey {
@@ -40,15 +45,16 @@ struct WatchlistSection: View {
                 watchedToggle
                 watchlistToggle
             }
-            if let entry, isSeries, !choices.isEmpty, !entry.watched {
-                Button("watchlist.editSeasons") { picking = true }
-                    .buttonStyle(.borderless)
-                    .font(.subheadline.weight(.medium))
-                    .disabled(busy)
+            if inList, isSeries, !choices.isEmpty {
+                Button("watchlist.editSeasons") {
+                    if !busy { picking = true }
+                }
+                .buttonStyle(.borderless)
+                .font(.subheadline.weight(.medium))
             }
         }
         // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
-        .sensoryFeedback(trigger: entry != nil) { was, now in
+        .sensoryFeedback(trigger: inList) { was, now in
             was == now ? nil : (now ? .success : .impact(weight: .light))
         }
         .sheet(isPresented: $picking) {
@@ -64,8 +70,6 @@ struct WatchlistSection: View {
         } message: {
             if hasRequest {
                 Text("watchlist.removeRequest.confirm.message")
-            } else if watched {
-                Text("watchlist.remove.confirm.watchedMessage")
             }
         }
         .confirmationDialog("watchlist.watchPending.confirm.title", isPresented: $confirmingWatched, titleVisibility: .visible) {
@@ -81,8 +85,11 @@ struct WatchlistSection: View {
     @ViewBuilder
     private var watchedToggle: some View {
         let button = Button {
-            if watched {
-                Task { await watchlist.setWatched(title, watched: false) }
+            if busy {
+                return
+            } else if watched {
+                // Le titre n'était plus « à voir » : il quitte la watchlist.
+                Task { await watchlist.remove(title.ref) }
             } else if entry?.requestPending == true {
                 confirmingWatched = true
             } else {
@@ -93,7 +100,6 @@ struct WatchlistSection: View {
                 .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
-        .disabled(busy)
         .accessibilityAddTraits(watched ? .isSelected : [])
         .accessibilityHint(Text(LocalizedStringKey(watched ? "watchlist.toggle.watched.hintOn" : "watchlist.toggle.watched.hintOff")))
         if watched {
@@ -106,9 +112,9 @@ struct WatchlistSection: View {
     /// « Watchlist » : bouton principal tant que le titre n'y est pas, puis allumé (bleu).
     @ViewBuilder
     private var watchlistToggle: some View {
-        if entry != nil {
+        if inList {
             Button {
-                confirmingRemove = true
+                if !busy { confirmingRemove = true }
             } label: {
                 Label("watchlist.toggle.watchlist", systemImage: "bookmark.fill")
                     .frame(maxWidth: .infinity)
@@ -117,13 +123,17 @@ struct WatchlistSection: View {
             .tint(HeyTheme.primary)
             .foregroundStyle(HeyTheme.primary)
             .controlSize(.large)
-            .disabled(busy)
             .accessibilityAddTraits(.isSelected)
             .accessibilityHint(Text("watchlist.toggle.watchlist.hintOn"))
         } else {
             Button {
-                // Une série sans saison connue se demande entière.
-                if isSeries && !choices.isEmpty {
+                if busy {
+                    return
+                } else if watched {
+                    // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
+                    Task { await watchlist.setWatched(title, watched: false) }
+                } else if isSeries && !choices.isEmpty {
+                    // Une série sans saison connue se demande entière.
                     picking = true
                 } else {
                     Task { await watchlist.add(title, seasons: nil) }
@@ -134,7 +144,7 @@ struct WatchlistSection: View {
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
-            .disabled(busy || (isSeries && seasons == nil))
+            .disabled(!watched && isSeries && seasons == nil)
             .accessibilityHint(Text("watchlist.toggle.watchlist.hintOff"))
         }
     }
