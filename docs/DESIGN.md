@@ -282,7 +282,53 @@ Android, jamais dans les apps publiques (voir `docs/DECISIONS.md`).
 Transitions courtes et naturelles : sur iPhone, l'affiche s'agrandit vers la
 fiche (zoom du système) ; sur Android, fondu enchaîné court (voir « Design
 validé »). Squelettes de chargement animés dès qu'une recherche part. L'écran
-ne gèle jamais.
+ne gèle jamais. Durées et retour d'appui : voir « Finition ».
+
+## Finition (v0.29.0)
+
+Règles de l'audit de finition du 2 décembre 2026, retenues par le
+propriétaire. Elles complètent le design validé sans changer la disposition
+d'aucun écran.
+
+- **Pastille dans un coin** : à la marge du contenu voisin (carrousel : 16,
+  comme sa légende), pour qu'elle suive l'arrondi du coin.
+- **Filet des images** : toute image à bord (affiche, vignette, saison,
+  épisode, portrait, logo, mur d'accueil) porte un filet de 1 dp ou 1 pt à
+  l'intérieur, couleur des bordures (`glassBorder`, `stroke` : noir 12 % en
+  clair, blanc 20 % en sombre). Posé par le composant (`HeyPoster`,
+  `imageEdge`), jamais écran par écran ; pas sur un fond plein cadre. Ombre
+  d'une affiche : 8 dp au plus.
+- **Cibles tactiles** : 48 dp sur Android. Sur iPhone, boutons en verre en
+  `.controlSize(.large)` (44,5 pt pour une ligne), rond « Vu » de 44 × 44, et
+  50 pt pour les boutons posés sous « Continuer avec Apple »
+  (`HeyTheme.appleButtonHeight`).
+- **Icônes** : sur Android, trait constant de 1,75 dp à l'écran
+  (`ICON_STROKE`, recalculé par `HeyIcon`, vérifié par `HeyIconStrokeTest`)
+  et cinq tailles : 12 (pastilles), 16 (lignes d'état), 20 (boutons, champ de
+  recherche), 24 (onglets, boutons ronds), 32 (image absente, état vide,
+  avatar). Un seul dessin par idée sur les deux apps : « Sur Plex » est un
+  triangle plein.
+- **Appui (Android)** : `LocalIndication` du thème (`PressVeil`), voile
+  `onBackground` à 8 % qui vient et repart en 150 ms, jamais le voile noir de
+  Compose. Boutons, pastilles, ronds, cartes, carrousel, lignes de saison et
+  résultats rétrécissent aussi (`pressScale`) ; onglets et sélecteur gardent
+  le voile seul.
+- **Durées** : 150 ms pour ce qui répond au doigt ; 200 ms pour les images et
+  les sorties ; 300 ms pour les passages (écrans, panneaux, feuille qui
+  monte) ; 500 ms pour l'arrivée dans l'app. `HeySheet` redescend en 200 ms
+  avant d'être retirée, y compris par un de ses boutons (`SheetCloser`).
+- **Chargement** : des squelettes aux mesures du contenu, jamais une roue pour
+  une liste (Watchlist comprise, sur les deux apps). Un bouton qui attend le
+  serveur est inactif et pâlit (`HeyIconButton(enabled = false)`).
+- **Animations coupées** (« Supprimer les animations », « Réduire les
+  animations ») : rien ne glisse ni ne zoome, loupe de Découvrir et message
+  d'erreur de la watchlist compris.
+- **Échelles iPhone** : styles de texte d'Apple seulement, sept tailles : 34,
+  28, 22 (titres de section, accroches), 17, 15, 13 et 12 (jamais
+  `caption2`) ; marge d'écran de 20 (accueil, compte suspendu, mise à jour et
+  feuilles : 24) ; cartes en verre de rayon 28 et marge 20 ; cartes pleines
+  (lignes, encarts, erreur) de rayon 20. Android garde les siennes : marge de
+  16 dp, cartes de 28.
 
 ## Mentions obligatoires
 
