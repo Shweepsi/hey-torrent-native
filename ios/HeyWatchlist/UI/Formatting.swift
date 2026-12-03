@@ -19,6 +19,11 @@ enum Formatting {
         return String(localized: "detail.runtime.hoursMinutes \(minutes / 60) \(rest)")
     }
 
+    /// Jour court : « 2 déc. », dans le fuseau de l'appareil.
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+    }
+
     /// Date longue : « 12 mars 2025 », à partir de `AAAA-MM-JJ`. `nil` si le
     /// texte n'est pas une date lisible.
     static func date(_ iso: String) -> String? {

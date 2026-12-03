@@ -44,6 +44,7 @@ beforeEach(async () => {
     env.DB.prepare("DELETE FROM watchlist_items"),
     env.DB.prepare("DELETE FROM requests"),
     env.DB.prepare("DELETE FROM tmdb_cache"),
+    env.DB.prepare("DELETE FROM library"),
   ]);
 });
 
@@ -266,6 +267,59 @@ describe("« Vu » (mode Plex)", () => {
     await call("POST", `/v1/admin/members/${free.user.id}/associate`, {}, admin.access_token);
     expect((await watchedList(free)).map((i) => [i.tmdb_id, i.status, i.watched_at])).toEqual([[603, "saved", NOW]]);
     expect(await listOf(free)).toEqual([]);
+  });
+});
+
+describe("film déjà sur Plex (mode Plex)", () => {
+  const onPlex = (tmdbId: number) =>
+    env.DB.prepare("INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES ('movie', ?1, ?2, ?2)").bind(tmdbId, NOW).run();
+
+  it("est gardé de côté, sans demande", async () => {
+    await onPlex(603);
+    const circle = await member();
+    const response = await put(circle, "movie/603");
+    expect(((await response.json()) as { item: WatchlistItem }).item).toMatchObject({ tmdb_id: 603, status: "saved", watched_at: null });
+    expect(await requests()).toEqual([]);
+    expect((await listOf(circle)).map((i) => [i.tmdb_id, i.status])).toEqual([[603, "saved"]]);
+  });
+
+  it("rejoint la demande qui existe déjà", async () => {
+    const first = await member();
+    await put(first, "movie/603");
+    await env.DB.prepare("UPDATE requests SET status = 'available'").run();
+    await onPlex(603);
+    const second = await member();
+    await put(second, "movie/603");
+    expect((await listOf(second)).map((i) => [i.tmdb_id, i.status])).toEqual([[603, "available"]]);
+  });
+
+  it("remis à voir après « Vu », reste sans demande", async () => {
+    await onPlex(603);
+    const circle = await member();
+    await put(circle, "movie/603", { watched: true });
+    await put(circle, "movie/603", { watched: false });
+    expect(await requests()).toEqual([]);
+    expect((await listOf(circle)).map((i) => [i.tmdb_id, i.status, i.watched_at])).toEqual([[603, "saved", null]]);
+  });
+
+  it("n'est pas transformé en demande par une association", async () => {
+    await onPlex(603);
+    const free = await stranger();
+    await put(free, "movie/603");
+    await put(free, "movie/438631");
+    await call("POST", `/v1/admin/members/${free.user.id}/associate`, {}, admin.access_token);
+    expect((await requests()).map((r) => r.tmdb_id)).toEqual([438631]);
+    expect((await listOf(free)).map((i) => [i.tmdb_id, i.status]).sort()).toEqual([
+      [438631, "requested"],
+      [603, "saved"],
+    ]);
+  });
+
+  it("une série sur Plex se demande toujours", async () => {
+    await env.DB.prepare("INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at) VALUES ('tv', 95396, ?1, ?1)").bind(NOW).run();
+    const circle = await member();
+    await put(circle, "tv/95396");
+    expect((await requests()).map((r) => r.tmdb_id)).toEqual([95396]);
   });
 });
 

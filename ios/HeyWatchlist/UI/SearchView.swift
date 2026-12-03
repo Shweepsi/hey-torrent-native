@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Onglet Rechercher (bulle séparée de la barre d'onglets, iOS 26) : les
-/// résultats se mettent à jour pendant la frappe. Le bouton de la barre envoie
-/// la phrase saisie à l'IA, qui propose des titres.
+/// résultats se mettent à jour pendant la frappe. Le bouton « Demander à l'IA »,
+/// en haut des résultats, envoie la phrase saisie à l'IA, qui propose des titres.
+/// Il n'est pas dans la barre de navigation : iOS la masque pendant la recherche.
 struct SearchView: View {
     @Bindable var model: SearchModel
     let catalog: any CatalogClient
@@ -18,19 +19,36 @@ struct SearchView: View {
             }
             .navigationTitle("tab.search")
             .searchable(text: $model.query, prompt: Text("search.prompt"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        model.askAssistant()
-                    } label: {
-                        aiLabel
-                    }
-                    .accessibilityLabel("search.ask")
-                    .disabled(model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !phrase.isEmpty {
+                    askButton
                 }
             }
             .titleDestination(client: catalog, zoom: zoom)
         }
+    }
+
+    private var phrase: String {
+        model.query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Envoie la phrase à l'IA. Reste visible pendant que l'IA cherche (le
+    /// libellé s'anime), désactivé tant que la réponse n'est pas là.
+    private var askButton: some View {
+        Button {
+            model.askAssistant()
+        } label: {
+            HStack(spacing: 8) {
+                aiLabel.accessibilityHidden(true)
+                Text("search.ask")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .disabled(model.asked && model.pager.phase == .loading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
     }
 
     /// Le libellé « IA » du bouton. Il s'éclaircit et se rallume seulement pendant
@@ -80,9 +98,9 @@ struct SearchView: View {
                     Label("search.empty.title", systemImage: "magnifyingglass")
                 } description: {
                     if model.asked {
-                        Text("search.ask.empty \(model.query.trimmingCharacters(in: .whitespacesAndNewlines))")
+                        Text("search.ask.empty \(phrase)")
                     } else {
-                        Text("search.empty.description \(model.query.trimmingCharacters(in: .whitespacesAndNewlines))")
+                        Text("search.empty.description \(phrase)")
                     }
                 }
             }

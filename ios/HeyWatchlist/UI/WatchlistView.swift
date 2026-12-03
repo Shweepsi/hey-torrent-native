@@ -2,13 +2,15 @@ import SwiftUI
 
 /// Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente
 /// d'abord. Une ligne ouvre la fiche, où l'on change les saisons ou retire le
-/// titre. Compte libre : chaque titre à voir se marque « Vu » d'un geste, et
-/// les « Déjà vus » suivent, dans leur section.
+/// titre. Chaque titre à voir se marque « Vu » d’un geste (une demande qui
+/// attend, après confirmation), et les « Déjà vus » suivent, dans leur section.
 struct WatchlistView: View {
     let catalog: any CatalogClient
 
     @Environment(WatchlistModel.self) private var watchlist
     @Namespace private var zoom
+    /// Demande qui attend, à confirmer avant de la marquer « Vu » (cela la retire).
+    @State private var pendingWatch: WatchlistEntry?
 
     var body: some View {
         NavigationStack {
@@ -30,6 +32,18 @@ struct WatchlistView: View {
             .navigationTitle("tab.watchlist")
             .refreshable { await watchlist.refresh() }
             .titleDestination(client: catalog, zoom: zoom)
+            .confirmationDialog(
+                "watchlist.watchPending.confirm.title",
+                isPresented: Binding(get: { pendingWatch != nil }, set: { if !$0 { pendingWatch = nil } }),
+                titleVisibility: .visible,
+                presenting: pendingWatch
+            ) { entry in
+                Button("watchlist.markWatched") {
+                    Task { await watchlist.setWatched(entry.title, watched: true) }
+                }
+            } message: { _ in
+                Text("watchlist.watchPending.confirm.message")
+            }
         }
     }
 
@@ -59,8 +73,7 @@ struct WatchlistView: View {
             // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
             let watched = watchlist.entries.filter(\.watched)
             ForEach(watchlist.entries.filter { !$0.watched }) { entry in
-                // Une demande qui attend ne se marque pas « Vu » : cela la retirerait.
-                row(entry, markable: !entry.requestPending)
+                row(entry, markable: true)
             }
             if !watched.isEmpty {
                 Text("watchlist.section.watched")
@@ -85,7 +98,12 @@ struct WatchlistView: View {
         .overlay(alignment: .trailing) {
             if markable {
                 Button {
-                    Task { await watchlist.setWatched(entry.title, watched: true) }
+                    // Une demande qui attend serait retirée : on demande d'abord.
+                    if entry.requestPending {
+                        pendingWatch = entry
+                    } else {
+                        Task { await watchlist.setWatched(entry.title, watched: true) }
+                    }
                 } label: {
                     // Le verre ajoute environ 6 pt de chaque côté (34 pt mesurés pour une ligne
                     // de 22) : 32 + 12 = 44 × 44, la cible minimale d'Apple.

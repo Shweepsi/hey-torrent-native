@@ -145,7 +145,7 @@ class PublicScreenshots {
     @Test
     fun ficheDefilee() = Screenshots.capture(rule, "06c-fiche-defilee", act = { scrollDown() }) { DetailScene() }
 
-    // Titre pas encore dans la watchlist : le bouton principal « Ajouter à ma watchlist ».
+    // Titre pas encore dans la watchlist : « Vu » et le bouton principal « Watchlist ».
     @Test
     fun ficheAAjouter() = Screenshots.capture(rule, "06d-fiche-a-ajouter") { DetailScene(entries = emptyList()) }
 

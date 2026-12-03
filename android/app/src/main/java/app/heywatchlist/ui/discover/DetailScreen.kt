@@ -72,6 +72,7 @@ import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.Video
 import app.heywatchlist.core.WatchOptions
 import app.heywatchlist.core.WatchProvider
+import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.components.BottomFade
 import app.heywatchlist.ui.components.BottomFadeHeight
 import app.heywatchlist.ui.components.ErrorPanel
@@ -96,6 +97,7 @@ import app.heywatchlist.ui.components.pressScale
 import app.heywatchlist.ui.components.rememberPress
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.theme.HeyTheme
+import app.heywatchlist.ui.watchlist.DetailStatePill
 import app.heywatchlist.ui.watchlist.WatchlistPanel
 import app.heywatchlist.ui.watchlist.WatchlistUiState
 import app.heywatchlist.ui.watchlist.WatchlistViewModel
@@ -281,6 +283,7 @@ private fun DetailList(
                 posterUrl = state.posterUrl(),
                 backdropUrl = state.backdropUrl(),
                 loading = state is DetailUiState.Loading,
+                entry = watchlist.entryFor(state.preview.kind, state.preview.id),
                 // Lu au dessin seulement : le défilement ne recompose pas l'en-tête.
                 scrollOffset = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
             )
@@ -301,11 +304,10 @@ private fun DetailList(
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
                 plexLink = (state as? DetailUiState.Loaded)?.plexLink,
-                // Pendant le chargement, la rangée de boutons garde sa place (bande-annonce attendue).
+                // Pendant le chargement, la rangée de la bande-annonce garde sa place.
                 loading = state is DetailUiState.Loading,
-                plexMode = watchlist.plexMode,
                 onSetWatched = onSetWatched,
-                // La bande-annonce se range avec l'ajout (à sa gauche), ou sous l'état de la demande.
+                // La bande-annonce et Plex se rangent sous les bascules.
                 trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
                     { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }
                 },
@@ -425,6 +427,7 @@ private fun DetailHeader(
     posterUrl: String?,
     backdropUrl: String?,
     loading: Boolean,
+    entry: WatchlistEntry?,
     scrollOffset: () -> Int,
 ) {
     val colors = HeyTheme.colors
@@ -498,6 +501,7 @@ private fun DetailHeader(
                             color = colors.onBackgroundMuted,
                         )
                     }
+                    DetailStatePill(entry = entry, onPlex = title.onPlex)
                 }
             }
         }

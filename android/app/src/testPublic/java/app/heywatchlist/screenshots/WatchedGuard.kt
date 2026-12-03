@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.core.RequestState
@@ -30,6 +32,7 @@ import app.heywatchlist.ui.discover.ShelfState
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistContent
 import app.heywatchlist.ui.watchlist.WatchlistUiState
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +78,7 @@ class WatchedGuard {
                 onRemoveFromWatchlist = {},
             )
         }
-        rule.onAllNodesWithText("Marquer comme vu").assertCountEquals(1)
+        rule.onAllNodesWithText("Vu").assertCountEquals(1)
     }
 
     @Test
@@ -96,28 +99,37 @@ class WatchedGuard {
         rule.onAllNodes(hasContentDescription("Marquer « ${seen.title} » comme vu")).assertCountEquals(0)
     }
 
-    // Une demande qui attend (demandée ou en cours) n'a pas « Vu » : cela la retirerait
-    // sans prévenir (audit de simplicité, 2026-12-02). Arrivée ou refusée, si.
+    // Une demande qui attend (demandée ou en cours) se marque « Vu » après confirmation :
+    // cela la retire (décision du propriétaire, 2026-12-03). Chaque titre à voir a « Vu ».
     @Test
-    fun aPendingRequestCannotBeMarkedWatched() {
+    fun aPendingRequestIsMarkedWatchedAfterConfirmation() {
         val entries = SampleData.watchlist
+        var marked = 0
         show {
             WatchlistContent(
                 state = WatchlistUiState(entries = entries, loaded = true, plexMode = true),
                 onRefresh = {},
                 onOpenTitle = {},
+                onMarkWatched = { marked++ },
             )
         }
-        val pending = setOf(RequestState.Requested, RequestState.InProgress)
         entries.forEach { entry ->
             rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(entry.title))
-            val expected = if (entry.state in pending) 0 else 1
-            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(expected)
+            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(1)
         }
+        val requested = entries.first { it.state == RequestState.Requested }
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(requested.title))
+        rule.onNode(hasContentDescription("Marquer «\u00A0${requested.title}\u00A0» comme vu")).performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Marquer comme vu ?").assertCountEquals(1)
+        assertEquals("rien avant la confirmation", 0, marked)
+        rule.onNodeWithText("Marquer comme vu").performClick()
+        rule.waitForIdle()
+        assertEquals(1, marked)
     }
 
     @Test
-    fun aRequestedTitlePageHasNoWatchedButton() {
+    fun aRequestedTitlePageAsksBeforeMarkingWatched() {
         val detail = SampleData.seriesDetail
         val requested = SampleData.watchlist.first { it.state == RequestState.Requested }
             .copy(kind = detail.summary.kind, id = detail.summary.id, title = detail.summary.title)
@@ -134,8 +146,10 @@ class WatchedGuard {
                 onRemoveFromWatchlist = {},
             )
         }
-        rule.onAllNodesWithText("Dans ma watchlist").assertCountEquals(1)
-        rule.onAllNodesWithText("Marquer comme vu").assertCountEquals(0)
+        rule.onAllNodesWithText("Demandé").assertCountEquals(1)
+        rule.onNodeWithText("Vu").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Marquer comme vu ?").assertCountEquals(1)
     }
 
     @Test
