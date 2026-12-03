@@ -5,6 +5,28 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.30.1] - 2026-12-03
+
+Retours du propriétaire sur la v0.30.0.
+
+### Corrigé
+
+- **« Vu » ne met plus le titre dans la watchlist** (iPhone et Android) : une
+  seule bascule allumée au plus. Un titre vu laisse « Watchlist » éteinte ;
+  l'allumer le remet à voir. Éteindre « Vu » retire la marque (le titre quitte
+  la watchlist), sans question.
+- **Plus de clignotement des bascules** : pendant un envoi, elles ne grisent
+  plus ; un appui est simplement ignoré.
+- **Fond de la fiche ouverte depuis la Watchlist** : plus de pictogramme puis
+  d'image ; le fond apparaît une fois l'image arrivée.
+
+### Modifié
+
+- **Bande-annonce et « Regarder sur Plex »** rejoignent « Où regarder », côte à
+  côte en haut de la section (iPhone et Android) ; la section existe aussi en
+  mode Plex quand il y a l'un des deux. Fini le bloc de quatre boutons.
+- iPhone : captures de revue (`revue-*`) en plus des captures des stores.
+
 ## [0.30.0] - 2026-12-03
 
 Zone d'actions de la fiche refaite (proposition B « Deux bascules », choisie

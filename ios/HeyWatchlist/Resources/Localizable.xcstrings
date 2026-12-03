@@ -1825,18 +1825,6 @@
         }
       }
     },
-    "watchlist.remove.confirm.watchedMessage" : {
-      "comment" : "Confirmation de retrait d’un titre déjà vu.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le titre quitte aussi vos Déjà vus."
-          }
-        }
-      }
-    },
     "watchlist.removeRequest.confirm.action" : {
       "comment" : "Bouton de la confirmation de retrait d’une demande.",
       "extractionState" : "manual",
@@ -2048,7 +2036,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remet le titre à voir."
+            "value" : "Retire la marque « Vu »."
           }
         }
       }
@@ -2072,7 +2060,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute le titre à votre watchlist."
+            "value" : "Ajoute le titre à voir dans votre watchlist."
           }
         }
       }

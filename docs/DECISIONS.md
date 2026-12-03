@@ -653,6 +653,14 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
   des résultats, visible dès qu'une phrase est saisie ; iOS masque la barre de
   navigation pendant la recherche, l'ancien bouton « IA » y était hors d'atteinte.
 
+### Retours du 2026-12-03 (v0.30.1)
+
+- **Une bascule allumée au plus** : « Vu » n'allume pas « Watchlist ». Rien, à
+  voir (« Watchlist »), vu (« Vu »). « Watchlist » sur un titre vu le remet à
+  voir ; éteindre « Vu » retire le titre (remplace « Vu » éteint = remis à voir).
+- **Bande-annonce et « Regarder sur Plex »** : dans « Où regarder », sur les deux
+  apps (remplace « sur l'image » sur iPhone et « sous les bascules » sur Android).
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

@@ -1,6 +1,7 @@
 package app.heywatchlist.ui.discover
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -66,6 +67,7 @@ import app.heywatchlist.R
 import app.heywatchlist.core.CastMember
 import app.heywatchlist.core.Episode
 import app.heywatchlist.core.MediaKind
+import app.heywatchlist.core.PlexLinks
 import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
@@ -303,14 +305,7 @@ private fun DetailList(
                 onAdd = onAddToWatchlist,
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
-                plexLink = (state as? DetailUiState.Loaded)?.plexLink,
-                // Pendant le chargement, la rangée de la bande-annonce garde sa place.
-                loading = state is DetailUiState.Loading,
                 onSetWatched = onSetWatched,
-                // La bande-annonce et Plex se rangent sous les bascules.
-                trailer = (state as? DetailUiState.Loaded)?.detail?.trailer?.let { video ->
-                    { compact, buttonModifier -> TrailerButton(video, compact, buttonModifier) }
-                },
             )
         }
         when (state) {
@@ -335,9 +330,12 @@ private fun LazyListScope.loadedSections(
         item(key = "stale") { StaleBanner(Modifier.screenPadding().padding(top = SectionGap)) }
     }
     item(key = "overview") { OverviewSection(detail, Modifier.padding(top = SectionGap)) }
-    // Compte libre seulement : un compte en mode Plex n'a pas la section (le cœur ne la donne pas).
-    detail.watch?.let { watch ->
-        item(key = "watch") { WatchSection(watch, Modifier.padding(top = SectionGap)) }
+    // Plateformes : compte libre seulement (le cœur ne les donne pas en mode Plex).
+    val plexLink = state.plexLink.takeIf { detail.summary.onPlex }
+    if (detail.watch != null || detail.trailer != null || plexLink != null) {
+        item(key = "watch") {
+            WatchSection(detail.watch, detail.trailer, plexLink, Modifier.padding(top = SectionGap))
+        }
     }
 
     val seasons = detail.seasons.distinctBy { it.number }
@@ -446,21 +444,25 @@ private fun DetailHeader(
                     // Hauteur gardée pendant le chargement : la fiche peut apporter le fond qui manquait à la liste.
                     .height(if (backdropUrl != null || loading) BackdropHeight else BackdropHeightWithoutImage),
             ) {
-                HeyPoster(
-                    url = backdropUrl,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            translationY = scrollOffset() * PARALLAX
-                            // Rendu à part pour que le masque ne touche que l'image.
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(brush = BackdropMask, blendMode = BlendMode.DstIn)
-                        },
-                    shape = RectangleShape,
-                )
+                // Sans adresse (fiche ouverte depuis la Watchlist, qui n'a que l'affiche), rien :
+                // un pictogramme puis l'image clignotait.
+                if (backdropUrl != null) {
+                    HeyPoster(
+                        url = backdropUrl,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationY = scrollOffset() * PARALLAX
+                                // Rendu à part pour que le masque ne touche que l'image.
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(brush = BackdropMask, blendMode = BlendMode.DstIn)
+                            },
+                        shape = RectangleShape,
+                    )
+                }
                 // Voile du haut seulement, sous la barre d'état et la barre flottante. Rien en
                 // bas : un voile qui s'arrêtait au bord du fond y dessinait une ligne nette.
                 Box(
@@ -547,6 +549,43 @@ private fun DetailUiState.posterUrl(): String? = artwork.posterUrl ?: preview.po
 
 private fun DetailUiState.backdropUrl(): String? = artwork.backdropUrl ?: preview.backdropUrl
 
+/**
+ * Ouvre le titre dans l'app Plex (lien `plex:`, adressé à l'app Plex) ; sans
+ * l'app, ou si elle refuse le lien, Plex dans le navigateur.
+ */
+@Composable
+private fun OpenInPlexButton(link: PlexLinks, compact: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val unavailable = stringResource(R.string.settings_privacy_unavailable)
+    HeyButton(
+        text = stringResource(R.string.detail_open_in_plex),
+        icon = HeyIcons.Play,
+        kind = HeyButtonKind.Secondary,
+        compact = compact,
+        modifier = modifier,
+        onClick = {
+            val inApp = link.app?.let { app ->
+                Intent(Intent.ACTION_VIEW, Uri.parse(app)).setPackage(PLEX_PACKAGE)
+            }
+            val opened = inApp != null && context.tryStart(inApp)
+            if (!opened && !context.tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(link.web)))) {
+                Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
+}
+
+/** Lance [intent] ; faux si aucune app ne le prend. */
+private fun Context.tryStart(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+/** Paquet de l'app Plex pour Android. */
+private const val PLEX_PACKAGE = "com.plexapp.android"
+
 @Composable
 private fun TrailerButton(video: Video, compact: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -599,13 +638,23 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
 }
 
 /**
- * « Où regarder » en France : abonnement, gratuit, location ou achat. Simple
+ * « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte, à
+ * parts égales (seul, un bouton prend la largeur), puis, pour un compte libre,
+ * les plateformes en France : abonnement, gratuit, location ou achat. Simple
  * affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
  */
 @Composable
-private fun WatchSection(watch: WatchOptions, modifier: Modifier = Modifier) {
+private fun WatchSection(watch: WatchOptions?, trailer: Video?, plexLink: PlexLinks?, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle(text = stringResource(R.string.detail_watch_title), modifier = Modifier.screenPadding())
+        if (trailer != null || plexLink != null) {
+            Row(modifier = Modifier.screenPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val both = trailer != null && plexLink != null
+                plexLink?.let { OpenInPlexButton(it, compact = both, modifier = Modifier.weight(1f)) }
+                trailer?.let { TrailerButton(it, compact = both, modifier = Modifier.weight(1f)) }
+            }
+        }
+        if (watch == null) return@Column
         if (watch.isEmpty) {
             HeyText(
                 text = stringResource(R.string.detail_watch_none),

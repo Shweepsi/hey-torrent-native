@@ -12,6 +12,9 @@ import XCTest
 /// watchlist vide, donc aucun état de demande. Sans barre d'état : seule la fenêtre de l'app
 /// est dessinée.
 ///
+/// Les captures « revue-* » servent seulement à montrer l'app au propriétaire
+/// (états, Plex) : jamais sur les stores.
+///
 /// Lancées seulement par la CI iOS à la main (case « captures des stores »),
 /// qui fournit `STORE_CAPTURES_DIR` ; sinon ignorées.
 @MainActor
@@ -45,6 +48,55 @@ final class StoreScreenshotTests: XCTestCase {
         try await capture("store-3-recherche") { tabs }
     }
 
+    // MARK: Captures de revue (pas pour les stores)
+
+    // Fiche entière, pour voir les bascules et « Où regarder » d'un coup d'œil.
+    // Ces captures montrent des états et Plex : à ne pas publier sur les stores.
+
+    func testRevue1FicheLibre() async throws {
+        let catalog = await StoreData.catalog(watch: StoreData.offers)
+        try await capture("revue-1-fiche-libre", tall: true) { DetailScene(catalog: catalog, id: 1) }
+    }
+
+    func testRevue2FicheAVoir() async throws {
+        let catalog = await StoreData.catalog(watch: StoreData.offers)
+        try await capture("revue-2-fiche-a-voir") { DetailScene(catalog: catalog, id: 1, entry: StoreData.entry(1)) }
+    }
+
+    func testRevue3FicheVue() async throws {
+        let catalog = await StoreData.catalog(watch: StoreData.offers)
+        try await capture("revue-3-fiche-vue") {
+            DetailScene(catalog: catalog, id: 1, entry: StoreData.entry(1, watchedAt: Date(timeIntervalSince1970: 1_796_000_000)))
+        }
+    }
+
+    func testRevue4FichePlex() async throws {
+        let catalog = await StoreData.catalog(onPlex: true)
+        await catalog.set(plexLink: URL(string: "https://app.plex.tv/desktop"), for: TitleRef(kind: .movie, id: 4))
+        try await capture("revue-4-fiche-plex-sur-plex", tall: true) { DetailScene(catalog: catalog, id: 4, onPlex: true, plexMode: true) }
+    }
+
+    func testRevue5FicheDemandee() async throws {
+        let catalog = await StoreData.catalog()
+        try await capture("revue-5-fiche-plex-demandee") {
+            DetailScene(catalog: catalog, id: 3, entry: StoreData.entry(3, state: .requested), plexMode: true)
+        }
+    }
+
+    func testRevue6RechercheIA() async throws {
+        let catalog = await StoreData.catalog()
+        let search = SearchModel(client: catalog, debounce: .zero)
+        search.query = StoreData.askPhrase
+        let tabs = StoreTabs(
+            account: AccountModel(client: StoreAccountClient()),
+            catalog: catalog,
+            watchlist: FakeWatchlistClient(),
+            tab: .search,
+            search: search
+        )
+        try await capture("revue-6-recherche-bouton-ia") { tabs }
+    }
+
     // MARK: Mise en scène
 
     /// `ask` : phrase envoyée à la recherche avec l'IA.
@@ -67,9 +119,14 @@ final class StoreScreenshotTests: XCTestCase {
     }
 
     /// Affiche `content` dans une fenêtre plein écran, laisse charger, puis capture.
-    private func capture<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) async throws {
+    /// `tall` : fenêtre deux fois plus haute que l'écran, pour toute une fiche.
+    private func capture<Content: View>(_ name: String, tall: Bool = false, @ViewBuilder _ content: () -> Content) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
+        if tall {
+            let screen = scene.screen.bounds
+            window.frame = CGRect(x: 0, y: 0, width: screen.width, height: screen.height * 2)
+        }
         window.overrideUserInterfaceStyle = .dark
         window.rootViewController = UIHostingController(rootView: ZStack {
             HeyBackground()
@@ -110,18 +167,33 @@ private struct StoreTabs: View {
     }
 }
 
-/// Fiche d'une série pas encore demandée, comme ouverte depuis Découvrir.
+/// Fiche d'un titre, comme ouverte depuis Découvrir : par défaut la série 3,
+/// pas encore ajoutée. `entry` : sa ligne de watchlist.
 private struct DetailScene: View {
     let catalog: FakeCatalogClient
+    var id = 3
+    var entry: WatchlistEntry?
+    var onPlex = false
+    var plexMode = false
 
     @Namespace private var zoom
-    @State private var watchlist = WatchlistModel(client: FakeWatchlistClient())
+    @State private var watchlist: WatchlistModel?
 
     var body: some View {
-        NavigationStack {
-            TitleDetailView(route: TitleRoute(StoreData.title(3), in: "store"), client: catalog, zoom: zoom)
+        if let watchlist {
+            NavigationStack {
+                TitleDetailView(route: TitleRoute(StoreData.title(id, onPlex: onPlex), in: "store"), client: catalog, zoom: zoom)
+            }
+            .environment(watchlist)
+        } else {
+            Color.clear.task {
+                let client = FakeWatchlistClient()
+                await client.set(stored: entry.map { [$0] } ?? [])
+                let model = WatchlistModel(client: client, plexMode: plexMode)
+                await model.open()
+                watchlist = model
+            }
         }
-        .environment(watchlist)
     }
 }
 
@@ -153,10 +225,10 @@ private enum StoreData {
 
     static func image(_ name: String) -> URL? { URL(string: "https://store.invalid/\(name).jpg") }
 
-    static func title(_ id: Int) -> Title {
+    static func title(_ id: Int, onPlex: Bool = false) -> Title {
         let index = (id - 1) % entries.count
         let entry = entries[index]
-        return Title(
+        var title = Title(
             ref: TitleRef(kind: entry.kind, id: id),
             name: entry.name,
             year: entry.year,
@@ -166,7 +238,25 @@ private enum StoreData {
             rating: entry.rating,
             voteCount: 4_000 + id * 731
         )
+        title.onPlex = onPlex
+        return title
     }
+
+    /// Ligne de watchlist du titre `id` (captures de revue).
+    static func entry(_ id: Int, state: RequestState? = nil, watchedAt: Date? = nil) -> WatchlistEntry {
+        let shown = title(id)
+        return WatchlistEntry(
+            ref: shown.ref, name: shown.name, year: shown.year, posterURL: shown.posterURL,
+            seasons: nil, addedAt: Date(timeIntervalSince1970: 1_795_000_000),
+            state: state, refusalReason: nil, pending: false, watchedAt: watchedAt
+        )
+    }
+
+    /// Plateformes inventées (captures de revue).
+    static let offers = WatchOffers(
+        subscription: [WatchPlatform(id: 1, name: "Ciné Plus", logoURL: nil), WatchPlatform(id: 2, name: "Streamo", logoURL: nil)],
+        rentOrBuy: [WatchPlatform(id: 10, name: "Vidéo à la carte", logoURL: nil)]
+    )
 
     /// Recherche avec l'IA : la phrase et les titres proposés.
     static let askPhrase = "Un film ou une série qui fait réfléchir"
@@ -182,10 +272,10 @@ private enum StoreData {
     ]
 
     /// Fiche d'un titre ; sans distribution : aucune photo de personne réelle.
-    static func sheet(_ ref: TitleRef) -> TitleSheet {
+    static func sheet(_ ref: TitleRef, watch: WatchOffers? = nil, onPlex: Bool = false) -> TitleSheet {
         let series = ref.kind == .series
-        return TitleSheet(
-            title: title(ref.id),
+        var sheet = TitleSheet(
+            title: title(ref.id, onPlex: onPlex),
             tagline: nil,
             genres: [TitleGenre(id: 18, name: "Drame"), TitleGenre(id: 10765, name: "Science-Fiction & Fantastique"), TitleGenre(id: 10759, name: "Action & Aventure")],
             runtimeMinutes: 55,
@@ -198,9 +288,11 @@ private enum StoreData {
             similar: list(from: 4, count: 6).items,
             stale: false
         )
+        sheet.watch = watch
+        return sheet
     }
 
-    static func catalog() async -> FakeCatalogClient {
+    static func catalog(watch: WatchOffers? = nil, onPlex: Bool = false) async -> FakeCatalogClient {
         let client = FakeCatalogClient()
         await client.set(shelf: { shelf, _ in
             list(from: (DiscoverShelf.allCases.firstIndex(of: shelf) ?? 0) * 3 + 1)
@@ -220,7 +312,7 @@ private enum StoreData {
             TitleList(items: askResults.map(title), totalPages: 1, stale: false)
         })
         await client.set(search: { _, _ in list(from: 4, count: 12) })
-        await client.set(sheet: { ref in sheet(ref) })
+        await client.set(sheet: { ref in sheet(ref, watch: watch, onPlex: onPlex) })
         return client
     }
 }
