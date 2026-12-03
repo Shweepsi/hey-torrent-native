@@ -52,7 +52,7 @@ fun HeySearchField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HeyIcon(icon = HeyIcons.Search, contentDescription = null, tint = colors.onBackgroundMuted, iconSize = 22.dp)
+            HeyIcon(icon = HeyIcons.Search, contentDescription = null, tint = colors.onBackgroundMuted, iconSize = 20.dp)
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -108,7 +108,7 @@ fun HeySearchEntry(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HeyIcon(icon = HeyIcons.Search, contentDescription = null, tint = colors.onBackgroundMuted, iconSize = 22.dp)
+            HeyIcon(icon = HeyIcons.Search, contentDescription = null, tint = colors.onBackgroundMuted, iconSize = 20.dp)
             HeyText(text = text, color = colors.onBackgroundMuted, maxLines = 1)
         }
     }

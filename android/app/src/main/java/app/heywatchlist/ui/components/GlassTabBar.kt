@@ -91,7 +91,7 @@ fun GlassTabBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     ) {
-                        HeyIcon(icon = tab.icon, contentDescription = null, tint = tint, iconSize = 22.dp)
+                        HeyIcon(icon = tab.icon, contentDescription = null, tint = tint, iconSize = 24.dp)
                         HeyText(
                             text = tab.label,
                             style = HeyTheme.typography.caption,

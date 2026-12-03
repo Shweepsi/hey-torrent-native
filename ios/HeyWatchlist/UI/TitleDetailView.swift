@@ -192,7 +192,7 @@ struct TitleDetailView: View {
                 // « Sur Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
                 if let plexLink {
                     Link(destination: plexLink) {
-                        Label("detail.openInPlex", systemImage: "play.rectangle.fill")
+                        Label("detail.openInPlex", systemImage: "play.fill")
                     }
                     .buttonStyle(.glass)
                     .controlSize(.large)

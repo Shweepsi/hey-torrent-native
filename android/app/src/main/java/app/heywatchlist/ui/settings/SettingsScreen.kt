@@ -252,7 +252,7 @@ private fun ProfileBadge(name: String?) {
     ) {
         val initial = name?.trim()?.take(1)?.uppercase()
         if (initial.isNullOrEmpty()) {
-            HeyIcon(icon = HeyIcons.Person, contentDescription = null, tint = Color.White, iconSize = 28.dp)
+            HeyIcon(icon = HeyIcons.Person, contentDescription = null, tint = Color.White, iconSize = 32.dp)
         } else {
             HeyText(text = initial, style = HeyTheme.typography.headline, color = Color.White)
         }

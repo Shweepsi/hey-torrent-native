@@ -144,7 +144,7 @@ private fun WatchlistList(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            HeyIcon(icon = HeyIcons.Bookmark, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 36.dp)
+                            HeyIcon(icon = HeyIcons.Bookmark, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 32.dp)
                             HeyText(
                                 text = stringResource(if (state.plexMode) R.string.watchlist_empty else R.string.watchlist_empty_personal),
                                 color = HeyTheme.colors.onBackgroundMuted,

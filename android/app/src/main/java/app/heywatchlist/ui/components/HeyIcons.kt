@@ -3,6 +3,7 @@ package app.heywatchlist.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -11,6 +12,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.VectorGroup
+import androidx.compose.ui.graphics.vector.VectorNode
+import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,7 +22,8 @@ import app.heywatchlist.ui.theme.HeyTheme
 
 /**
  * Icônes dessinées à la main (pas de bibliothèque d'icônes), sur une grille de
- * 24 × 24. Les contours sont noirs : [HeyIcon] les teinte.
+ * 24 × 24. Les contours sont noirs : [HeyIcon] les teinte, et règle leur trait
+ * à [ICON_STROKE] quelle que soit la taille.
  */
 object HeyIcons {
     val Search: ImageVector by lazy {
@@ -363,8 +368,19 @@ object HeyIcons {
 }
 
 /**
+ * Trait de toutes les icônes à contour, à l'écran, quelle que soit leur taille
+ * (`docs/DESIGN.md`, « Finition ») : sans cela, il allait de 1 dp (icône de 12)
+ * à 3 dp (icône de 36).
+ */
+val ICON_STROKE = 1.75.dp
+
+/**
  * Une icône de [HeyIcons], teintée. [contentDescription] vaut `null` quand le
  * texte voisin dit déjà la même chose.
+ *
+ * Tailles de l'app, cinq en tout : 12 (pastilles), 16 (lignes d'état),
+ * 20 (boutons, champ de recherche), 24 (onglets, boutons ronds) et 32 (image
+ * absente, état vide, avatar).
  */
 @Composable
 fun HeyIcon(
@@ -374,10 +390,68 @@ fun HeyIcon(
     tint: Color = HeyTheme.colors.onBackground,
     iconSize: Dp = 24.dp,
 ) {
+    val drawn = remember(icon, iconSize) { icon.withStrokeAt(iconSize) }
     Image(
-        imageVector = icon,
+        imageVector = drawn,
         contentDescription = contentDescription,
         modifier = modifier.size(iconSize),
         colorFilter = ColorFilter.tint(tint),
     )
+}
+
+/**
+ * La même icône, son trait recalculé pour mesurer [ICON_STROKE] une fois dessinée
+ * en [size] : le trait d'un vecteur suit sa grille, donc la taille d'affichage.
+ * Les formes pleines ne changent pas.
+ */
+internal fun ImageVector.withStrokeAt(size: Dp): ImageVector {
+    val width = ICON_STROKE.value * viewportWidth / size.value
+    val builder = ImageVector.Builder(
+        name = name,
+        defaultWidth = defaultWidth,
+        defaultHeight = defaultHeight,
+        viewportWidth = viewportWidth,
+        viewportHeight = viewportHeight,
+        tintColor = tintColor,
+        tintBlendMode = tintBlendMode,
+        autoMirror = autoMirror,
+    )
+    root.forEach { builder.copy(it, width) }
+    return builder.build()
+}
+
+private fun ImageVector.Builder.copy(node: VectorNode, strokeWidth: Float) {
+    when (node) {
+        is VectorPath -> addPath(
+            pathData = node.pathData,
+            pathFillType = node.pathFillType,
+            name = node.name,
+            fill = node.fill,
+            fillAlpha = node.fillAlpha,
+            stroke = node.stroke,
+            strokeAlpha = node.strokeAlpha,
+            strokeLineWidth = if (node.stroke != null) strokeWidth else node.strokeLineWidth,
+            strokeLineCap = node.strokeLineCap,
+            strokeLineJoin = node.strokeLineJoin,
+            strokeLineMiter = node.strokeLineMiter,
+            trimPathStart = node.trimPathStart,
+            trimPathEnd = node.trimPathEnd,
+            trimPathOffset = node.trimPathOffset,
+        )
+        is VectorGroup -> {
+            addGroup(
+                name = node.name,
+                rotate = node.rotation,
+                pivotX = node.pivotX,
+                pivotY = node.pivotY,
+                scaleX = node.scaleX,
+                scaleY = node.scaleY,
+                translationX = node.translationX,
+                translationY = node.translationY,
+                clipPathData = node.clipPathData,
+            )
+            node.forEach { copy(it, strokeWidth) }
+            clearGroup()
+        }
+    }
 }

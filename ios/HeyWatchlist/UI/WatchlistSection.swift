@@ -87,7 +87,7 @@ struct WatchlistSection: View {
         Label {
             Text("detail.onPlex").font(.headline)
         } icon: {
-            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(HeyTheme.success)
+            Image(systemName: "play.fill").font(.title2).foregroundStyle(HeyTheme.success)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
