@@ -93,7 +93,7 @@ fun AppRoot(
                                 ) { it / ENTRANCE_SLIDE }
                             ) togetherWith fadeOut(tween(durationMillis = 200))
                     } else if (animations) {
-                        fadeIn(tween(durationMillis = 320)) togetherWith fadeOut(tween(durationMillis = 200))
+                        fadeIn(tween(durationMillis = 300)) togetherWith fadeOut(tween(durationMillis = 200))
                     } else {
                         EnterTransition.None togetherWith ExitTransition.None
                     }
@@ -113,7 +113,7 @@ fun AppRoot(
 }
 
 private const val MAIN_SCREEN = 3
-private const val ENTRANCE_MILLIS = 520
+private const val ENTRANCE_MILLIS = 500
 private const val ENTRANCE_SCALE = 0.96f
 private const val ENTRANCE_SLIDE = 20
 

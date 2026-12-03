@@ -33,7 +33,7 @@ fun HeyStatusLine(text: String, kind: StatusKind, modifier: Modifier = Modifier)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        HeyIcon(icon = icon, contentDescription = null, tint = tint, iconSize = 18.dp, modifier = Modifier.padding(top = 1.dp))
+        HeyIcon(icon = icon, contentDescription = null, tint = tint, iconSize = 16.dp, modifier = Modifier.padding(top = 1.dp))
         HeyText(text = text, style = HeyTheme.typography.label, color = tint)
     }
 }

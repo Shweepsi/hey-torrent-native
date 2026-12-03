@@ -482,7 +482,7 @@ private fun ChoiceRow(label: String, checked: Boolean, onToggle: () -> Unit) {
                 .border(1.dp, if (checked) colors.primary else colors.glassBorder, HeyTheme.shapes.button),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.onPrimary, iconSize = 18.dp)
+            if (checked) HeyIcon(icon = HeyIcons.Check, contentDescription = null, tint = colors.onPrimary, iconSize = 16.dp)
         }
         HeyText(text = label, modifier = Modifier.weight(1f))
     }

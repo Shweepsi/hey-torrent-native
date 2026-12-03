@@ -26,9 +26,10 @@ struct NotificationsCard: View {
                 Button {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 } label: {
-                    Text("settings.push.openSettings").frame(maxWidth: .infinity, minHeight: 34)
+                    Text("settings.push.openSettings").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .controlSize(.large)
             case .notAsked?:
                 Button {
                     Task {
@@ -36,14 +37,15 @@ struct NotificationsCard: View {
                         status = await PushCenter.shared.status()
                     }
                 } label: {
-                    Text("settings.push.enable").frame(maxWidth: .infinity, minHeight: 34)
+                    Text("settings.push.enable").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .controlSize(.large)
             case .allowed?, nil:
                 EmptyView()
             }
         }
-        .padding(24)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
         .task(id: scenePhase) { status = await PushCenter.shared.status() }

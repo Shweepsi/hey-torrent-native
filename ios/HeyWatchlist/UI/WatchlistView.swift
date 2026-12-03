@@ -36,7 +36,12 @@ struct WatchlistView: View {
     @ViewBuilder
     private var content: some View {
         if !watchlist.loaded {
-            ProgressView().frame(maxWidth: .infinity).padding(32)
+            // Lignes squelettes aux mesures des vraies : rien ne saute à l'arrivée des titres.
+            VStack(spacing: 12) {
+                ForEach(0..<3, id: \.self) { _ in WatchlistRowSkeleton() }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("common.loading"))
         } else if watchlist.entries.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "bookmark")
@@ -47,7 +52,7 @@ struct WatchlistView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(24)
+            .padding(20)
             .frame(maxWidth: .infinity)
             .glassEffect(.regular, in: .rect(cornerRadius: 28))
         } else {
@@ -82,9 +87,11 @@ struct WatchlistView: View {
                 Button {
                     Task { await watchlist.setWatched(entry.title, watched: true) }
                 } label: {
+                    // Le verre ajoute environ 6 pt de chaque côté (34 pt mesurés pour une ligne
+                    // de 22) : 32 + 12 = 44 × 44, la cible minimale d'Apple.
                     Image(systemName: "eye")
                         .font(.body.weight(.semibold))
-                        .frame(width: 30, height: 30)
+                        .frame(width: 32, height: 32)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
@@ -93,6 +100,25 @@ struct WatchlistView: View {
                 .accessibilityLabel(Text("watchlist.markWatched.title \(entry.name)"))
             }
         }
+    }
+}
+
+/// Ligne en attente de contenu, aux mesures de `WatchlistRow` (même carte, même vignette).
+private struct WatchlistRowSkeleton: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            // Coin de la vignette : celui de la carte (20) moins la marge (10).
+            SkeletonBlock(cornerRadius: 10)
+                .frame(width: 64, height: 96)
+            VStack(alignment: .leading, spacing: 10) {
+                SkeletonBlock(cornerRadius: 5).frame(height: 14).padding(.trailing, 60)
+                SkeletonBlock(cornerRadius: 5).frame(width: 96, height: 12)
+                SkeletonBlock(cornerRadius: 11).frame(width: 88, height: 22)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HeyTheme.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

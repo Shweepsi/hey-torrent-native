@@ -80,7 +80,7 @@ struct StatePill: View {
         return Label {
             text.lineLimit(2)
         } icon: {
-            Image(systemName: entry.stateSymbol).font(.caption2.weight(.bold))
+            Image(systemName: entry.stateSymbol).font(.caption.weight(.bold))
         }
         .labelStyle(StatePillLabelStyle())
         .font(.caption.weight(.semibold))

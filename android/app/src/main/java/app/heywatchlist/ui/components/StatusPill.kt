@@ -50,7 +50,7 @@ fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, ic
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) HeyIcon(icon = icon, contentDescription = null, tint = color, iconSize = 14.dp)
+        if (icon != null) HeyIcon(icon = icon, contentDescription = null, tint = color, iconSize = 12.dp)
         if (aiMark) AiMark(size = 12.sp, color = color)
         HeyText(text = text, style = HeyTheme.typography.caption, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }

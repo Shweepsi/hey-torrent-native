@@ -1,12 +1,14 @@
 package app.heywatchlist.ui.theme
 
 import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -15,6 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.heywatchlist.ui.components.PressVeil
+import app.heywatchlist.ui.components.rememberAnimationsEnabled
 
 /**
  * Jetons de couleur d'HeyWatchlist. Le thème sombre est la référence ; le
@@ -188,6 +192,8 @@ private val LocalHeyColors = staticCompositionLocalOf { DarkColors }
 private val LocalHeyTypography = staticCompositionLocalOf { DefaultTypography }
 private val LocalHeyShapes = staticCompositionLocalOf { DefaultShapes }
 
+private const val PRESS_VEIL_ALPHA = 0.08f
+
 /** Accès aux jetons du thème courant : `HeyTheme.colors.primary`, etc. */
 object HeyTheme {
     val colors: HeyColors
@@ -220,10 +226,14 @@ fun HeyTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) DarkColors else LightColors
+    val animations = rememberAnimationsEnabled()
+    // Appui : le voile léger des boutons (8 %) partout, au lieu du voile noir de Compose.
+    val press = remember(colors, animations) { PressVeil(colors.onBackground.copy(alpha = PRESS_VEIL_ALPHA), animations) }
     CompositionLocalProvider(
         LocalHeyColors provides colors,
         LocalHeyTypography provides DefaultTypography,
         LocalHeyShapes provides DefaultShapes,
+        LocalIndication provides press,
         content = content,
     )
 }

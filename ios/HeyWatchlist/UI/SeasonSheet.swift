@@ -65,7 +65,7 @@ private struct EpisodeRow: View {
         HStack(alignment: .top, spacing: 12) {
             RemoteImage(url: episode.stillURL, fallbackSymbol: "tv")
                 .frame(width: 128, height: 72)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .imageEdge(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "\(episode.number). \(episode.name)")

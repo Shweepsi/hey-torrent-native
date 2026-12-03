@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,13 +44,20 @@ fun AiMark(modifier: Modifier = Modifier, size: TextUnit = 16.sp, color: Color =
  */
 @Composable
 fun AiButton(contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, breathing: Boolean = false) {
+    val press = rememberPress()
     GlassSurface(
         // Le découpage précède le toucher : le retour visuel suit le rond, pas le carré.
         modifier = modifier
+            .pressScale(press)
             .size(48.dp)
             .clip(CircleShape)
             .semantics { this.contentDescription = contentDescription }
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = press.interaction,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         shape = CircleShape,
     ) {
         AiMark(modifier = Modifier.align(Alignment.Center).breathing(breathing))

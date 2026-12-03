@@ -5,6 +5,48 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.29.0] - 2026-12-03
+
+Audit de finition visuelle (groupes A, B, E, F, G et H, choisis par le
+propriétaire après maquettes). Aucun écran ne change de disposition ; règles
+fixées dans `docs/DESIGN.md`, « Finition ».
+
+### Modifié
+
+- **Pastilles du carrousel** (Android et iPhone) : à 16 du coin au lieu de
+  12, comme la légende ; elles suivent l'arrondi de la carte.
+- **Filet des images** (Android et iPhone) : un filet de 1 dp/pt à
+  l'intérieur de toute image à bord, couleur des bordures du thème
+  (vignettes de la Watchlist et des résultats, saisons, épisodes,
+  distribution, logos, mur d'accueil, espace admin). Android : posé par
+  `HeyPoster` ; la grande affiche de la fiche perd son filet blanc fixe et
+  son ombre passe de 18 à 8 dp. iPhone : modificateur `imageEdge`.
+- **Boutons iPhone à 44 pt minimum** : les 22 boutons en verre en grande
+  taille d'Apple (50 pt, contre 34 pour « Bande-annonce » et environ 46 pour
+  les boutons à hauteur forcée), rond « Vu » de la Watchlist en 44 × 44 ; sous
+  « Continuer avec Apple » (accueil, suppression du compte), les boutons ont
+  désormais ses 50 pt.
+- **Icônes** : sur Android, trait constant de 1,75 dp quelle que soit la
+  taille (de 1 à 3 dp avant), cinq tailles au lieu de douze, triangle de la
+  pastille « Sur Plex » recalé sur l'horloge et l'œil ; sur iPhone, « Sur
+  Plex » a le même dessin partout.
+- **Appui (Android)** : un voile léger de 8 % sur tout ce qui se touche, au
+  lieu du voile noir de Compose ; pastilles, boutons ronds, carrousel,
+  saisons et résultats rétrécissent aussi un peu.
+- **Feuilles du bas (Android)** : elles montent en 300 ms et redescendent en
+  200 ms au lieu de disparaître d'un coup, aussi par « Annuler » et les
+  raccourcis de l'appui long.
+- **Watchlist qui charge** (Android et iPhone) : des lignes squelettes au lieu
+  de la roue. « Vu » Android grisé pendant l'envoi.
+- **Durées** (Android) : 150 ms (appui, onglet), 200 ms (images), 300 ms
+  (passages), 500 ms (arrivée dans l'app). Animations coupées dans
+  l'accessibilité : la loupe de Découvrir (Android) et le message d'erreur
+  de la Watchlist (iPhone) ne bougent plus.
+- **Échelles iPhone** : sept tailles de texte (titres de section, « Bonjour »
+  et accroches en 22, plus rien sous 12), marge d'écran de 20 (Recherche,
+  Genre, Réglages), cartes en verre de rayon 28 et marge 20, carte d'erreur
+  de rayon 20.
+
 ## [0.28.1] - 2026-12-02
 
 ### Modifié

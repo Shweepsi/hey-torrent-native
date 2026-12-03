@@ -143,6 +143,7 @@ struct TitleDetailView: View {
             // Place de la bande-annonce et de Plex, à la taille d'un bouton : le synopsis ne descend pas à leur arrivée.
             Button {} label: { Label("detail.trailer", systemImage: "play.fill") }
                 .buttonStyle(.glass)
+                .controlSize(.large)
                 .hidden()
                 .overlay { SkeletonBlock(cornerRadius: 22) }
                 .accessibilityHidden(true)
@@ -185,14 +186,16 @@ struct TitleDetailView: View {
                         Label("detail.trailer", systemImage: "play.fill")
                     }
                     .buttonStyle(.glass)
+                    .controlSize(.large)
                     .accessibilityHint(Text("detail.trailer.hint"))
                 }
                 // « Sur Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
                 if let plexLink {
                     Link(destination: plexLink) {
-                        Label("detail.openInPlex", systemImage: "play.rectangle.fill")
+                        Label("detail.openInPlex", systemImage: "play.fill")
                     }
                     .buttonStyle(.glass)
+                    .controlSize(.large)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,7 +266,7 @@ private struct SectionHeader: View {
 
     var body: some View {
         Text(key)
-            .font(.title3.bold())
+            .font(.title2.bold())
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -322,7 +325,7 @@ private struct PlatformBadge: View {
         VStack(spacing: 4) {
             RemoteImage(url: platform.logoURL, fallbackSymbol: "play.tv")
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .imageEdge(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
             // Deux lignes réservées : la rangée ne saute pas selon la longueur des noms.
             Text(verbatim: platform.name)
@@ -362,13 +365,13 @@ private struct CastCard: View {
         VStack(spacing: 6) {
             RemoteImage(url: person.profileURL, fallbackSymbol: "person.fill")
                 .frame(width: 76, height: 76)
-                .clipShape(Circle())
+                .imageEdge(Circle())
             // Nom puis rôle collés, place libre en bas : la rangée ne saute pas.
             ZStack(alignment: .top) {
                 VStack(spacing: 2) {
                     Text(verbatim: " ").font(.caption.weight(.semibold))
                         .lineLimit(2, reservesSpace: true)
-                    Text(verbatim: " ").font(.caption2)
+                    Text(verbatim: " ").font(.caption)
                         .lineLimit(2, reservesSpace: true)
                 }
                 .hidden()
@@ -379,7 +382,7 @@ private struct CastCard: View {
                         .multilineTextAlignment(.center)
                     if let character = person.character {
                         Text(verbatim: character)
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .multilineTextAlignment(.center)
@@ -416,7 +419,7 @@ private struct SeasonRow: View {
         HStack(spacing: 14) {
             RemoteImage(url: season.posterURL, fallbackSymbol: "tv")
                 .frame(width: 48, height: 72)
-                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+                .imageEdge(ConcentricRectangle(corners: .concentric, isUniform: true))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: season.name).font(.headline)

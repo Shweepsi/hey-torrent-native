@@ -2,7 +2,6 @@ package app.heywatchlist.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
 import app.heywatchlist.core.MediaKind
@@ -65,10 +65,7 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Box {
             HeyPoster(
                 url = title.posterUrl,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(POSTER_ASPECT_RATIO)
-                    .border(1.dp, HeyTheme.colors.glassBorder, HeyTheme.shapes.poster),
+                modifier = Modifier.fillMaxWidth().aspectRatio(POSTER_ASPECT_RATIO),
             )
             PosterBadges(title, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
         }
@@ -104,6 +101,10 @@ fun TitleCard(title: Title, onClick: () -> Unit, modifier: Modifier = Modifier, 
 
 private val LegendGap = 2.dp
 
+// Pastilles des affiches : marge de côté et écart entre l'icône et le texte.
+private val BadgePadding = 7.dp
+private val BadgeGap = 4.dp
+
 /** Raccourci de l'appui long sur une affiche. */
 enum class PosterShortcut(@StringRes val label: Int) {
     Add(R.string.watchlist_add),
@@ -137,7 +138,7 @@ val LocalPosterShortcuts = compositionLocalOf<PosterShortcuts?> { null }
 @Composable
 private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismiss: () -> Unit) {
     val shortcuts = LocalPosterShortcuts.current ?: return
-    HeySheet(title = title.title, onDismiss = onDismiss) {
+    HeySheet(title = title.title, onDismiss = onDismiss) { sheet ->
         HeyButton(
             text = stringResource(shortcut.label),
             onClick = {
@@ -145,7 +146,7 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
                     PosterShortcut.Add -> shortcuts.onAdd(title)
                     PosterShortcut.Remove -> shortcuts.onRemove(title)
                 }
-                onDismiss()
+                sheet.close()
             },
             kind = if (shortcut == PosterShortcut.Add) HeyButtonKind.Primary else HeyButtonKind.Danger,
             icon = if (shortcut == PosterShortcut.Add) HeyIcons.Plus else null,
@@ -153,7 +154,7 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
         )
         HeyButton(
             text = stringResource(R.string.poster_menu_cancel),
-            onClick = onDismiss,
+            onClick = { sheet.close() },
             kind = HeyButtonKind.Link,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -238,7 +239,7 @@ private fun PosterDot(icon: ImageVector, description: String, modifier: Modifier
         modifier = modifier.size(22.dp).clip(CircleShape).background(ScrimColor),
         contentAlignment = Alignment.Center,
     ) {
-        HeyIcon(icon = icon, contentDescription = description, tint = OnScrim, iconSize = 13.dp)
+        HeyIcon(icon = icon, contentDescription = description, tint = OnScrim, iconSize = 12.dp)
     }
 }
 
@@ -248,7 +249,15 @@ private fun PosterDot(icon: ImageVector, description: String, modifier: Modifier
  */
 @Composable
 fun OnPlexBadge(modifier: Modifier = Modifier) {
-    PosterBadge(icon = HeyIcons.Play, text = stringResource(R.string.badge_on_plex), modifier = modifier)
+    // Le triangle n'occupe que le milieu de sa grille (8 à 19 sur 24) : 2 dp de moins avant lui
+    // et 3 dp de moins après, il s'aligne sur l'horloge et l'œil des autres pastilles.
+    PosterBadge(
+        icon = HeyIcons.Play,
+        text = stringResource(R.string.badge_on_plex),
+        modifier = modifier,
+        start = BadgePadding - 2.dp,
+        gap = BadgeGap - 3.dp,
+    )
 }
 
 /** Pastille « Demandé », même style que « Sur Plex » : titre demandé, pas encore disponible. */
@@ -258,14 +267,20 @@ fun WaitingBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PosterBadge(icon: ImageVector, text: String, modifier: Modifier) {
+private fun PosterBadge(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier,
+    start: Dp = BadgePadding,
+    gap: Dp = BadgeGap,
+) {
     Row(
         modifier = modifier
             .clip(HeyTheme.shapes.pill)
             .background(ScrimColor)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(start = start, end = BadgePadding, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         HeyIcon(icon = icon, contentDescription = null, tint = OnScrim, iconSize = 12.dp)
         HeyText(text = text, style = HeyTheme.typography.caption, color = OnScrim, maxLines = 1)

@@ -34,6 +34,7 @@ import app.heywatchlist.ui.components.HeySheet
 import app.heywatchlist.ui.components.HeySpinner
 import app.heywatchlist.ui.components.HeyStatusLine
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.SheetCloser
 import app.heywatchlist.ui.components.StatusKind
 import app.heywatchlist.ui.components.glassEdge
 import app.heywatchlist.ui.components.pressScale
@@ -162,7 +163,7 @@ fun AdminDialog(
     title: String,
     onDismiss: () -> Unit,
     body: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(SheetCloser) -> Unit,
 ) {
     HeySheet(title = title, onDismiss = onDismiss, body = body, content = content)
 }

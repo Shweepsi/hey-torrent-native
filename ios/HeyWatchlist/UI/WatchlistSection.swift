@@ -87,7 +87,7 @@ struct WatchlistSection: View {
         Label {
             Text("detail.onPlex").font(.headline)
         } icon: {
-            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(HeyTheme.success)
+            Image(systemName: "play.fill").font(.title2).foregroundStyle(HeyTheme.success)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,6 +118,7 @@ struct WatchlistSection: View {
                     Text("watchlist.editSeasons").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .controlSize(.large)
                 .disabled(busy)
             }
             Button(role: .destructive) {
@@ -126,6 +127,7 @@ struct WatchlistSection: View {
                 Text("watchlist.remove").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
             .disabled(busy)
         }
         .padding(16)

@@ -103,7 +103,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
         AdminDialog(
             title = stringResource(R.string.admin_send_title),
             onDismiss = viewModel::cancelChoice,
-        ) {
+        ) { sheet ->
             ReleaseSummary(release)
             CategoryPicker(
                 choice = state.categories,
@@ -118,7 +118,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             )
             HeyButton(
                 text = stringResource(R.string.admin_cancel),
-                onClick = viewModel::cancelChoice,
+                onClick = { sheet.close() },
                 kind = HeyButtonKind.Link,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -131,10 +131,10 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             title = stringResource(R.string.admin_sent_title),
             body = stringResource(R.string.admin_sent_body, request.title),
             onDismiss = viewModel::dismissSentNotice,
-        ) {
+        ) { sheet ->
             HeyButton(
                 text = stringResource(R.string.admin_sent_ok),
-                onClick = viewModel::dismissSentNotice,
+                onClick = { sheet.close() },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -145,7 +145,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             title = stringResource(R.string.admin_available_title),
             body = stringResource(R.string.admin_available_body, request.title),
             onDismiss = viewModel::cancelMarkAvailable,
-        ) {
+        ) { sheet ->
             HeyButton(
                 text = stringResource(R.string.admin_available_confirm),
                 onClick = viewModel::markAvailable,
@@ -153,7 +153,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             )
             HeyButton(
                 text = stringResource(R.string.admin_cancel),
-                onClick = viewModel::cancelMarkAvailable,
+                onClick = { sheet.close() },
                 kind = HeyButtonKind.Secondary,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -165,7 +165,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             title = stringResource(R.string.admin_refuse_title),
             body = stringResource(R.string.admin_refuse_body),
             onDismiss = viewModel::closeRefusal,
-        ) {
+        ) { sheet ->
             HeyTextField(
                 value = viewModel.refusalReason,
                 onValueChange = { viewModel.refusalReason = it.take(RequestViewModel.MAX_REASON) },
@@ -180,7 +180,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             )
             HeyButton(
                 text = stringResource(R.string.admin_cancel),
-                onClick = viewModel::closeRefusal,
+                onClick = { sheet.close() },
                 kind = HeyButtonKind.Link,
                 modifier = Modifier.fillMaxWidth(),
             )

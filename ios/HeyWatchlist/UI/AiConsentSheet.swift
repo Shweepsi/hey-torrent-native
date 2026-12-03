@@ -18,15 +18,17 @@ struct AiConsentSheet: View {
             Button {
                 onAnswer(true)
             } label: {
-                Text("settings.ai.enable").frame(maxWidth: .infinity, minHeight: 34)
+                Text("settings.ai.enable").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
+            .controlSize(.large)
             Button {
                 onAnswer(false)
             } label: {
-                Text("consent.decline").frame(maxWidth: .infinity, minHeight: 34)
+                Text("consent.decline").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
         }
         .padding(24)
         .disabled(busy)

@@ -73,7 +73,7 @@ struct PosterWall: View {
             }
         }
         .frame(width: width, height: width * 1.5)
-        .clipShape(shape)
+        .imageEdge(shape)
     }
 
     /// Une boucle fait défiler une répétition entière de la colonne : la reprise ne se voit pas.

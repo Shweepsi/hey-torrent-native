@@ -28,6 +28,12 @@ enum HeyTheme {
     /// comme Android (`Scrim.kt`), pour que le texte reste lisible.
     static let scrim = Color(hex: 0x0C0C0F)
     static let onScrim = Color(hex: 0xF5F5F8)
+
+    /// Hauteur du bouton « Continuer avec Apple » : celle d'un bouton en verre de
+    /// grande taille (`.controlSize(.large)`, 50 pt mesurés sur les captures de la
+    /// CI), pour que les boutons posés dessous lui soient égaux (docs/DESIGN.md,
+    /// « Finition »).
+    static let appleButtonHeight: CGFloat = 50
 }
 
 extension Color {

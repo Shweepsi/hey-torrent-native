@@ -139,7 +139,7 @@ private fun StatusOrb() {
                 icon = HeyIcons.Close,
                 contentDescription = null,
                 tint = HeyTheme.colors.error,
-                iconSize = 30.dp,
+                iconSize = 32.dp,
                 modifier = Modifier.align(Alignment.Center),
             )
         }

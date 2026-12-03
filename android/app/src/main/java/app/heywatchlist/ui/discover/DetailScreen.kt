@@ -5,8 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +92,8 @@ import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TopBarHeight
 import app.heywatchlist.ui.components.navigationBarHeight
+import app.heywatchlist.ui.components.pressScale
+import app.heywatchlist.ui.components.rememberPress
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistPanel
@@ -477,8 +479,8 @@ private fun DetailHeader(
                     modifier = Modifier
                         .width(PosterWidth)
                         .aspectRatio(POSTER_ASPECT_RATIO)
-                        .shadow(elevation = 18.dp, shape = HeyTheme.shapes.poster)
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), HeyTheme.shapes.poster),
+                        // Ombre douce : le filet du thème, posé par HeyPoster, détache déjà l'affiche.
+                        .shadow(elevation = 8.dp, shape = HeyTheme.shapes.poster),
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HeyText(
@@ -669,11 +671,13 @@ private fun SeasonRow(season: SeasonSummary, expanded: Boolean, onClick: () -> U
         yearOf(season.airDate)?.toString(),
     ).joinToString(META_SEPARATOR)
     val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+    val press = rememberPress()
     Row(
         modifier = Modifier
+            .pressScale(press)
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press.interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .semantics { stateDescription = state }
             .padding(horizontal = ScreenPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

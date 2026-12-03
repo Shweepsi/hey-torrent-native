@@ -21,7 +21,7 @@ struct WelcomeView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Wordmark()
                             Text("welcome.tagline")
-                                .font(.title3.weight(.semibold))
+                                .font(.title2.weight(.semibold))
                                 .foregroundStyle(.secondary)
                         }
                         VStack(alignment: .leading, spacing: 16) {
@@ -69,16 +69,17 @@ struct WelcomeView: View {
             Task { await handleApple(result) }
         }
         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-        .frame(height: 50)
+        .frame(height: HeyTheme.appleButtonHeight)
         .disabled(state.busy || model.appleNonce == nil)
 
         Button {
             Task { await signInWithGoogle() }
         } label: {
             Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.google")
-                .frame(maxWidth: .infinity, minHeight: 34)
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
+        .controlSize(.large)
         .disabled(state.busy)
     }
 
@@ -141,9 +142,10 @@ private struct DemoCodeSheet: View {
             }
             Button(action: submit) {
                 Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.demo.submit")
-                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
+            .controlSize(.large)
             .disabled(state.busy || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(24)

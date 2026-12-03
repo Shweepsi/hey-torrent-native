@@ -429,7 +429,7 @@ private fun ClearRequestsSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         title = stringResource(R.string.admin_clear_title),
         body = stringResource(R.string.admin_clear_confirm_body),
         onDismiss = onDismiss,
-    ) {
+    ) { sheet ->
         HeyButton(
             text = stringResource(R.string.admin_clear_confirm),
             onClick = onConfirm,
@@ -438,7 +438,7 @@ private fun ClearRequestsSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         )
         HeyButton(
             text = stringResource(R.string.admin_cancel),
-            onClick = onDismiss,
+            onClick = { sheet.close() },
             kind = HeyButtonKind.Link,
             modifier = Modifier.fillMaxWidth(),
         )

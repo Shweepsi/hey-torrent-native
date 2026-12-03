@@ -22,7 +22,7 @@ struct GenreView: View {
                         Text("genre.kind.series").tag(TitleKind.series)
                     }
                     .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     if model.pager.isStale {
                         StaleBanner()
                     }
@@ -48,7 +48,7 @@ struct GenreView: View {
             TitleGridSkeleton()
         case .failed(let failure):
             FailureCard(failure: failure) { Task { await model.retry() } }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
         case .loaded:
             if model.pager.items.isEmpty {
                 empty
