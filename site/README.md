@@ -1,6 +1,7 @@
 # Page de téléchargement
 
-Une adresse courte à partager pour installer HeyWatchlist. Worker Cloudflare
+Une adresse courte à partager pour installer HeyWatchlist :
+`https://app.heyplex.fr`. Worker Cloudflare
 `heywatchlist-site`, sans dépendance, déployé par
 `.github/workflows/ci-site.yml` à chaque fusion dans `main` qui touche `site/`.
 
@@ -22,7 +23,7 @@ Pas de script, pas de cookie, rien de journalisé par requête.
 
 Une seule fois, dans le tableau de bord Cloudflare : Workers et Pages ›
 `heywatchlist-site` › Paramètres › Domaines et routes › Ajouter › Domaine
-personnalisé. Cloudflare crée l'enregistrement DNS et le certificat. Le
+personnalisé `app.heyplex.fr`. Cloudflare crée l'enregistrement DNS et le certificat. Le
 déploiement par la CI ne retire pas ce domaine (`wrangler.toml` n'a pas de
 `routes`).
 
