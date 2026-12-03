@@ -69,16 +69,17 @@ struct WelcomeView: View {
             Task { await handleApple(result) }
         }
         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-        .frame(height: 50)
+        .frame(height: HeyTheme.appleButtonHeight)
         .disabled(state.busy || model.appleNonce == nil)
 
         Button {
             Task { await signInWithGoogle() }
         } label: {
             Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.google")
-                .frame(maxWidth: .infinity, minHeight: 34)
+                .frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
         }
         .buttonStyle(.glass)
+        .controlSize(.large)
         .disabled(state.busy)
     }
 
@@ -141,9 +142,10 @@ private struct DemoCodeSheet: View {
             }
             Button(action: submit) {
                 Text(state.busy ? LocalizedStringKey("welcome.signingIn") : "welcome.demo.submit")
-                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
+            .controlSize(.large)
             .disabled(state.busy || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(24)

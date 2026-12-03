@@ -25,16 +25,18 @@ struct SettingsView: View {
                             Button {
                                 Task { await model.signOut() }
                             } label: {
-                                Text("settings.signOut").frame(maxWidth: .infinity, minHeight: 34)
+                                Text("settings.signOut").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glass)
+                            .controlSize(.large)
                             .disabled(state.busy)
                             Button(role: .destructive) {
                                 confirmingDeletion = true
                             } label: {
-                                Text("settings.delete").frame(maxWidth: .infinity, minHeight: 34)
+                                Text("settings.delete").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glass)
+                            .controlSize(.large)
                             .disabled(state.busy)
                             if !state.coreVersion.isEmpty {
                                 Text("settings.version \(state.coreVersion)")
@@ -43,15 +45,17 @@ struct SettingsView: View {
                             }
                             if let privacyURL {
                                 Link(destination: privacyURL) {
-                                    Text("settings.privacy").frame(maxWidth: .infinity, minHeight: 34)
+                                    Text("settings.privacy").frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(.glass)
+                                .controlSize(.large)
                             }
                             if let email = model.service.contactEmail {
                                 ContactButton(email: email, subject: String(localized: "contact.subject")) {
-                                    Text("settings.contact").frame(maxWidth: .infinity, minHeight: 34)
+                                    Text("settings.contact").frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(.glass)
+                                .controlSize(.large)
                             }
                             Text("settings.tmdbNotice")
                                 .font(.footnote)
@@ -194,23 +198,25 @@ struct DeleteAccountSheet: View {
                     }
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(height: 50)
+                .frame(height: HeyTheme.appleButtonHeight)
             } else {
                 Button(role: .destructive) {
                     isPresented = false
                     Task { await model.deleteAccount(appleAuthorizationCode: nil) }
                 } label: {
-                    Text("delete.confirm").frame(maxWidth: .infinity, minHeight: 34)
+                    Text("delete.confirm").frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
                 }
                 .buttonStyle(.glassProminent)
+                .controlSize(.large)
                 .tint(.red)
             }
             Button {
                 isPresented = false
             } label: {
-                Text("delete.cancel").frame(maxWidth: .infinity, minHeight: 34)
+                Text("delete.cancel").frame(maxWidth: .infinity, minHeight: HeyTheme.besideAppleLabelHeight)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
         }
         .padding(24)
         .disabled(state.busy)

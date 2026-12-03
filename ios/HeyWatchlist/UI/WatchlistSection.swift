@@ -118,6 +118,7 @@ struct WatchlistSection: View {
                     Text("watchlist.editSeasons").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .controlSize(.large)
                 .disabled(busy)
             }
             Button(role: .destructive) {
@@ -126,6 +127,7 @@ struct WatchlistSection: View {
                 Text("watchlist.remove").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
             .disabled(busy)
         }
         .padding(16)

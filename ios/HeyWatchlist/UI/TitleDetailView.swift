@@ -143,6 +143,7 @@ struct TitleDetailView: View {
             // Place de la bande-annonce et de Plex, à la taille d'un bouton : le synopsis ne descend pas à leur arrivée.
             Button {} label: { Label("detail.trailer", systemImage: "play.fill") }
                 .buttonStyle(.glass)
+                .controlSize(.large)
                 .hidden()
                 .overlay { SkeletonBlock(cornerRadius: 22) }
                 .accessibilityHidden(true)
@@ -185,6 +186,7 @@ struct TitleDetailView: View {
                         Label("detail.trailer", systemImage: "play.fill")
                     }
                     .buttonStyle(.glass)
+                    .controlSize(.large)
                     .accessibilityHint(Text("detail.trailer.hint"))
                 }
                 // « Sur Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
@@ -193,6 +195,7 @@ struct TitleDetailView: View {
                         Label("detail.openInPlex", systemImage: "play.rectangle.fill")
                     }
                     .buttonStyle(.glass)
+                    .controlSize(.large)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -28,6 +28,14 @@ enum HeyTheme {
     /// comme Android (`Scrim.kt`), pour que le texte reste lisible.
     static let scrim = Color(hex: 0x0C0C0F)
     static let onScrim = Color(hex: 0xF5F5F8)
+
+    /// Hauteur du bouton « Continuer avec Apple ». Les boutons en verre posés
+    /// dessous la prennent aussi (docs/DESIGN.md, « Finition »).
+    static let appleButtonHeight: CGFloat = 50
+    /// Hauteur minimale du libellé d'un bouton en verre de grande taille
+    /// (`.controlSize(.large)`) pour atteindre `appleButtonHeight` : cette taille
+    /// mesure 44,5 pt pour une ligne de texte, soit 5,5 pt de moins.
+    static let besideAppleLabelHeight: CGFloat = 27.5
 }
 
 extension Color {

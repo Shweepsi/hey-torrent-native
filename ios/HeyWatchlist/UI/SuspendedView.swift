@@ -23,17 +23,19 @@ struct SuspendedView: View {
                     .foregroundStyle(.secondary)
                 if let contactEmail {
                     ContactButton(email: contactEmail, subject: String(localized: "suspended.subject")) {
-                        Text("contact.write").frame(maxWidth: .infinity, minHeight: 34)
+                        Text("contact.write").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent)
+                    .controlSize(.large)
                 }
                 Button {
                     Task { await model.checkAccess() }
                 } label: {
                     Text(state.checking ? LocalizedStringKey("suspended.checking") : "suspended.check")
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .controlSize(.large)
                 .disabled(state.checking || state.busy)
                 if let failure = state.failure {
                     Text(failure.message)
@@ -47,16 +49,18 @@ struct SuspendedView: View {
             Button {
                 Task { await model.signOut() }
             } label: {
-                Text("settings.signOut").frame(maxWidth: .infinity, minHeight: 34)
+                Text("settings.signOut").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
             .disabled(state.busy)
             Button(role: .destructive) {
                 confirmingDeletion = true
             } label: {
-                Text("settings.delete").frame(maxWidth: .infinity, minHeight: 34)
+                Text("settings.delete").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .controlSize(.large)
             .disabled(state.busy)
         }
         .task { await model.loadWelcomePosters() }
