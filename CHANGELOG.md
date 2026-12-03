@@ -5,6 +5,34 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.30.0] - 2026-12-03
+
+Zone d'actions de la fiche refaite (proposition B « Deux bascules », choisie
+par le propriétaire après maquettes) et trois bugs iPhone corrigés : la
+bande-annonce mal placée, la recherche avec l'IA hors d'atteinte, et un titre
+vu qu'on ne pouvait que retirer. Décisions : `docs/DECISIONS.md`, 2026-12-03.
+
+### Modifié
+
+- **Fiche** (iPhone et Android) : deux bascules côte à côte, « Vu » à gauche
+  et « Watchlist » à droite. « Watchlist » ajoute (ou demande) puis, allumée,
+  propose de retirer après confirmation ; « Vu » range dans les « Déjà vus »
+  puis, allumé, remet à voir sans question. Même zone en compte libre et en
+  mode Plex. L'encart « Dans ma watchlist » / « Déjà vu » et l'encart « Sur
+  Plex » disparaissent : l'état est une pastille sous le titre (« Demandé »,
+  « En cours », « Sur Plex », « Refusé », « Vu le 2 déc. »).
+- **Bande-annonce et « Regarder sur Plex »** : sur l'image de la fiche, à
+  droite de l'affiche, sur iPhone ; sous les bascules sur Android.
+- **« Vu » sur une demande qui attend** (fiche et Watchlist, les deux apps) :
+  visible, avec une confirmation (« Votre demande sera retirée »), au lieu
+  d'être caché.
+- **Recherche avec l'IA sur iPhone** : un bouton « Demander à l'IA »
+  au-dessus des résultats dès qu'une phrase est saisie ; l'ancien bouton de la
+  barre de navigation disparaissait pendant la recherche.
+- **Serveur** : en mode Plex, un film déjà sur Plex ajouté à la watchlist est
+  gardé de côté sans créer de demande ; il rejoint une demande qui existe
+  déjà, et une association de compte ne le demande pas.
+
 ## [0.29.0] - 2026-12-03
 
 Audit de finition visuelle (groupes A, B, E, F, G et H, choisis par le

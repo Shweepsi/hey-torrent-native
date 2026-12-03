@@ -42,9 +42,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
@@ -57,27 +56,31 @@ import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.HeySheet
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
- * Ajout à la watchlist sur la fiche : un bouton tant que le titre n'y est pas,
- * puis l'état de la demande. Un film déjà sur Plex affiche « Sur Plex » à la
- * place du bouton. Une série se demande entière ou par saisons.
+ * Zone d'actions de la fiche : deux bascules côte à côte, « Vu » à gauche et
+ * « Watchlist » à droite, qui s'allument et s'éteignent au même endroit (comme
+ * `WatchlistSection` d'iOS). L'état de la demande se lit dans la pastille sous
+ * le titre ([DetailStatePill]) ; la bande-annonce et « Regarder sur Plex »
+ * suivent, sous les bascules.
+ *
+ * « Watchlist » ajoute (en mode Plex : demande ; une série ouvre le choix des
+ * saisons, animé) ; allumée, elle propose de retirer, après confirmation.
+ * « Vu » range le titre dans les « Déjà vus » ; allumé, il le remet à voir,
+ * sans question. Une demande qui attend demande confirmation avant « Vu », qui
+ * la retire. Un film déjà sur Plex, en mode Plex, se garde de côté sans demande
+ * (le serveur n'en crée pas).
  *
  * [seasons] : saisons de la fiche, `null` tant qu'elle se charge (le choix des
  * saisons attend). [busy] : un changement part. [trailer] : bouton de
- * bande-annonce (`compact` : moitié de rangée), posé à gauche de l'ajout, ou
- * en pleine largeur sous l'état de la demande une fois le titre dans la
- * watchlist. [plexLink] : liens « Sur Plex » d'un titre présent sur
- * Plex ; le bouton remplace l'encart « Sur Plex » et se place à
- * droite de la bande-annonce. Le passage au choix des saisons (et le retour)
- * est animé. « Marquer comme vu » sous l'ajout ([onSetWatched]), sauf sur une
- * demande qui attend ; un titre vu passe dans les « Déjà vus » et
- * n'a plus que « Retirer » : le remettre à voir, c'est le retirer puis le
- * rajouter.
+ * bande-annonce (`compact` : moitié de rangée). [plexLink] : liens d'un titre
+ * présent sur Plex. [loading] : la fiche se charge ; la rangée de la
+ * bande-annonce garde sa place.
  */
 @Composable
 fun WatchlistPanel(
@@ -91,37 +94,24 @@ fun WatchlistPanel(
     trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)? = null,
     plexLink: PlexLinks? = null,
     loading: Boolean = false,
-    plexMode: Boolean = false,
     onSetWatched: (watched: Boolean) -> Unit = {},
 ) {
     WatchlistHaptics(inList = entry != null)
-    if (loading) {
-        LoadingPanel(title, entry, busy, onRemove, plexMode, modifier)
-        return
-    }
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
+    var confirming by rememberSaveable(title.key) { mutableStateOf<Confirm?>(null) }
     val isSeries = title.kind == MediaKind.Tv
     val choices = seasons.orEmpty().distinctBy { it.number }
     val showPicker = picking && isSeries && choices.isNotEmpty()
-    // Un film déjà sur Plex ne se demande pas. Une série, si : elle y est dès son premier épisode.
-    val alreadyOnPlex = entry == null && title.onPlex && !isSeries
-    val mode = when {
-        showPicker -> PanelMode.Picker
-        alreadyOnPlex -> PanelMode.OnPlex
-        entry == null -> PanelMode.Add
-        else -> PanelMode.InList(entry)
-    }
     val animations = rememberAnimationsEnabled()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Le choix des saisons s'ouvre (et se referme) en glissant : fondu et hauteur animée.
         AnimatedContent(
-            targetState = mode,
-            contentKey = { it::class },
+            targetState = showPicker,
             transitionSpec = { panelTransition(animations) },
             label = "watchlist-panel",
-        ) { shown ->
-            when (shown) {
-                PanelMode.Picker -> SeasonPicker(
+        ) { picker ->
+            if (picker) {
+                SeasonPicker(
                     seasons = choices,
                     initial = entry?.seasons,
                     busy = busy,
@@ -131,122 +121,167 @@ fun WatchlistPanel(
                     },
                     onCancel = { picking = false },
                 )
-
-                // Avec le lien, « Sur Plex » remplace l'encart, à droite de la bande-annonce.
-                PanelMode.OnPlex -> if (plexLink != null) {
-                    TrailerAndPlex(trailer, plexLink)
-                } else {
-                    OnPlexNotice()
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WatchedToggle(
+                            watched = entry?.watched == true,
+                            busy = busy,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                when {
+                                    entry?.watched == true -> onSetWatched(false)
+                                    entry?.requestPending == true -> confirming = Confirm.WatchPending
+                                    else -> onSetWatched(true)
+                                }
+                            },
+                        )
+                        WatchlistToggle(
+                            inList = entry != null,
+                            enabled = !busy && !(entry == null && isSeries && seasons == null),
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                when {
+                                    entry != null -> confirming = Confirm.Remove
+                                    // Une série sans saison connue se demande entière.
+                                    isSeries && choices.isNotEmpty() -> picking = true
+                                    else -> onAdd(null)
+                                }
+                            },
+                        )
+                    }
+                    if (entry != null && isSeries && !entry.watched) {
+                        // « Modifier les saisons » garde sa place pendant le chargement ; il agit une fois les saisons lues.
+                        HeyButton(
+                            text = stringResource(R.string.watchlist_edit_seasons),
+                            kind = HeyButtonKind.Link,
+                            enabled = !busy && choices.isNotEmpty(),
+                            onClick = { picking = true },
+                        )
+                    }
                 }
-
-                // Deux moitiés égales : la bande-annonce à gauche de l'ajout.
-                PanelMode.Add -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    trailer?.invoke(true, Modifier.weight(1f))
-                    HeyButton(
-                        text = stringResource(R.string.watchlist_add_short),
-                        compact = trailer != null,
-                        icon = HeyIcons.Plus,
-                        enabled = !busy && !(isSeries && seasons == null),
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            // Une série sans saison connue se demande entière.
-                            if (isSeries && choices.isNotEmpty()) picking = true else onAdd(null)
-                        },
-                    )
-                }
-
-                is PanelMode.InList -> InWatchlist(
-                    entry = shown.entry,
-                    busy = busy,
-                    canEditSeasons = isSeries && choices.isNotEmpty() && !shown.entry.watched,
-                    onEditSeasons = { picking = true },
-                    onRemove = onRemove,
-                )
             }
-        }
-        // Une demande qui attend encore ne se marque pas « Vu » : cela la retirerait sans prévenir.
-        if (!showPicker && entry?.watched != true && entry?.requestPending != true) {
-            MarkWatchedButton(busy = busy, onClick = { onSetWatched(true) })
         }
         val link = plexLink.takeIf { title.onPlex }
         when {
-            // Déjà dans la rangée du dessus.
-            mode == PanelMode.OnPlex && link != null -> Unit
-            entry != null || showPicker || alreadyOnPlex ->
-                if (link != null) TrailerAndPlex(trailer, link) else trailer?.invoke(false, Modifier.fillMaxWidth())
-            // Série sur Plex pas encore demandée : la rangée du dessus porte la bande-annonce et l'ajout.
+            loading -> Skeleton(modifier = Modifier.fillMaxWidth().height(ButtonRowHeight), shape = HeyTheme.shapes.pill)
+            showPicker -> Unit
+            trailer != null && link != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                trailer(true, Modifier.weight(1f))
+                OpenInPlexButton(link, compact = true, modifier = Modifier.weight(1f))
+            }
+            trailer != null -> trailer(false, Modifier.fillMaxWidth())
             link != null -> OpenInPlexButton(link, compact = false, modifier = Modifier.fillMaxWidth())
         }
     }
-}
-
-/**
- * Panneau pendant le chargement de la fiche : l'état de la demande s'il est connu, et la
- * place des boutons à leur taille (bande-annonce et ajout ou Plex, côte à côte). Montrer
- * d'abord un bouton seul puis la rangée finale faisait sauter la fiche.
- */
-@Composable
-private fun LoadingPanel(
-    title: Title,
-    entry: WatchlistEntry?,
-    busy: Boolean,
-    onRemove: () -> Unit,
-    plexMode: Boolean,
-    modifier: Modifier,
-) {
-    // Série sur Plex pas encore demandée : l'ajout puis Plex, sur deux rangées.
-    // « Marquer comme vu » en plus, sous l'ajout, sauf pour une demande qui attend.
-    val rows = when {
-        plexMode && entry == null && title.onPlex && title.kind == MediaKind.Tv -> 3
-        entry?.requestPending == true -> 1
-        else -> 2
-    }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (entry != null) {
-            // « Modifier les saisons » garde sa place ; il agit une fois les saisons lues.
-            InWatchlist(
-                entry = entry,
-                busy = busy,
-                canEditSeasons = title.kind == MediaKind.Tv && !entry.watched,
-                onEditSeasons = {},
-                onRemove = onRemove,
-            )
-        }
-        repeat(rows) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(2) {
-                    Skeleton(modifier = Modifier.weight(1f).height(ButtonRowHeight), shape = HeyTheme.shapes.pill)
+    confirming?.let { asked ->
+        ConfirmSheet(
+            confirm = asked,
+            hasRequest = entry?.state != null,
+            watched = entry?.watched == true,
+            onConfirm = {
+                when (asked) {
+                    Confirm.Remove -> onRemove()
+                    Confirm.WatchPending -> onSetWatched(true)
                 }
-            }
-        }
+            },
+            onDismiss = { confirming = null },
+        )
     }
 }
 
 /** Hauteur d'un bouton ([HeyButton]). */
 private val ButtonRowHeight = 52.dp
 
-/** Bande-annonce et « Sur Plex » côte à côte, à parts égales ; Plex seul en pleine largeur sans bande-annonce. */
+/** « Vu » : verre neutre, puis vert allumé une fois le titre vu. */
 @Composable
-private fun TrailerAndPlex(trailer: (@Composable (compact: Boolean, modifier: Modifier) -> Unit)?, link: PlexLinks) {
-    if (trailer == null) {
-        OpenInPlexButton(link, compact = false, modifier = Modifier.fillMaxWidth())
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        trailer(true, Modifier.weight(1f))
-        OpenInPlexButton(link, compact = true, modifier = Modifier.weight(1f))
-    }
+private fun WatchedToggle(watched: Boolean, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    HeyButton(
+        text = stringResource(R.string.watchlist_toggle_watched),
+        icon = HeyIcons.Eye,
+        kind = HeyButtonKind.Secondary,
+        tint = if (watched) HeyTheme.colors.success else null,
+        enabled = !busy,
+        compact = true,
+        modifier = modifier.semantics { selected = watched },
+        onClick = onClick,
+    )
 }
 
-/** Ce que montre le panneau ; seul un changement de genre est animé, pas un changement d'état. */
-private sealed interface PanelMode {
-    data object Picker : PanelMode
+/** « Watchlist » : bouton principal tant que le titre n'y est pas, puis allumé (bleu). */
+@Composable
+private fun WatchlistToggle(inList: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    HeyButton(
+        text = stringResource(R.string.watchlist_toggle_watchlist),
+        icon = if (inList) HeyIcons.BookmarkFilled else HeyIcons.Plus,
+        kind = if (inList) HeyButtonKind.Secondary else HeyButtonKind.Primary,
+        tint = if (inList) HeyTheme.colors.primary else null,
+        enabled = enabled,
+        compact = true,
+        modifier = modifier.semantics { selected = inList },
+        onClick = onClick,
+    )
+}
 
-    data object OnPlex : PanelMode
+/** Ce qui se confirme avant de perdre quelque chose. */
+internal enum class Confirm {
+    /** Éteindre « Watchlist » : retire le titre (et sa demande, en mode Plex). */
+    Remove,
 
-    data object Add : PanelMode
+    /** Allumer « Vu » sur une demande qui attend : la retire. */
+    WatchPending,
+}
 
-    data class InList(val entry: WatchlistEntry) : PanelMode
+/**
+ * Confirmation en feuille du bas, seulement quand on perd quelque chose :
+ * retirer un titre, ou marquer vu une demande qui attend. [hasRequest] : le
+ * titre porte une demande (mode Plex) ; [watched] : il est dans les « Déjà vus ».
+ */
+@Composable
+internal fun ConfirmSheet(
+    confirm: Confirm,
+    hasRequest: Boolean,
+    watched: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val heading: Int
+    val body: Int?
+    val action: Int
+    when {
+        confirm == Confirm.WatchPending -> {
+            heading = R.string.watchlist_watch_pending_title
+            body = R.string.watchlist_watch_pending_message
+            action = R.string.watchlist_mark_watched
+        }
+        hasRequest -> {
+            heading = R.string.watchlist_remove_request_title
+            body = R.string.watchlist_remove_request_message
+            action = R.string.watchlist_remove_request_action
+        }
+        else -> {
+            heading = R.string.watchlist_remove_confirm_title
+            body = if (watched) R.string.watchlist_remove_confirm_watched else null
+            action = R.string.watchlist_remove
+        }
+    }
+    HeySheet(title = stringResource(heading), body = body?.let { stringResource(it) }, onDismiss = onDismiss) { sheet ->
+        HeyButton(
+            text = stringResource(action),
+            kind = if (confirm == Confirm.Remove) HeyButtonKind.Danger else HeyButtonKind.Primary,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                onConfirm()
+                sheet.close()
+            },
+        )
+        HeyButton(
+            text = stringResource(R.string.poster_menu_cancel),
+            kind = HeyButtonKind.Link,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { sheet.close() },
+        )
+    }
 }
 
 /** Fondu enchaîné court et hauteur animée ; rien sans les animations du système. */
@@ -300,98 +335,6 @@ private fun Context.tryStart(intent: Intent): Boolean = try {
 
 /** Paquet de l'app Plex pour Android. */
 private const val PLEX_PACKAGE = "com.plexapp.android"
-
-/** « Marquer comme vu » ; un titre déjà vu n'a que « Retirer » (dans son encart). */
-@Composable
-private fun MarkWatchedButton(busy: Boolean, onClick: () -> Unit) {
-    HeyButton(
-        text = stringResource(R.string.watchlist_mark_watched),
-        icon = HeyIcons.Eye,
-        kind = HeyButtonKind.Secondary,
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-    )
-}
-
-/** Encart « Sur Plex », à la place du bouton d'ajout. */
-@Composable
-private fun OnPlexNotice() {
-    val colors = HeyTheme.colors
-    val shape = HeyTheme.shapes.card
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.glassFill)
-            .border(1.dp, colors.glassBorder, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        HeyIcon(icon = HeyIcons.Play, contentDescription = null, tint = colors.success, iconSize = 24.dp)
-        HeyText(text = stringResource(R.string.detail_on_plex), style = HeyTheme.typography.label)
-    }
-}
-
-@Composable
-private fun InWatchlist(
-    entry: WatchlistEntry,
-    busy: Boolean,
-    canEditSeasons: Boolean,
-    onEditSeasons: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    val colors = HeyTheme.colors
-    val shape = HeyTheme.shapes.card
-    // Encart compact : l'état à gauche, « Retirer » en simple lien à droite, sur une seule ligne.
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.glassFill)
-            .border(1.dp, colors.glassBorder, shape)
-            .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HeyIcon(
-                icon = if (entry.watched) HeyIcons.Eye else HeyIcons.BookmarkFilled,
-                contentDescription = null,
-                tint = if (entry.watched) colors.success else colors.primary,
-                iconSize = 24.dp,
-            )
-            Column(
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                HeyText(
-                    text = stringResource(if (entry.watched) R.string.watchlist_watched else R.string.watchlist_in_list),
-                    style = HeyTheme.typography.label,
-                )
-                StatePill(entry)
-                seasonsLabel(entry)?.let {
-                    HeyText(text = it, style = HeyTheme.typography.caption, color = colors.onBackgroundMuted)
-                }
-            }
-            HeyButton(
-                text = stringResource(R.string.watchlist_remove),
-                kind = HeyButtonKind.DangerLink,
-                enabled = !busy,
-                onClick = onRemove,
-            )
-        }
-        if (canEditSeasons) {
-            HeyButton(
-                text = stringResource(R.string.watchlist_edit_seasons),
-                kind = HeyButtonKind.Secondary,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
-                onClick = onEditSeasons,
-            )
-        }
-    }
-}
 
 /**
  * Choix entre la série entière et des saisons précises. [initial] : saisons

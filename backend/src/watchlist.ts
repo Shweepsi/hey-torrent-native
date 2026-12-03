@@ -143,15 +143,27 @@ interface ItemRow {
 }
 
 /**
- * Mode Plex : les entrées et l'état de leur demande, puis les titres marqués
- * « Vu » (sans demande : `saved`, avec leur date).
+ * Film déjà sur Plex et que personne n'a demandé : en mode Plex, l'ajouter le
+ * garde de côté, sans demande (rien à chercher). `${id}` : son numéro TMDB.
+ */
+function keptAside(id: string): string {
+  return `(EXISTS (SELECT 1 FROM library kl WHERE kl.media_type = 'movie' AND kl.tmdb_id = ${id})
+    AND NOT EXISTS (SELECT 1 FROM requests kr WHERE kr.media_type = 'movie' AND kr.tmdb_id = ${id}))`;
+}
+
+/**
+ * Mode Plex : les entrées et l'état de leur demande, puis les entrées sans
+ * demande (`saved`) : titres marqués « Vu », avec leur date, et films déjà sur
+ * Plex gardés de côté. Une autre entrée sans demande (association pas finie,
+ * demande effacée) reste cachée.
  */
 const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, COALESCE(r.title, w.title) AS title,
     COALESCE(r.poster_path, w.poster_path) AS poster_path, COALESCE(r.year, w.year) AS year, w.seasons, w.added_at,
     COALESCE(r.status, 'saved') AS status, r.refusal_reason, w.watched_at
   FROM watchlist_items w LEFT JOIN requests r ON r.id = w.request_id
   WHERE w.user_id = ? AND w.deleted_at IS NULL
-    AND (r.id IS NOT NULL OR (w.watched_at IS NOT NULL AND w.title IS NOT NULL))`;
+    AND (r.id IS NOT NULL OR (w.title IS NOT NULL AND (w.watched_at IS NOT NULL
+      OR (w.request_id IS NULL AND w.media_type = 'movie' AND ${keptAside("w.tmdb_id")}))))`;
 
 /** Compte libre : les entrées seules, sans demande. */
 const SAVED_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, w.title, w.poster_path, w.year, w.seasons, w.added_at,
@@ -295,7 +307,8 @@ function itemAttach(env: Env, userId: string, mediaType: MediaType, tmdbId: numb
  * change ses saisons, ou le marque « Vu »). En mode Plex, l'entrée est
  * rattachée à sa demande, créée s'il n'y en a pas ; « Vu » la détache (et
  * supprime la demande que plus personne n'attend), « à voir » la rattache de
- * nouveau.
+ * nouveau. Un film déjà sur Plex que personne n'a demandé est gardé de côté,
+ * sans demande.
  */
 async function put(
   request: Request,
@@ -326,6 +339,20 @@ async function put(
       .run();
     await attachWatchlist(env, fetcher, claims.userId, now);
     return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+  }
+
+  if (mediaType === "movie" && watched !== true) {
+    const aside = await env.DB.prepare(`SELECT ${keptAside("?1")} AS aside`).bind(tmdbId).first<{ aside: number }>();
+    if (aside?.aside) {
+      await env.DB.batch([
+        itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now),
+        env.DB.prepare("UPDATE watchlist_items SET request_id = NULL WHERE user_id = ? AND media_type = 'movie' AND tmdb_id = ?").bind(
+          claims.userId,
+          tmdbId,
+        ),
+      ]);
+      return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    }
   }
 
   const scopeBefore = mediaType === "tv" ? await seriesScope(env, tmdbId) : null;
@@ -457,7 +484,8 @@ async function scopesOf(env: Env, tmdbIds: number[]): Promise<Map<number, string
 /**
  * Association d'un compte (mode Plex) : toute sa watchlist « à voir » devient
  * des demandes, rattachées aux demandes existantes du même titre ; les titres
- * marqués « Vu » restent à part, sans demande. Renvoie le nombre
+ * marqués « Vu » et les films déjà sur Plex que personne n'a demandés restent
+ * à part, sans demande. Renvoie le nombre
  * d'entrées rattachées. Sans effet sur les entrées déjà rattachées : on peut
  * la relancer après une interruption.
  */
@@ -465,6 +493,7 @@ export async function attachWatchlist(env: Env, fetcher: FetchLike, userId: stri
   const { results: rows } = await env.DB.prepare(
     `SELECT media_type, tmdb_id, title, poster_path, year, seasons FROM watchlist_items
      WHERE user_id = ? AND deleted_at IS NULL AND request_id IS NULL AND title IS NOT NULL AND watched_at IS NULL
+       AND NOT (media_type = 'movie' AND ${keptAside("watchlist_items.tmdb_id")})
      ORDER BY added_at LIMIT ${MAX_ATTACHED}`,
   )
     .bind(userId)

@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +118,17 @@ private fun WatchlistList(
     // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
     val (watched, toWatch) = state.entries.partition { it.watched }
     val pulse = rememberSkeletonPulse(active = !state.loaded)
+    // Demande qui attend, à confirmer avant de la marquer « Vu » (cela la retire).
+    var pendingWatch by remember { mutableStateOf<WatchlistEntry?>(null) }
+    pendingWatch?.let { entry ->
+        ConfirmSheet(
+            confirm = Confirm.WatchPending,
+            hasRequest = true,
+            watched = false,
+            onConfirm = { onMarkWatched(entry) },
+            onDismiss = { pendingWatch = null },
+        )
+    }
     CompositionLocalProvider(LocalSkeletonPulse provides pulse) {
         HeyPullToRefresh(
             refreshing = state.refreshing,
@@ -174,8 +188,9 @@ private fun WatchlistList(
                                 entry = entry,
                                 busy = entry.key in state.busy,
                                 onClick = { onOpenTitle(entry.toTitle()) },
-                                // Une demande qui attend ne se marque pas « Vu » : cela la retirerait.
-                                onMarkWatched = { onMarkWatched(entry) }.takeUnless { entry.requestPending },
+                                onMarkWatched = {
+                                    if (entry.requestPending) pendingWatch = entry else onMarkWatched(entry)
+                                },
                             )
                         }
                         if (watched.isNotEmpty()) {

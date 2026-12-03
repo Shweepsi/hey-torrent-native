@@ -66,40 +66,47 @@ class DesignGuard {
         rule.waitForIdle()
     }
 
-    // Titre pas encore dans la watchlist : « ▶ Bande-annonce » et « + Ajouter »
-    // côte à côte, à parts égales. Jamais un rond ▶ sans libellé.
+    // Zone d'actions de la fiche (refaite avec le propriétaire, 2026-12-03) : « Vu » à
+    // gauche, « Watchlist » à droite, à parts égales, sur une rangée ; la bande-annonce
+    // garde son libellé, sous les bascules. Jamais un rond ▶ sans libellé.
     @Test
-    fun trailerAndAddShareTheRow() {
+    fun watchedAndWatchlistShareTheRow() {
         showDetail(entries = emptyList())
+        val watched = rule.onNodeWithText("Vu").getBoundsInRoot()
+        val watchlist = rule.onNodeWithText("Watchlist").getBoundsInRoot()
         val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
-        val add = rule.onNodeWithText("Ajouter").getBoundsInRoot()
-        rule.onAllNodesWithText("Ajouter à ma watchlist").assertCountEquals(0)
-        assertTrue("même rangée", abs((trailer.top - add.top).value) < 1f)
-        assertTrue("bande-annonce à gauche", trailer.right <= add.left)
-        assertTrue("parts égales", abs((trailer.width - add.width).value) < 1f)
-        assertTrue("libellés lisibles", trailer.width > 120.dp)
+        assertTrue("même rangée", abs((watched.top - watchlist.top).value) < 1f)
+        assertTrue("Vu à gauche", watched.right <= watchlist.left)
+        assertTrue("parts égales", abs((watched.width - watchlist.width).value) < 1f)
+        assertTrue("bande-annonce sous les bascules", trailer.top >= watchlist.bottom)
+        assertTrue("libellé lisible", trailer.width > 120.dp)
     }
 
-    // Titre dans la watchlist : état compact sur une ligne, bande-annonce libellée dessous.
+    // Titre dans la watchlist : les bascules restent à leur place, l'état est une
+    // pastille sous le titre, rien ne s'intercale (ni encart, ni « Retirer »).
     @Test
-    fun inWatchlistKeepsLabelledTrailer() {
+    fun inWatchlistKeepsTheSameZone() {
         showDetail(entries = SampleData.watchlist.filter { it.id == detail.summary.id })
-        rule.onAllNodesWithText("Dans ma watchlist").assertCountEquals(1)
-        val remove = rule.onNodeWithText("Retirer").getBoundsInRoot()
+        rule.onAllNodesWithText("Retirer").assertCountEquals(0)
+        rule.onAllNodesWithText("Watchlist").assertCountEquals(1)
+        val state = rule.onNodeWithText("En cours de téléchargement").getBoundsInRoot()
+        val watched = rule.onNodeWithText("Vu").getBoundsInRoot()
         val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
-        assertTrue("bande-annonce sous l'état", trailer.top >= remove.bottom)
+        assertTrue("pastille au-dessus des bascules", state.bottom <= watched.top)
+        assertTrue("bande-annonce sous les bascules", trailer.top >= watched.bottom)
     }
 
-    // Film déjà sur Plex (demandé par le propriétaire, v0.14.0) : « Sur Plex » remplace
-    // le bouton d'ajout, la bande-annonce libellée reste dessous.
+    // Film déjà sur Plex, en mode Plex : la même zone qu'ailleurs (« Watchlist » le garde
+    // de côté sans demande) ; « Sur Plex » en pastille sous le titre.
     @Test
-    fun movieOnPlexIsNotRequested() {
+    fun movieOnPlexKeepsTheSameZone() {
         showDetail(entries = emptyList(), shown = SampleData.movieOnPlexDetail)
-        rule.onAllNodesWithText("Ajouter").assertCountEquals(0)
+        rule.onAllNodesWithText("Watchlist").assertCountEquals(1)
+        rule.onAllNodesWithText("Vu").assertCountEquals(1)
         // La première : les titres similaires sur Plex portent aussi la pastille, plus bas.
-        val notice = rule.onAllNodesWithText("Sur Plex").onFirst().getBoundsInRoot()
-        val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
-        assertTrue("bande-annonce sous l'encart", trailer.top >= notice.bottom)
+        val pill = rule.onAllNodesWithText("Sur Plex").onFirst().getBoundsInRoot()
+        val watchlist = rule.onNodeWithText("Watchlist").getBoundsInRoot()
+        assertTrue("pastille au-dessus des bascules", pill.bottom <= watchlist.top)
     }
 
     // Jamais de titre dans la barre du haut : le nom n'apparaît qu'une fois, dans l'en-tête.

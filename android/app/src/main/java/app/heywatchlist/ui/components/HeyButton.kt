@@ -50,6 +50,9 @@ enum class HeyButtonKind {
  * États : enfoncé, il rétrécit un peu et s'assombrit ; inactif (`enabled`
  * faux), il perd sa couleur (verre neutre, texte estompé) au lieu de devenir un
  * bleu délavé qu'on prendrait pour un bouton actif.
+ *
+ * [tint] : bascule allumée (« Vu », « Watchlist » sur la fiche) : un bouton
+ * secondaire teinté de cette couleur, fond léger, filet et texte colorés.
  */
 @Composable
 fun HeyButton(
@@ -60,6 +63,7 @@ fun HeyButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     compact: Boolean = false,
+    tint: Color? = null,
 ) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.pill
@@ -67,15 +71,18 @@ fun HeyButton(
     val pressed by press.interaction.collectIsPressedAsState()
     val prominent = kind == HeyButtonKind.Primary && enabled
     val plain = kind == HeyButtonKind.Link || kind == HeyButtonKind.DangerLink
+    val lit = tint.takeIf { kind == HeyButtonKind.Secondary && enabled }
     // Principal : verre accentué, plus clair en haut ; texte blanc à 4,5:1 au moins, en clair comme en sombre.
     val fill = when {
         plain -> SolidColor(Color.Transparent)
         prominent -> Brush.verticalGradient(listOf(colors.primaryFill, colors.primaryFillEnd))
+        lit != null -> SolidColor(lit.copy(alpha = 0.14f))
         else -> SolidColor(colors.glassFill)
     }
     val content = when {
         !enabled -> colors.onBackgroundMuted
         prominent -> colors.onPrimary
+        lit != null -> lit
         kind == HeyButtonKind.Link -> colors.primary
         kind == HeyButtonKind.Secondary -> colors.onBackground
         else -> colors.error
@@ -83,6 +90,7 @@ fun HeyButton(
     val edge = when {
         plain -> SolidColor(Color.Transparent)
         prominent -> ProminentEdge
+        lit != null -> SolidColor(lit.copy(alpha = 0.6f))
         else -> glassEdge(colors)
     }
     val pressTint = if (prominent) Color.Black.copy(alpha = 0.14f) else colors.onBackground.copy(alpha = 0.08f)

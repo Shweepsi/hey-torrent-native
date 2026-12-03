@@ -30,8 +30,8 @@ extension WatchlistEntry {
         }
     }
 
-    /// Demande qui attend encore (demandée ou en cours) : pas de « Vu », qui la
-    /// retirerait. Un titre arrivé, refusé ou sans demande se marque « Vu ».
+    /// Demande qui attend encore (demandée ou en cours) : « Vu » la retirerait,
+    /// d'où une confirmation avant de le marquer.
     var requestPending: Bool { state == .requested || state == .inProgress }
 
     /// Icône de l'état, comme Android.
@@ -71,16 +71,41 @@ struct StatePill: View {
 
     var body: some View {
         if let text = entry.stateText {
-            pill(text)
+            StateBadge(text: text, symbol: entry.stateSymbol, tint: entry.stateColor)
         }
     }
+}
 
-    private func pill(_ text: Text) -> some View {
-        let tint = entry.stateColor
-        return Label {
+/// État du titre sous son nom, sur la fiche (comme `DetailStatePill` d’Android) :
+/// l'envoi en attente ou l'état de la demande, sinon « Vu le … », sinon « Sur
+/// Plex ». Rien pour un titre simplement dans la watchlist d'un compte libre :
+/// la bascule allumée le dit déjà.
+struct DetailStatePill: View {
+    let entry: WatchlistEntry?
+    let onPlex: Bool
+
+    var body: some View {
+        if let entry, entry.stateText != nil {
+            StatePill(entry: entry)
+        } else if let watchedAt = entry?.watchedAt {
+            StateBadge(text: Text("watchlist.watchedOn \(Formatting.day(watchedAt))"), symbol: "eye.fill", tint: HeyTheme.success)
+        } else if onPlex {
+            StateBadge(text: Text("badge.onPlex"), symbol: "play.fill", tint: HeyTheme.success)
+        }
+    }
+}
+
+/// Pastille : icône, texte et teinte, sur fond teinté uni.
+struct StateBadge: View {
+    let text: Text
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        Label {
             text.lineLimit(2)
         } icon: {
-            Image(systemName: entry.stateSymbol).font(.caption.weight(.bold))
+            Image(systemName: symbol).font(.caption.weight(.bold))
         }
         .labelStyle(StatePillLabelStyle())
         .font(.caption.weight(.semibold))

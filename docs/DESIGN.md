@@ -32,6 +32,17 @@ lancés avec les captures d'écran de la CI Android.
   « Retirer »), puis « Modifier les saisons » pour une série, puis la
   bande-annonce en pleine largeur. Toujours un libellé sur la bande-annonce : un
   rond ▶ seul désoriente.
+- **Zone d'actions de la fiche, refaite en v0.30.0** (demandée par le
+  propriétaire, `docs/DECISIONS.md`, 2026-12-03) ; elle remplace, pour la
+  fiche, la rangée d'ajout, la ligne compacte et l'encart « Sur Plex » décrits
+  ici et dans les ajouts suivants. Deux bascules à parts égales sur une
+  rangée : « Vu » (verre neutre, vert une fois vu) à gauche, « Watchlist »
+  (bouton principal, puis teintée de bleu avec le marque-page plein) à droite ;
+  « Modifier les saisons » en lien dessous pour une série. L'état est une
+  pastille sous le titre. La bande-annonce libellée et « Regarder sur Plex »
+  (verre neutre) sont sous les bascules sur Android, sur l'image à droite de
+  l'affiche sur iPhone. Confirmations en feuille du bas (Android) ou feuille
+  d'action du système (iPhone), seulement quand on perd quelque chose.
 - **Ajouts demandés par le propriétaire en v0.14.0** : pastille « Sur Plex »
   en haut à gauche de l'affiche (fond sombre opaque, coche et texte clairs,
   sans flou) ; sur la fiche d'un film déjà sur Plex, un encart « Disponible sur

@@ -624,6 +624,35 @@ coupe par coupe (v0.28.0) :
   lancement (accord IA, notifications). La fiche sur une seule rangée
   d'actions attend sa réponse.
 
+## Décidé le 2026-12-03 : zone d'actions de la fiche
+
+Maquettes : https://claude.ai/artifact/R8pWxhVf89fCPoufFzqp1h (page « B en
+détail »). Choix du propriétaire, proposition B « Deux bascules » :
+
+- **Deux bascules côte à côte**, « Vu » à gauche, « Watchlist » à droite, sur
+  iPhone et Android (le design validé change pour cette zone, à sa demande).
+  « Watchlist » éteinte = bouton principal ; allumée = teintée de bleu. « Vu »
+  allumé = vert. Même zone en compte libre et en mode Plex.
+- **État en pastille sous le titre** : « Envoi… », « Demandé », « En cours »,
+  « Sur Plex », « Refusé : motif », sinon « Vu le 2 déc. », sinon « Sur Plex »
+  pour un titre présent sur Plex.
+- **Confirmations seulement quand on perd quelque chose** : éteindre
+  « Watchlist » (« Retirer de ma watchlist ? », ou « Retirer votre demande ? »
+  en mode Plex) ; allumer « Vu » sur une demande qui attend. Éteindre « Vu »
+  remet le titre à voir sans question (« Remettre à voir » revient sous cette
+  forme).
+- **« Vu » sur une demande qui attend** : visible, avec confirmation, sur la
+  fiche et dans la Watchlist. Remplace « bouton caché » du 2026-12-02.
+- **Film déjà sur Plex, en mode Plex** : « Watchlist » le garde de côté, sans
+  créer de demande (le serveur n'en crée pas). Une série sur Plex se demande
+  toujours (nouvelles saisons).
+- **Bande-annonce et « Regarder sur Plex »** : sur l'image de la fiche, à
+  droite de l'affiche, sur iPhone ; sous les bascules sur Android (le titre est
+  déjà posé sur l'image).
+- **Recherche avec l'IA sur iPhone** : « Demander à l'IA » est un bouton au-dessus
+  des résultats, visible dès qu'une phrase est saisie ; iOS masque la barre de
+  navigation pendant la recherche, l'ancien bouton « IA » y était hors d'atteinte.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

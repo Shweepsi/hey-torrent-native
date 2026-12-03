@@ -20,6 +20,7 @@ struct TitleDetailView: View {
     let zoom: Namespace.ID
 
     @Environment(\.openURL) private var openURL
+    @Environment(WatchlistModel.self) private var watchlist
 
     init(route: TitleRoute, client: any CatalogClient, zoom: Namespace.ID) {
         _model = State(initialValue: DetailModel(title: route.title, client: client))
@@ -34,15 +35,11 @@ struct TitleDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     backdrop
+                        .overlay(alignment: .bottomLeading) { mediaButtons }
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        // Pendant le chargement, l'encart « Sur Plex » attend : le lien arrive avec la fiche.
-                        WatchlistSection(
-                            title: model.shownTitle,
-                            seasons: watchlistSeasons,
-                            hasPlexLink: plexLink != nil || (model.sheet == nil && model.title.onPlex)
-                        )
+                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons)
                         sections
                     }
                     .padding(.horizontal, 20)
@@ -102,6 +99,33 @@ struct TitleDetailView: View {
             .accessibilityHidden(true)
     }
 
+    /// Ce qui se regarde, sur l'image, à droite de l'affiche : la bande-annonce
+    /// et, pour un titre sur Plex, « Regarder sur Plex ». Une place fixe : rien
+    /// ne bouge en dessous quand la fiche les apporte.
+    private var mediaButtons: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let plexLink {
+                // L'app Plex si elle prend le lien, sinon le navigateur.
+                Link(destination: plexLink) {
+                    Label("detail.openInPlex", systemImage: "play.fill")
+                }
+                .buttonStyle(.glass)
+            }
+            if let trailer = model.sheet?.trailerURL {
+                Button {
+                    openURL(trailer)
+                } label: {
+                    Label("detail.trailer", systemImage: "play.fill")
+                }
+                .buttonStyle(.glass)
+                .accessibilityHint(Text("detail.trailer.hint"))
+            }
+        }
+        // À droite de l'affiche (20 de marge + 120 d'affiche + 16), au-dessus de son haut.
+        .padding(.leading, 156)
+        .padding(.bottom, 16)
+    }
+
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
             // L'affiche déborde sur le fond d'écran ; le texte reste sur le fond uni.
@@ -129,6 +153,7 @@ struct TitleDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                DetailStatePill(entry: watchlist.entry(for: model.title.ref), onPlex: model.shownTitle.onPlex)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -140,13 +165,6 @@ struct TitleDetailView: View {
     private var sections: some View {
         switch model.state {
         case .loading:
-            // Place de la bande-annonce et de Plex, à la taille d'un bouton : le synopsis ne descend pas à leur arrivée.
-            Button {} label: { Label("detail.trailer", systemImage: "play.fill") }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .hidden()
-                .overlay { SkeletonBlock(cornerRadius: 22) }
-                .accessibilityHidden(true)
             if model.title.overview.isEmpty {
                 TextSkeleton(lines: 4)
             } else {
@@ -175,30 +193,6 @@ struct TitleDetailView: View {
     private func loaded(_ sheet: TitleSheet) -> some View {
         if sheet.stale {
             StaleBanner()
-        }
-        if sheet.trailerURL != nil || plexLink != nil {
-            // Discrètes : l'action principale de la fiche est l'ajout à la watchlist.
-            HStack(spacing: 8) {
-                if let trailer = sheet.trailerURL {
-                    Button {
-                        openURL(trailer)
-                    } label: {
-                        Label("detail.trailer", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-                    .accessibilityHint(Text("detail.trailer.hint"))
-                }
-                // « Sur Plex » à droite de la bande-annonce (l'app Plex si elle prend le lien, sinon le navigateur).
-                if let plexLink {
-                    Link(destination: plexLink) {
-                        Label("detail.openInPlex", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         if sheet.title.overview.isEmpty {
             Text("detail.overview.none").foregroundStyle(.secondary)

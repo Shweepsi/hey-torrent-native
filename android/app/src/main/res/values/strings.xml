@@ -102,8 +102,7 @@
     <string name="detail_no_episodes">Aucun épisode n’est indiqué pour cette saison.</string>
     <string name="detail_similar">Titres similaires</string>
     <string name="detail_collection">De la même saga</string>
-    <string name="detail_on_plex">Sur Plex</string>
-    <string name="detail_open_in_plex">Sur Plex</string>
+    <string name="detail_open_in_plex">Regarder sur Plex</string>
 
     <plurals name="detail_seasons">
         <item quantity="one">%1$d saison</item>
@@ -120,9 +119,17 @@
 
     <!-- Watchlist et demandes -->
     <string name="watchlist_add">Ajouter à ma watchlist</string>
-    <string name="watchlist_add_short">Ajouter</string>
     <string name="watchlist_in_list">Dans ma watchlist</string>
-    <string name="watchlist_watched">Déjà vu</string>
+    <string name="watchlist_toggle_watchlist">Watchlist</string>
+    <string name="watchlist_toggle_watched">Vu</string>
+    <string name="watchlist_watched_on">Vu le %1$s</string>
+    <string name="watchlist_remove_confirm_title">Retirer de ma watchlist ?</string>
+    <string name="watchlist_remove_confirm_watched">Le titre quitte aussi vos Déjà vus.</string>
+    <string name="watchlist_remove_request_title">Retirer votre demande ?</string>
+    <string name="watchlist_remove_request_message">Elle est annulée si personne d’autre ne l’attend et qu’elle n’est pas encore lancée.</string>
+    <string name="watchlist_remove_request_action">Retirer la demande</string>
+    <string name="watchlist_watch_pending_title">Marquer comme vu ?</string>
+    <string name="watchlist_watch_pending_message">Votre demande sera retirée. Vous pourrez la refaire en le remettant à voir.</string>
     <string name="watchlist_mark_watched">Marquer comme vu</string>
     <string name="watchlist_mark_watched_title">Marquer «&#160;%1$s&#160;» comme vu</string>
     <string name="watchlist_section_watched">Déjà vus</string>

@@ -121,7 +121,7 @@ class FreeAccountGuard {
     @Test
     fun aTitleCanBeMarkedWatchedFromItsPage() {
         showDetail(SampleData.freeMovieDetail)
-        rule.onAllNodesWithText("Marquer comme vu").assertCountEquals(1)
+        rule.onAllNodesWithText("Vu").assertCountEquals(1)
     }
 
     @Test

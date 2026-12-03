@@ -12,6 +12,10 @@ import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.discover.pluralString
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Nom court de l'état d'une demande ; `null` sans demande ni envoi en attente (compte libre). */
 @Composable
@@ -52,8 +56,9 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
 }
 
 /**
- * Demande qui attend encore (demandée ou en cours) : pas de « Vu », qui la
- * retirerait. Un titre arrivé, refusé ou sans demande se marque « Vu ».
+ * Demande qui attend encore (demandée ou en cours) : la marquer « Vu » la
+ * retire, d'où une confirmation. Un titre arrivé, refusé ou sans demande se
+ * marque « Vu » sans question.
  */
 internal val WatchlistEntry.requestPending: Boolean
     get() = state == RequestState.Requested || state == RequestState.InProgress
@@ -64,6 +69,37 @@ internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
     val label = stateLabel(entry) ?: return
     StatusPill(text = label, tone = stateTone(entry), icon = stateIcon(entry), modifier = modifier, maxLines = 2)
 }
+
+/**
+ * Pastille sous le titre de la fiche : l'état de la demande, sinon « Vu le
+ * 2 déc. » pour un titre vu, sinon « Sur Plex » pour un titre présent sur
+ * Plex ; rien d'autre.
+ */
+@Composable
+internal fun DetailStatePill(entry: WatchlistEntry?, onPlex: Boolean, modifier: Modifier = Modifier) {
+    val watchedAt = entry?.watchedAt
+    when {
+        entry != null && stateLabel(entry) != null -> StatePill(entry, modifier)
+        watchedAt != null -> StatusPill(
+            text = stringResource(R.string.watchlist_watched_on, formatDay(watchedAt)),
+            tone = StatusTone.Success,
+            icon = HeyIcons.Eye,
+            modifier = modifier,
+        )
+        onPlex -> StatusPill(
+            text = stringResource(R.string.badge_on_plex),
+            tone = StatusTone.Success,
+            icon = HeyIcons.Play,
+            modifier = modifier,
+        )
+    }
+}
+
+/** « 2 déc. » à partir de secondes Unix, dans le fuseau du téléphone. */
+private fun formatDay(epochSeconds: Long): String =
+    Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()).format(DayFormat)
+
+private val DayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
 
 /** « Série entière », « Saison 2 », « Saisons 1, 3 et épisodes spéciaux ». `null` pour un film. */
 @Composable
