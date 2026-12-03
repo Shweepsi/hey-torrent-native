@@ -20,10 +20,7 @@ class HeyIconStrokeTest {
     private fun ImageVector.paths(): List<VectorPath> = root.flatten()
 
     private fun VectorGroup.flatten(): List<VectorPath> = flatMap { node ->
-        when (node) {
-            is VectorPath -> listOf(node)
-            is VectorGroup -> node.flatten()
-        }
+        if (node is VectorGroup) node.flatten() else listOfNotNull(node as? VectorPath)
     }
 
     @Test

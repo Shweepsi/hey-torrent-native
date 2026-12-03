@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 
@@ -99,13 +100,18 @@ private class PressVeilNode(
                 }
                 val target = if (presses > 0) 1f else 0f
                 launch {
-                    if (animated) strength.animateTo(target, tween(PRESS_MILLIS)) else strength.snapTo(target)
+                    if (animated) {
+                        strength.animateTo(target, tween(PRESS_MILLIS)) { invalidateDraw() }
+                    } else {
+                        strength.snapTo(target)
+                        invalidateDraw()
+                    }
                 }
             }
         }
     }
 
-    // La valeur n'est lue qu'au dessin : le voile ne recompose rien.
+    // Redessiné à chaque pas de l'animation, sans recomposition.
     override fun ContentDrawScope.draw() {
         drawContent()
         if (strength.value > 0f) drawRect(color = color, alpha = strength.value)
