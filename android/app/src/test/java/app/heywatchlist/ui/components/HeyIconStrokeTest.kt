@@ -10,8 +10,9 @@ import org.junit.Test
 
 /** Trait des icônes : le même à l'écran quelle que soit la taille (`docs/DESIGN.md`, « Finition »). */
 class HeyIconStrokeTest {
-    // Toutes les icônes de HeyIcons, lues par leurs accesseurs : une nouvelle icône est vérifiée d'office.
-    private val icons: List<ImageVector> = HeyIcons::class.java.declaredMethods
+    // Toutes les icônes de HeyIcons, lues par leurs accesseurs publics : une nouvelle icône est
+    // vérifiée d'office. Pas `declaredMethods` : les initialiseurs privés de `by lazy` y figurent aussi.
+    private val icons: List<ImageVector> = HeyIcons::class.java.methods
         .filter { it.returnType == ImageVector::class.java && it.parameterCount == 0 }
         .map { it.invoke(HeyIcons) as ImageVector }
 
