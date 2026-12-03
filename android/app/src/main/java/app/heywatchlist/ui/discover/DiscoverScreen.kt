@@ -2,6 +2,8 @@ package app.heywatchlist.ui.discover
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -10,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,7 +87,9 @@ import app.heywatchlist.ui.components.StaleBanner
 import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.TitleCardSkeleton
 import app.heywatchlist.ui.components.barsPadding
+import app.heywatchlist.ui.components.pressScale
 import app.heywatchlist.ui.components.rememberAnimationsEnabled
+import app.heywatchlist.ui.components.rememberPress
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.statusBarHeight
@@ -164,10 +169,16 @@ internal fun DiscoverContent(
             }
             // La recherche n'apparaît dans la barre qu'une fois le champ de l'en-tête passé dessous : jamais deux à la fois.
             val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+            val animations = rememberAnimationsEnabled()
             FloatingTopBar(
                 revealed = { listState.scrolledFraction() },
                 actions = {
-                    AnimatedVisibility(visible = headerGone, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                    // Animations coupées dans l'accessibilité : la loupe apparaît d'un coup.
+                    AnimatedVisibility(
+                        visible = headerGone,
+                        enter = if (animations) fadeIn() + scaleIn() else EnterTransition.None,
+                        exit = if (animations) fadeOut() + scaleOut() else ExitTransition.None,
+                    ) {
                         HeyIconButton(
                             icon = HeyIcons.Search,
                             contentDescription = stringResource(R.string.search_label),
@@ -357,12 +368,19 @@ private fun HeroCarousel(titles: List<Title>, onOpen: (Title) -> Unit) {
 private fun HeroCard(title: Title, onOpen: (Title) -> Unit, modifier: Modifier = Modifier) {
     val meta = listOfNotNull(kindLabel(title.kind), title.year?.toString()).joinToString(META_SEPARATOR)
     val shape = HeyTheme.shapes.card
+    val press = rememberPress()
     Box(
         modifier = modifier
+            .pressScale(press)
             .fillMaxWidth()
             .aspectRatio(HERO_ASPECT_RATIO)
             .clip(shape)
-            .clickable(role = Role.Button, onClick = { onOpen(title) }),
+            .clickable(
+                interactionSource = press.interaction,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = { onOpen(title) },
+            ),
     ) {
         HeyPoster(url = title.backdropUrl, modifier = Modifier.fillMaxSize(), shape = RectangleShape)
         Scrim(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(HERO_SCRIM_HEIGHT))

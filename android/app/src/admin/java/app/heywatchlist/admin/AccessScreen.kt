@@ -120,7 +120,7 @@ fun AccessScreen(viewModel: AccessViewModel) {
             title = stringResource(R.string.admin_access_remove_title, displayName(target)),
             body = stringResource(R.string.admin_access_remove_body),
             onDismiss = { removing = null },
-        ) {
+        ) { sheet ->
             HeyButton(
                 text = stringResource(R.string.admin_access_remove_confirm),
                 kind = HeyButtonKind.Danger,
@@ -133,7 +133,7 @@ fun AccessScreen(viewModel: AccessViewModel) {
             HeyButton(
                 text = stringResource(R.string.admin_cancel),
                 kind = HeyButtonKind.Link,
-                onClick = { removing = null },
+                onClick = { sheet.close() },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -173,7 +173,7 @@ fun AccessScreen(viewModel: AccessViewModel) {
             title = stringResource(R.string.admin_access_dissociate_title, displayName(leaving)),
             body = stringResource(R.string.admin_access_dissociate_body),
             onDismiss = { dissociating = null },
-        ) {
+        ) { sheet ->
             HeyButton(
                 text = stringResource(R.string.admin_access_dissociate),
                 kind = HeyButtonKind.Danger,
@@ -186,7 +186,7 @@ fun AccessScreen(viewModel: AccessViewModel) {
             HeyButton(
                 text = stringResource(R.string.admin_cancel),
                 kind = HeyButtonKind.Link,
-                onClick = { dissociating = null },
+                onClick = { sheet.close() },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -219,7 +219,7 @@ private fun PlexAccountDialog(
         title = stringResource(R.string.admin_access_plex_title, displayName(member)),
         body = stringResource(R.string.admin_access_plex_body),
         onDismiss = onDismiss,
-    ) {
+    ) { sheet ->
         when {
             failure != null -> FailureText(failure)
             accounts == null -> LoadingRow(stringResource(R.string.status_loading))
@@ -246,7 +246,7 @@ private fun PlexAccountDialog(
         HeyButton(
             text = stringResource(R.string.admin_cancel),
             kind = HeyButtonKind.Link,
-            onClick = onDismiss,
+            onClick = { sheet.close() },
             modifier = Modifier.fillMaxWidth(),
         )
     }

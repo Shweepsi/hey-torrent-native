@@ -25,6 +25,7 @@ struct MainTabView: View {
     /// Vrai quand on remonte : la barre reste déployée jusqu'au prochain défilement vers le bas.
     @State private var tabBarExpanded = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Compte libre avec un titre dans sa watchlist, accord IA répondu (ou remis à plus tard).
     private var freePushReady: Bool {
@@ -103,7 +104,8 @@ struct MainTabView: View {
                     .id(failure)
             }
         }
-        .animation(.snappy, value: watchlist.message)
+        // « Réduire les animations » : le message apparaît et s'efface sans glisser.
+        .animation(reduceMotion ? nil : .snappy, value: watchlist.message)
         .sensoryFeedback(.error, trigger: watchlist.message) { _, failure in
             failure != nil && failure != .signedOut
         }

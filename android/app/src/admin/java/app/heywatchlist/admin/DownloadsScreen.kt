@@ -651,7 +651,7 @@ private fun DeleteSheet(download: Download, viewModel: DownloadsViewModel) {
         title = stringResource(R.string.admin_delete_title),
         body = download.title,
         onDismiss = viewModel::cancelDelete,
-    ) {
+    ) { sheet ->
         HeyText(
             text = download.name,
             style = HeyTheme.typography.caption.copy(fontFamily = FontFamily.Monospace),
@@ -677,7 +677,7 @@ private fun DeleteSheet(download: Download, viewModel: DownloadsViewModel) {
         )
         HeyButton(
             text = stringResource(R.string.admin_cancel),
-            onClick = viewModel::cancelDelete,
+            onClick = { sheet.close() },
             kind = HeyButtonKind.Link,
             modifier = Modifier.fillMaxWidth(),
         )

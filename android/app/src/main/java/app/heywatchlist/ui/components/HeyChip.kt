@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,13 +23,15 @@ import app.heywatchlist.ui.theme.HeyTheme
 @Composable
 fun HeyChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = HeyTheme.colors
+    val press = rememberPress()
     Box(
         modifier = modifier
+            .pressScale(press)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(colors.glassFill)
             .border(1.dp, colors.glassBorder, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press.interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {

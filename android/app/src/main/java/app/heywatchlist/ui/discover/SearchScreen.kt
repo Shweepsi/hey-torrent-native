@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.discover
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,8 @@ import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
 import app.heywatchlist.ui.components.PosterMark
 import app.heywatchlist.ui.components.Skeleton
+import app.heywatchlist.ui.components.pressScale
+import app.heywatchlist.ui.components.rememberPress
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.underBars
@@ -217,10 +220,12 @@ private fun Results(
 @Composable
 private fun ResultRow(title: Title, onClick: () -> Unit) {
     val meta = listOfNotNull(kindLabel(title.kind), title.year?.toString()).joinToString(META_SEPARATOR)
+    val press = rememberPress()
     Row(
         modifier = Modifier
+            .pressScale(press)
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = press.interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

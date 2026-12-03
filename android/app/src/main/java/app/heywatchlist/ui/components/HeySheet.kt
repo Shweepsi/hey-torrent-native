@@ -1,9 +1,14 @@
 package app.heywatchlist.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,8 +49,34 @@ import androidx.compose.ui.window.DialogProperties
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
+ * Fait redescendre une [HeySheet] avant qu'on la retire : donné à son contenu,
+ * pour les boutons qui la ferment.
+ */
+@Stable
+class SheetCloser internal constructor(
+    private val shown: MutableTransitionState<Boolean>,
+    private val pending: MutableState<(() -> Unit)?>,
+    private val dismiss: State<() -> Unit>,
+) {
+    /** Redescend, puis appelle le `onDismiss` de la feuille. */
+    fun close() = close(dismiss.value)
+
+    /** Redescend, puis lance [then], qui doit retirer la feuille (comme `onDismiss`). */
+    fun close(then: () -> Unit) {
+        // Un seul départ : les appuis pendant la descente sont ignorés.
+        if (pending.value != null) return
+        pending.value = then
+        shown.targetState = false
+    }
+}
+
+/**
  * Feuille qui monte du bas de l'écran, à portée du pouce : confirmation ou
  * petite saisie. Toucher le voile ou faire « retour » la ferme.
+ *
+ * Elle monte en 300 ms et redescend en 200 ms (`docs/DESIGN.md`, « Finition ») :
+ * [onDismiss] n'est appelé qu'une fois redescendue, et un bouton qui la ferme
+ * passe par le [SheetCloser] reçu par [content] pour redescendre de même.
  *
  * C'est une fenêtre à part : rien derrière elle n'est flouté (Haze ne voit pas
  * l'écran du dessous), d'où la teinte de verre opaque, posée sur le voile
@@ -50,25 +87,41 @@ fun HeySheet(
     title: String,
     onDismiss: () -> Unit,
     body: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(SheetCloser) -> Unit,
 ) {
     val colors = HeyTheme.colors
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val animations = rememberAnimationsEnabled()
     val shown = remember { MutableTransitionState(!animations).apply { targetState = true } }
+    val pending = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val dismiss = rememberUpdatedState(onDismiss)
+    val closer = remember { SheetCloser(shown, pending, dismiss) }
+    // Feuille redescendue (ou animations coupées) : on la retire.
+    pending.value?.let { then ->
+        if (!animations || (shown.isIdle && !shown.currentState)) {
+            LaunchedEffect(then) { then() }
+        }
+    }
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = closer::close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = closer::close,
+                ),
             contentAlignment = Alignment.BottomCenter,
         ) {
             AnimatedVisibility(
                 visibleState = shown,
-                enter = slideInVertically { it } + fadeIn(),
+                enter = slideInVertically(tween(SHEET_IN_MILLIS, easing = LinearOutSlowInEasing)) { it } +
+                    fadeIn(tween(SHEET_IN_MILLIS)),
+                exit = slideOutVertically(tween(SHEET_OUT_MILLIS, easing = FastOutLinearInEasing)) { it } +
+                    fadeOut(tween(SHEET_OUT_MILLIS)),
             ) {
                 Column(
                     modifier = Modifier
@@ -94,9 +147,12 @@ fun HeySheet(
                     )
                     HeyText(text = title, style = HeyTheme.typography.title, modifier = Modifier.semantics { heading() })
                     body?.let { HeyText(text = it, color = colors.onBackgroundMuted) }
-                    content()
+                    content(closer)
                 }
             }
         }
     }
 }
+
+private const val SHEET_IN_MILLIS = 300
+private const val SHEET_OUT_MILLIS = 200

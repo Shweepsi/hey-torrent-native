@@ -78,7 +78,7 @@ fun GlassTabBar(
                     val isSelected = index == selectedIndex
                     val tint by animateColorAsState(
                         targetValue = if (isSelected) colors.primary else colors.onBackgroundMuted,
-                        animationSpec = tween(durationMillis = if (animations) 180 else 0),
+                        animationSpec = tween(durationMillis = if (animations) 150 else 0),
                         label = "tab-tint",
                     )
                     Column(

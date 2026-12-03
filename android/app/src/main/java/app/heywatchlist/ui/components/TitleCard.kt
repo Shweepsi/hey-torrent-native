@@ -138,7 +138,7 @@ val LocalPosterShortcuts = compositionLocalOf<PosterShortcuts?> { null }
 @Composable
 private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismiss: () -> Unit) {
     val shortcuts = LocalPosterShortcuts.current ?: return
-    HeySheet(title = title.title, onDismiss = onDismiss) {
+    HeySheet(title = title.title, onDismiss = onDismiss) { sheet ->
         HeyButton(
             text = stringResource(shortcut.label),
             onClick = {
@@ -146,7 +146,7 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
                     PosterShortcut.Add -> shortcuts.onAdd(title)
                     PosterShortcut.Remove -> shortcuts.onRemove(title)
                 }
-                onDismiss()
+                sheet.close()
             },
             kind = if (shortcut == PosterShortcut.Add) HeyButtonKind.Primary else HeyButtonKind.Danger,
             icon = if (shortcut == PosterShortcut.Add) HeyIcons.Plus else null,
@@ -154,7 +154,7 @@ private fun PosterShortcutSheet(title: Title, shortcut: PosterShortcut, onDismis
         )
         HeyButton(
             text = stringResource(R.string.poster_menu_cancel),
-            onClick = onDismiss,
+            onClick = { sheet.close() },
             kind = HeyButtonKind.Link,
             modifier = Modifier.fillMaxWidth(),
         )
