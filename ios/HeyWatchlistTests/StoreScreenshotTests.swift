@@ -263,7 +263,7 @@ private enum StoreData {
     static let askResults = [6, 4, 5, 3, 10, 1]
 
     static func list(from first: Int, count: Int = 8) -> TitleList {
-        TitleList(items: (first..<first + count).map(title), totalPages: 1, stale: false)
+        TitleList(items: (first..<first + count).map { title($0) }, totalPages: 1, stale: false)
     }
 
     static let seasons = [
@@ -309,7 +309,7 @@ private enum StoreData {
             return picks
         })
         await client.set(ask: { _ in
-            TitleList(items: askResults.map(title), totalPages: 1, stale: false)
+            TitleList(items: askResults.map { title($0) }, totalPages: 1, stale: false)
         })
         await client.set(search: { _, _ in list(from: 4, count: 12) })
         await client.set(sheet: { ref in sheet(ref, watch: watch, onPlex: onPlex) })
