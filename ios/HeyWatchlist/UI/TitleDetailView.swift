@@ -242,7 +242,8 @@ private struct SectionHeader: View {
     }
 }
 
-/// « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte,
+/// « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte (ou
+/// l'un sous l'autre s'ils ne tiennent pas),
 /// puis, pour un compte libre, les plateformes en France (abonnement, gratuit,
 /// location ou achat ; les logos ne s'ouvrent pas, TMDB impose la mention de
 /// JustWatch).
@@ -253,31 +254,38 @@ private struct WatchSection: View {
 
     @Environment(\.openURL) private var openURL
 
+    @ViewBuilder
+    private var buttons: some View {
+        if let plexLink {
+            // L'app Plex si elle prend le lien, sinon le navigateur.
+            Link(destination: plexLink) {
+                Label("detail.openInPlex", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+        }
+        if let trailer {
+            Button {
+                openURL(trailer)
+            } label: {
+                Label("detail.trailer", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+            .accessibilityHint(Text("detail.trailer.hint"))
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader("detail.watch")
             if plexLink != nil || trailer != nil {
-                HStack(spacing: 10) {
-                    if let plexLink {
-                        // L'app Plex si elle prend le lien, sinon le navigateur.
-                        Link(destination: plexLink) {
-                            Label("detail.openInPlex", systemImage: "play.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                    }
-                    if let trailer {
-                        Button {
-                            openURL(trailer)
-                        } label: {
-                            Label("detail.trailer", systemImage: "play.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                        .accessibilityHint(Text("detail.trailer.hint"))
-                    }
+                // Côte à côte ; l'un sous l'autre s'ils ne tiennent pas en entier.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { buttons }
+                    VStack(spacing: 10) { buttons }
                 }
                 .lineLimit(1)
             }
