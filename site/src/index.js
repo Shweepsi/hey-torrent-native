@@ -32,12 +32,6 @@ export function appStoreUrl(id) {
   return `https://apps.apple.com/fr/app/id${id}`;
 }
 
-// Ouvre l'app App Store depuis un navigateur intégré, qui afficherait sinon
-// la page web d'Apple sans ouvrir le magasin.
-export function appStoreAppUrl(id) {
-  return `itms-apps://apps.apple.com/fr/app/id${id}`;
-}
-
 function redirect(url) {
   return new Response(null, {
     status: 302,
@@ -67,7 +61,9 @@ export async function handle(request, env) {
   // Redirection directe quand le magasin s'ouvrira à coup sûr.
   if (target === "android" && platform === "android" && !inApp) return redirect(PLAY_URL);
   if (target === "android" && platform !== "android") return redirect(PLAY_URL);
-  if (target === "ios" && !(platform === "ios" && inApp)) return redirect(appStoreUrl(env.APP_STORE_ID));
+  // Sur iPhone, une redirection reste dans le navigateur intégré (Messenger,
+  // ou celui d'Apple, impossible à distinguer de Safari) : on montre un bouton.
+  if (target === "ios" && platform !== "ios") return redirect(appStoreUrl(env.APP_STORE_ID));
 
   return new Response(renderPage({ target, inApp, appStoreId: env.APP_STORE_ID }), {
     headers: {
@@ -95,9 +91,10 @@ export function renderPage({ target, inApp, appStoreId }) {
       actions += `<p class="hint">Si rien ne s’ouvre, touchez ⋮ puis « Ouvrir dans le navigateur ».</p>`;
     }
   } else if (target === "ios") {
-    // Navigateur intégré sur iPhone (Messenger, Instagram…).
-    actions = `<a class="btn primary" href="${appStoreAppUrl(appStoreId)}">Ouvrir dans l’App Store</a>` +
-      `<p class="hint">Si rien ne s’ouvre, touchez ••• puis « Ouvrir dans Safari ».</p>`;
+    // Seul un lien touché par la personne ouvre l'App Store ; les liens
+    // itms-apps:// sont bloqués par Messenger.
+    actions = `<a class="btn primary" href="${appStoreUrl(appStoreId)}">Télécharger sur l’App Store</a>` +
+      `<p class="hint">Si rien ne s’ouvre, touchez ••• ou l’icône boussole puis « Ouvrir dans Safari ».</p>`;
   } else {
     actions = `${playButton(true)}${iosButton}` +
       `<p class="hint">Ouvrez cette adresse sur votre téléphone pour l’installer.</p>`;

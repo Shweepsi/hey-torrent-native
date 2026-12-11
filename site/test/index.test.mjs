@@ -42,19 +42,13 @@ test("Android dans Messenger : bouton qui ouvre l'app Play Store", async () => {
   assert.ok(html.includes("Ouvrir dans Google Play"));
 });
 
-test("iPhone : redirection vers l'App Store", async () => {
-  const r = await get("/", UA.safariIphone);
-  assert.equal(r.status, 302);
-  assert.equal(r.headers.get("Location"), "https://apps.apple.com/fr/app/id123");
-});
-
-test("iPhone dans Messenger : bouton qui ouvre l'app App Store", async () => {
-  for (const path of ["/", "/iphone"]) {
-    const r = await get(path, UA.messengerIphone);
+test("iPhone (Safari ou navigateur intégré) : bouton App Store, pas de redirection", async () => {
+  for (const [path, ua] of [["/", UA.safariIphone], ["/", UA.messengerIphone], ["/iphone", UA.messengerIphone]]) {
+    const r = await get(path, ua);
     assert.equal(r.status, 200);
     const html = await r.text();
-    assert.ok(html.includes("itms-apps://apps.apple.com/fr/app/id123"));
-    assert.ok(html.includes("Ouvrir dans l’App Store"));
+    assert.ok(html.includes('href="https://apps.apple.com/fr/app/id123"'));
+    assert.ok(html.includes("Ouvrir dans Safari"));
   }
 });
 
