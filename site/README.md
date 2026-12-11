@@ -8,14 +8,14 @@ Une adresse courte à partager pour installer HeyWatchlist :
 | Adresse | Comportement |
 |---|---|
 | `/` sur Android | Redirige vers Google Play. Dans un navigateur intégré (Messenger, Instagram…), qui ne suit pas ce lien, affiche un bouton « Ouvrir dans Google Play » qui ouvre l'app Play Store. |
-| `/` sur iPhone | Redirige vers l'App Store quand l'app y est en vente, sinon « bientôt sur l'App Store ». |
+| `/` sur iPhone | Redirige vers l'App Store. |
 | `/` ailleurs | Les deux boutons. |
 | `/android`, `/iphone` | Liens directs vers un magasin, quel que soit l'appareil. |
 | `/confidentialite`, `/suppression-du-compte` | Pages du backend (liaison de service vers `heywatchlist-api`). |
 
-Le passage à l'App Store est automatique : le Worker demande à Apple
-(`itunes.apple.com/lookup`, réponse gardée une heure) si l'app
-`APP_STORE_ID` est en vente en France. Rien à redéployer à la sortie.
+L'app est en vente sur l'App Store français depuis le 3 décembre 2026 : la
+page y renvoie directement (`APP_STORE_ID` dans `wrangler.toml`), sans
+interroger Apple.
 
 Pas de script, pas de cookie, rien de journalisé par requête.
 
