@@ -8,9 +8,9 @@ Une adresse courte à partager pour installer HeyWatchlist :
 | Adresse | Comportement |
 |---|---|
 | `/` sur Android | Redirige vers Google Play. Dans un navigateur intégré (Messenger, Instagram…), qui ne suit pas ce lien, affiche un bouton « Ouvrir dans Google Play » qui ouvre l'app Play Store. |
-| `/` sur iPhone | Redirige vers l'App Store. Dans un navigateur intégré (Messenger, Instagram…), qui afficherait la page web d'Apple sans ouvrir le magasin, affiche un bouton « Ouvrir dans l'App Store » (lien `itms-apps://`). |
+| `/` sur iPhone | Bouton « Télécharger sur l'App Store » (lien à toucher) et consigne « Ouvrir dans Safari ». Pas de redirection : dans un navigateur intégré (Messenger, ou celui d'Apple), elle n'ouvre pas l'App Store, et Messenger bloque les liens `itms-apps://`. |
 | `/` ailleurs | Les deux boutons. |
-| `/android`, `/iphone` | Liens directs vers un magasin, quel que soit l'appareil. |
+| `/android`, `/iphone` | Liens directs vers un magasin, quel que soit l'appareil (sur iPhone, `/iphone` montre le bouton App Store). |
 | `/confidentialite`, `/suppression-du-compte` | Pages du backend (liaison de service vers `heywatchlist-api`). |
 
 L'app est en vente sur l'App Store français depuis le 3 décembre 2026 : la
