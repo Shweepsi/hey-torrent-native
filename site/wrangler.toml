@@ -11,8 +11,7 @@ workers_dev = true
 directory = "./public"
 
 [vars]
-# Identifiant Apple de l'app, public (il est dans l'adresse App Store). La
-# page passe seule au bouton App Store dès que l'app y est en vente.
+# Identifiant Apple de l'app, public (il est dans l'adresse App Store).
 APP_STORE_ID = "6839356493"
 
 # Pages /confidentialite et /suppression-du-compte, servies par le backend.

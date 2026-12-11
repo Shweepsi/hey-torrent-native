@@ -1,4 +1,4 @@
-// Tests de la page de téléchargement : aucun appel réseau, Apple est simulé.
+// Tests de la page de téléchargement : aucun appel réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify, handle, PLAY_URL, PLAY_INTENT } from "../src/index.js";
@@ -14,14 +14,8 @@ const UA = {
 };
 
 const env = { APP_STORE_ID: "123" };
-const apple = (resultCount, ok = true) => async () =>
-  new Response(JSON.stringify({ resultCount }), { status: ok ? 200 : 503 });
-const failing = async () => {
-  throw new Error("réseau");
-};
-
-function get(path, ua, fetchFn = apple(0), e = env) {
-  return handle(new Request(`https://exemple.test${path}`, { headers: { "User-Agent": ua } }), e, fetchFn);
+function get(path, ua, e = env) {
+  return handle(new Request(`https://exemple.test${path}`, { headers: { "User-Agent": ua } }), e);
 }
 
 test("reconnaît la plateforme et les navigateurs intégrés", () => {
@@ -46,30 +40,14 @@ test("Android dans Messenger : bouton qui ouvre l'app Play Store", async () => {
   assert.ok(html.includes("Ouvrir dans Google Play"));
 });
 
-test("iPhone, app pas encore publiée : « bientôt »", async () => {
-  const r = await get("/", UA.safariIphone, apple(0));
-  assert.equal(r.status, 200);
-  const html = await r.text();
-  assert.ok(html.includes("bientôt sur l’App Store"));
-  assert.ok(!html.includes("apps.apple.com"));
-});
-
-test("iPhone, app publiée : redirection vers l'App Store", async () => {
-  const r = await get("/", UA.safariIphone, apple(1));
+test("iPhone : redirection vers l'App Store", async () => {
+  const r = await get("/", UA.safariIphone);
   assert.equal(r.status, 302);
   assert.equal(r.headers.get("Location"), "https://apps.apple.com/fr/app/id123");
 });
 
-test("Apple injoignable ou en erreur : « bientôt », jamais d'erreur", async () => {
-  for (const fetchFn of [failing, apple(1, false)]) {
-    const r = await get("/", UA.safariIphone, fetchFn);
-    assert.equal(r.status, 200);
-    assert.ok((await r.text()).includes("bientôt"));
-  }
-});
-
 test("ordinateur : les deux magasins", async () => {
-  const html = await (await get("/", UA.desktop, apple(1))).text();
+  const html = await (await get("/", UA.desktop)).text();
   assert.ok(html.includes(PLAY_URL));
   assert.ok(html.includes("https://apps.apple.com/fr/app/id123"));
 });
@@ -77,25 +55,22 @@ test("ordinateur : les deux magasins", async () => {
 test("liens directs /android et /iphone", async () => {
   assert.equal((await get("/android", UA.desktop)).headers.get("Location"), PLAY_URL);
   assert.equal((await get("/android/", UA.safariIphone)).headers.get("Location"), PLAY_URL);
-  const html = await (await get("/iphone", UA.chromeAndroid, apple(0))).text();
-  assert.ok(html.includes("bientôt"));
+  assert.equal(
+    (await get("/iphone", UA.chromeAndroid)).headers.get("Location"),
+    "https://apps.apple.com/fr/app/id123",
+  );
 });
 
 test("pages légales servies par le backend", async () => {
   const seen = [];
   const API = { fetch: async (req) => (seen.push(new URL(req.url).pathname), new Response("ok")) };
-  const r = await get("/confidentialite", UA.desktop, apple(0), { ...env, API });
+  const r = await get("/confidentialite", UA.desktop, { ...env, API });
   assert.equal(await r.text(), "ok");
   assert.deepEqual(seen, ["/confidentialite"]);
 });
 
 test("adresse inconnue : 404", async () => {
   assert.equal((await get("/v1/me", UA.desktop)).status, 404);
-});
-
-test("sans identifiant Apple, Apple n'est pas interrogé", async () => {
-  const r = await get("/", UA.safariIphone, failing, {});
-  assert.equal(r.status, 200);
 });
 
 test("la page ne mentionne aucun service tiers hors des deux magasins", async () => {

@@ -1,6 +1,5 @@
 // Page de téléchargement de HeyWatchlist : une adresse courte à partager.
-// Android → Google Play ; iPhone → App Store dès que l'app y est publiée,
-// sinon « bientôt ». Les navigateurs intégrés (Messenger, Instagram…) ne
+// Android → Google Play ; iPhone → App Store. Les navigateurs intégrés (Messenger, Instagram…) ne
 // suivent pas un simple lien Play : la page y montre un bouton qui ouvre
 // l'app Play Store. Aucun cookie, aucun traceur, rien n'est journalisé.
 
@@ -11,8 +10,6 @@ export const PLAY_URL = `https://play.google.com/store/apps/details?id=${PACKAGE
 export const PLAY_INTENT =
   `intent://details?id=${PACKAGE}#Intent;scheme=market;package=com.android.vending;` +
   `S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
-
-const APP_STORE_CACHE_SECONDS = 3600;
 
 /** Plateforme et navigateur d'après l'en-tête User-Agent. */
 export function classify(userAgent) {
@@ -35,26 +32,6 @@ export function appStoreUrl(id) {
   return `https://apps.apple.com/fr/app/id${id}`;
 }
 
-/**
- * Vrai si l'app est en vente sur l'App Store français. Réponse d'Apple gardée
- * une heure en cache : la page bascule seule après la publication.
- */
-export async function isOnAppStore(env, fetchFn = fetch) {
-  const id = env.APP_STORE_ID;
-  if (!id) return false;
-  try {
-    const response = await fetchFn(
-      `https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}&country=fr`,
-      { cf: { cacheTtl: APP_STORE_CACHE_SECONDS, cacheEverything: true } },
-    );
-    if (!response.ok) return false;
-    const body = await response.json();
-    return Number(body?.resultCount) > 0;
-  } catch {
-    return false;
-  }
-}
-
 function redirect(url) {
   return new Response(null, {
     status: 302,
@@ -62,7 +39,7 @@ function redirect(url) {
   });
 }
 
-export async function handle(request, env, fetchFn = fetch) {
+export async function handle(request, env) {
   const url = new URL(request.url);
   const { platform, inApp } = classify(request.headers.get("User-Agent"));
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -80,14 +57,13 @@ export async function handle(request, env, fetchFn = fetch) {
     });
   }
   const target = routes[path];
-  const iosLive = await isOnAppStore(env, fetchFn);
 
   // Redirection directe quand le magasin s'ouvrira à coup sûr.
   if (target === "android" && platform === "android" && !inApp) return redirect(PLAY_URL);
   if (target === "android" && platform !== "android") return redirect(PLAY_URL);
-  if (target === "ios" && iosLive) return redirect(appStoreUrl(env.APP_STORE_ID));
+  if (target === "ios") return redirect(appStoreUrl(env.APP_STORE_ID));
 
-  return new Response(renderPage({ target, inApp, iosLive, appStoreId: env.APP_STORE_ID }), {
+  return new Response(renderPage({ target, inApp, appStoreId: env.APP_STORE_ID }), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -99,15 +75,12 @@ export async function handle(request, env, fetchFn = fetch) {
   });
 }
 
-/** Page affichée : `target` est la plateforme visée (android, ios, other). */
-export function renderPage({ target, inApp, iosLive, appStoreId }) {
+/** Page affichée : `target` est la plateforme visée (android ou other). */
+export function renderPage({ target, inApp, appStoreId }) {
   const playButton = (primary) =>
     `<a class="btn${primary ? " primary" : ""}" href="${target === "android" && inApp ? PLAY_INTENT : PLAY_URL}">` +
     `${target === "android" && inApp ? "Ouvrir dans Google Play" : "Télécharger sur Google Play"}</a>`;
-  const iosButton = (primary) =>
-    iosLive
-      ? `<a class="btn${primary ? " primary" : ""}" href="${appStoreUrl(appStoreId)}">Télécharger sur l’App Store</a>`
-      : `<p class="soon">iPhone : bientôt sur l’App Store.</p>`;
+  const iosButton = `<a class="btn" href="${appStoreUrl(appStoreId)}">Télécharger sur l’App Store</a>`;
 
   let actions;
   if (target === "android") {
@@ -115,13 +88,8 @@ export function renderPage({ target, inApp, iosLive, appStoreId }) {
     if (inApp) {
       actions += `<p class="hint">Si rien ne s’ouvre, touchez ⋮ puis « Ouvrir dans le navigateur ».</p>`;
     }
-  } else if (target === "ios") {
-    actions = iosButton(true);
-    if (!iosLive) {
-      actions += `<p class="hint">Le bouton apparaîtra ici dès sa sortie.</p>`;
-    }
   } else {
-    actions = `${playButton(true)}${iosButton(false)}` +
+    actions = `${playButton(true)}${iosButton}` +
       `<p class="hint">Ouvrez cette adresse sur votre téléphone pour l’installer.</p>`;
   }
 
@@ -181,7 +149,6 @@ h1 span { color: var(--primary); }
   background: linear-gradient(180deg, var(--fill-a), var(--fill-b));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 24px var(--halo-1);
 }
-.soon { margin: 14px 0 0; font-weight: 600; }
 .hint { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
 </style>
 </head>
