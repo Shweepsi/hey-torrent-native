@@ -8,7 +8,7 @@ Une adresse courte à partager pour installer HeyWatchlist :
 | Adresse | Comportement |
 |---|---|
 | `/` sur Android | Redirige vers Google Play. Dans un navigateur intégré (Messenger, Instagram…), qui ne suit pas ce lien, affiche un bouton « Ouvrir dans Google Play » qui ouvre l'app Play Store. |
-| `/` sur iPhone | Redirige vers l'App Store. |
+| `/` sur iPhone | Redirige vers l'App Store. Dans un navigateur intégré (Messenger, Instagram…), qui afficherait la page web d'Apple sans ouvrir le magasin, affiche un bouton « Ouvrir dans l'App Store » (lien `itms-apps://`). |
 | `/` ailleurs | Les deux boutons. |
 | `/android`, `/iphone` | Liens directs vers un magasin, quel que soit l'appareil. |
 | `/confidentialite`, `/suppression-du-compte` | Pages du backend (liaison de service vers `heywatchlist-api`). |

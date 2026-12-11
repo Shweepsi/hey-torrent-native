@@ -32,6 +32,12 @@ export function appStoreUrl(id) {
   return `https://apps.apple.com/fr/app/id${id}`;
 }
 
+// Ouvre l'app App Store depuis un navigateur intégré, qui afficherait sinon
+// la page web d'Apple sans ouvrir le magasin.
+export function appStoreAppUrl(id) {
+  return `itms-apps://apps.apple.com/fr/app/id${id}`;
+}
+
 function redirect(url) {
   return new Response(null, {
     status: 302,
@@ -61,7 +67,7 @@ export async function handle(request, env) {
   // Redirection directe quand le magasin s'ouvrira à coup sûr.
   if (target === "android" && platform === "android" && !inApp) return redirect(PLAY_URL);
   if (target === "android" && platform !== "android") return redirect(PLAY_URL);
-  if (target === "ios") return redirect(appStoreUrl(env.APP_STORE_ID));
+  if (target === "ios" && !(platform === "ios" && inApp)) return redirect(appStoreUrl(env.APP_STORE_ID));
 
   return new Response(renderPage({ target, inApp, appStoreId: env.APP_STORE_ID }), {
     headers: {
@@ -75,7 +81,7 @@ export async function handle(request, env) {
   });
 }
 
-/** Page affichée : `target` est la plateforme visée (android ou other). */
+/** Page affichée : `target` est la plateforme visée (android, ios, other). */
 export function renderPage({ target, inApp, appStoreId }) {
   const playButton = (primary) =>
     `<a class="btn${primary ? " primary" : ""}" href="${target === "android" && inApp ? PLAY_INTENT : PLAY_URL}">` +
@@ -88,6 +94,10 @@ export function renderPage({ target, inApp, appStoreId }) {
     if (inApp) {
       actions += `<p class="hint">Si rien ne s’ouvre, touchez ⋮ puis « Ouvrir dans le navigateur ».</p>`;
     }
+  } else if (target === "ios") {
+    // Navigateur intégré sur iPhone (Messenger, Instagram…).
+    actions = `<a class="btn primary" href="${appStoreAppUrl(appStoreId)}">Ouvrir dans l’App Store</a>` +
+      `<p class="hint">Si rien ne s’ouvre, touchez ••• puis « Ouvrir dans Safari ».</p>`;
   } else {
     actions = `${playButton(true)}${iosButton}` +
       `<p class="hint">Ouvrez cette adresse sur votre téléphone pour l’installer.</p>`;
