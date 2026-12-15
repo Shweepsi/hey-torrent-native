@@ -101,11 +101,11 @@ private fun formatDay(epochSeconds: Long): String =
 
 private val DayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
 
-/** « Série entière », « Saison 2 », « Saisons 1, 3 et épisodes spéciaux ». `null` pour un film. */
+/** « Saison 2 », « Saisons 1, 3 et épisodes spéciaux ». `null` pour un film, ou une série pas encore figée par le serveur. */
 @Composable
 internal fun seasonsLabel(entry: WatchlistEntry): String? {
     if (entry.kind != MediaKind.Tv) return null
-    val seasons = entry.seasons ?: return stringResource(R.string.watchlist_whole_series)
+    val seasons = entry.seasons ?: return null
     val numbered = seasons.filter { it > 0 }
     val specials = 0 in seasons
     val numbers = numbered.joinToString(", ")

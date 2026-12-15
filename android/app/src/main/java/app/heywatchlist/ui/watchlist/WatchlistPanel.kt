@@ -135,7 +135,7 @@ fun WatchlistPanel(
                                 inList -> confirming = Confirm.Remove
                                 // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
                                 watched -> onSetWatched(false)
-                                // Une série sans saison connue se demande entière.
+                                // Une série sans saison connue s'ajoute sans choix : le serveur prend toutes ses saisons.
                                 isSeries && choices.isNotEmpty() -> picking = true
                                 else -> onAdd(null)
                             }
@@ -274,21 +274,24 @@ private const val PANEL_FADE_IN_MILLIS = 210
 private const val PANEL_SIZE_MILLIS = 300
 
 /**
- * Choix entre la série entière et des saisons précises. [initial] : saisons
- * déjà demandées (`null` : série entière, ou première demande).
+ * Choix des saisons : une case par saison, et « Tout cocher » / « Tout
+ * décocher » en tête. Seules les saisons cochées comptent : une nouvelle
+ * saison ne s'ajoute jamais seule. [initial] : saisons déjà choisies (`null` :
+ * première demande, ou ancienne « série entière » pas encore figée, tout
+ * coché).
  */
 @Composable
 private fun SeasonPicker(
     seasons: List<SeasonSummary>,
     initial: List<Int>?,
     busy: Boolean,
-    onSubmit: (List<Int>?) -> Unit,
+    onSubmit: (List<Int>) -> Unit,
     onCancel: () -> Unit,
 ) {
     val colors = HeyTheme.colors
     val shape = HeyTheme.shapes.card
-    var whole by rememberSaveable { mutableStateOf(initial == null) }
-    var chosen by rememberSaveable { mutableStateOf(initial.orEmpty().toList()) }
+    val numbers = seasons.map { it.number }
+    var chosen by rememberSaveable { mutableStateOf(initialSeasons(initial, numbers).toList()) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -302,21 +305,20 @@ private fun SeasonPicker(
             style = HeyTheme.typography.title,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        ChoiceRow(
-            label = stringResource(R.string.watchlist_whole_series),
-            checked = whole,
-            onToggle = {
-                whole = true
-                chosen = emptyList()
-            },
+        HeyButton(
+            text = stringResource(
+                if (allChosen(chosen.toSet(), numbers)) R.string.watchlist_select_none else R.string.watchlist_select_all,
+            ),
+            kind = HeyButtonKind.Link,
+            modifier = Modifier.padding(horizontal = 4.dp),
+            onClick = { chosen = toggleAll(chosen.toSet(), numbers).toList() },
         )
         seasons.forEach { season ->
             val label = season.name.ifBlank { stringResource(R.string.detail_season_default, season.number) }
             ChoiceRow(
                 label = label,
-                checked = !whole && season.number in chosen,
+                checked = season.number in chosen,
                 onToggle = {
-                    whole = false
                     chosen = if (season.number in chosen) chosen - season.number else chosen + season.number
                 },
             )
@@ -327,9 +329,9 @@ private fun SeasonPicker(
         ) {
             HeyButton(
                 text = stringResource(R.string.watchlist_seasons_submit),
-                enabled = !busy && (whole || chosen.isNotEmpty()),
+                enabled = !busy && chosen.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { onSubmit(if (whole) null else chosen.sorted()) },
+                onClick = { onSubmit(chosen.sorted()) },
             )
             HeyButton(
                 text = stringResource(R.string.watchlist_seasons_cancel),
