@@ -1,7 +1,8 @@
 /**
  * Surveillance des services, vue par la tâche horaire du Worker : Plex, les
  * sources de la recherche automatique, Claude, et la tâche elle-même.
- * qBittorrent n'est joint que depuis le téléphone : l'app le teste à
+ * qBittorrent, joint par le Worker seulement pour l'envoi automatique (un
+ * échec y laisse la demande « à traiter »), est testé par l'app à
  * l'ouverture de l'écran Statistiques.
  *
  * Une panne de plus de 2 h (tout de suite pour une clé Claude refusée)

@@ -36,8 +36,10 @@ class ServersViewModelTest {
             anthropicApiKey = "cle-anthropic",
             releaseRules = "MULTi VFF, 15 Go maximum",
             plex = PlexSettings("https://plex.invalid", "jeton-plex"),
+            autoSend = false,
         )
         assertEquals(full, ServerForm.from(full).toSettings())
+        assertTrue(ServerForm().toSettings().autoSend)
     }
 
     @Test

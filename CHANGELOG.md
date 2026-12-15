@@ -5,6 +5,19 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.31.0] - 2026-12-15
+
+### Ajouté
+
+- **Envoi automatique du choix de Claude** : quand la recherche automatique
+  trouve une version qui convient, le serveur l'envoie aussitôt dans
+  qBittorrent (catégorie des films ou des séries, étiquettes de l'app) et la
+  demande passe « En cours ». Si qBittorrent refuse ou ne répond pas, la
+  demande reste « À traiter » avec le choix de Claude, à envoyer depuis le
+  téléphone ; le passage n'insiste pas sur les demandes suivantes.
+- **Interrupteur « Envoi automatique à qBittorrent »** dans Serveurs > Claude
+  (APK admin), activé par défaut.
+
 ## [0.30.2] - 2026-12-03
 
 ### Corrigé

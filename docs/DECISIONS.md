@@ -323,7 +323,8 @@ facile.
 - **Claude conseille, l'administrateur décide** : après une recherche, Claude
   (`claude-opus-5-5`, choisi par le propriétaire) désigne la release qui
   respecte le mieux ses règles, avec une phrase de raison. Rien ne part vers
-  qBittorrent sans un appui de l'administrateur. Un seul appel par recherche,
+  qBittorrent sans un appui de l'administrateur (remplacé le 2026-12-15 :
+  envoi automatique, voir plus bas). Un seul appel par recherche,
   40 releases au plus, sans lien ni clé de source (noms, tailles, sources).
 - **Clé et règles** : la clé d'API Anthropic du propriétaire et ses règles
   (une phrase libre) se saisissent dans Serveurs et sont chiffrées avec les
@@ -660,6 +661,21 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
   voir ; éteindre « Vu » retire le titre (remplace « Vu » éteint = remis à voir).
 - **Bande-annonce et « Regarder sur Plex »** : dans « Où regarder », sur les deux
   apps (remplace « sur l'image » sur iPhone et « sous les bascules » sur Android).
+
+## Décidé le 2026-12-15 : envoi automatique du choix de Claude
+
+- **Le choix de Claude part seul** (demande du propriétaire) : la release
+  retenue par la recherche automatique est envoyée par le Worker à
+  qBittorrent, puis la demande passe « en cours », comme un envoi depuis le
+  téléphone. Le lien n'est gardé qu'en mémoire le temps de l'envoi : ni
+  enregistré, ni journalisé, ni montré à Claude.
+- **Interrupteur** dans Serveurs > Claude (choix du propriétaire), activé par
+  défaut (`auto_send`, absent = activé).
+- **Échec** (qBittorrent injoignable, identifiants refusés, torrent refusé) :
+  la demande reste « à traiter » avec le choix de Claude, sans nouvel essai
+  automatique ; plus aucun envoi dans le même passage.
+- **Catégorie** : celle des films ou des séries des réglages (la dernière
+  choisie au téléphone).
 
 ## Par défaut, à confirmer par le propriétaire
 
