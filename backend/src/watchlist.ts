@@ -60,7 +60,7 @@ export function parseItemPath(pathname: string): { mediaType: MediaType; tmdbId:
   return { mediaType: match[1] as MediaType, tmdbId };
 }
 
-/** Saisons du corps : absent ou `null` → série entière ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
+/** Saisons du corps : absent ou `null` → toutes les saisons de la fiche ([allSeasons]) ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
 function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): number[] | null {
   const value = body.seasons;
   if (value === undefined || value === null) return null;
@@ -81,6 +81,17 @@ function parseWatched(body: Record<string, unknown>): boolean | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "boolean") throw new ApiError("invalid_request");
   return value;
+}
+
+/**
+ * Saisons d'une série sans choix (anciennes versions de l'app, fiche sans
+ * saisons côté app) : celles de la fiche TMDB, hors spéciaux (saison 0),
+ * annoncées comprises. `null` si la fiche n'en donne aucune. Une série ne
+ * suit jamais seule une nouvelle saison (choix du propriétaire, 2026-12-15).
+ */
+export function allSeasons(seasons: Set<number>): number[] | null {
+  const list = [...seasons].filter((season) => season > 0).sort((a, b) => a - b);
+  return list.length > 0 ? list : null;
 }
 
 /** Ce que le Worker garde d'une fiche TMDB. */
@@ -320,10 +331,11 @@ async function put(
 ): Promise<Response> {
   const claims = await authenticate(request, env, now);
   const body = await readJson(request);
-  const seasons = parseSeasons(body, mediaType);
+  const chosen = parseSeasons(body, mediaType);
   const watched = parseWatched(body);
   const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
-  if (seasons && seasons.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
+  if (chosen && chosen.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
+  const seasons = mediaType === "tv" ? (chosen ?? allSeasons(tmdb.seasons)) : null;
 
   if (!(await inPlexMode(env, claims.userId))) {
     await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now).run();

@@ -431,9 +431,25 @@ describe("ajout", () => {
 });
 
 describe("séries", () => {
-  it("demande la série entière par défaut", async () => {
+  it("fige une série ajoutée sans saisons sur ses saisons TMDB", async () => {
     const { item } = (await (await put(admin, "tv/95396")).json()) as { item: WatchlistItem };
-    expect(item).toMatchObject({ media_type: "tv", title: "Severance", year: 2022, seasons: null });
+    expect(item).toMatchObject({ media_type: "tv", title: "Severance", year: 2022, seasons: [1, 2] });
+  });
+
+  it("fige aussi un « Vu » envoyé sans saisons", async () => {
+    const { item } = (await (await put(admin, "tv/95396", { watched: true })).json()) as { item: WatchlistItem };
+    expect(item.seasons).toEqual([1, 2]);
+  });
+
+  it("garde null quand la fiche n'a aucune saison", async () => {
+    TITLES["/3/tv/1"] = { id: 1, name: "Pilote", poster_path: null, first_air_date: "" };
+    try {
+      const response = await put(admin, "tv/1");
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as { item: WatchlistItem }).item.seasons).toBeNull();
+    } finally {
+      delete TITLES["/3/tv/1"];
+    }
   });
 
   it("garde les saisons choisies, triées et sans doublon", async () => {
@@ -446,7 +462,7 @@ describe("séries", () => {
     await put(admin, "tv/95396", { seasons: [2] });
     expect((await listOf(admin))[0]?.seasons).toEqual([2]);
     await put(admin, "tv/95396", { seasons: null });
-    expect((await listOf(admin))[0]?.seasons).toBeNull();
+    expect((await listOf(admin))[0]?.seasons).toEqual([1, 2]);
   });
 
   it("refuse des saisons invalides", async () => {
