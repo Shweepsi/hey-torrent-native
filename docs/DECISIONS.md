@@ -184,6 +184,7 @@ facile.
 - **Séries** (choix du propriétaire, ancien point n°6) : on demande la série
   entière ou des saisons au choix. Une liste de saisons vide est refusée ;
   `null` veut dire « série entière ». Le choix se modifie depuis la fiche.
+  (Remplacé le 2026-12-15 : plus de « série entière », voir plus bas.)
 - **Une demande par titre** (`requests`, unique sur type et identifiant TMDB).
   Ses demandeurs sont les lignes vivantes de `watchlist_items` : pas de table
   de rattachement séparée. Retirer un titre est une suppression logique
@@ -310,7 +311,8 @@ facile.
   la session avec `commit()`.
 - **Séries** : une demande de série ne passe « disponible » que quand chaque
   saison voulue est sur Plex en entier (épisodes déjà diffusés d'après TMDB ;
-  « toute la série » = saisons commencées, sans les spéciaux). Ajouter une
+  « toute la série » = saisons commencées, sans les spéciaux ; plus de « toute
+  la série » depuis le 2026-12-15). Ajouter une
   saison absente à une série disponible la remet « demandée ». L'administrateur
   a un bouton « Déjà sur Plex » pour ce que les webhooks n'ont pas vu.
 - **APK admin** : plus jamais en artefact public ; envoyé par Firebase App
@@ -660,6 +662,27 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
   voir ; éteindre « Vu » retire le titre (remplace « Vu » éteint = remis à voir).
 - **Bande-annonce et « Regarder sur Plex »** : dans « Où regarder », sur les deux
   apps (remplace « sur l'image » sur iPhone et « sous les bascules » sur Android).
+
+## Décidé le 2026-12-15 : saisons sans « Série entière »
+
+- **Plus de « Série entière »** (choix du propriétaire) : le choix des saisons
+  n'a plus qu'une case par saison et « Tout cocher » / « Tout décocher » en
+  tête. « Ajouter » demande au moins une saison.
+- **Jamais de suivi automatique** : seules les saisons cochées comptent. Une
+  nouvelle saison s'ajoute avec « Modifier les saisons ». (Déjà avant, une
+  série « Sur Plex » ne repassait « Demandé » que lors d'un ajout ou d'un
+  changement de saisons.)
+- **Saisons annoncées** : proposées et cochées par « Tout cocher ». Une saison
+  cochée pas encore sortie garde la demande « Demandé » jusqu'à son arrivée
+  sur Plex, même des mois (accepté) ; la recherche automatique continue et
+  l'alerte « sans release » peut se déclencher.
+- **Le serveur fige** : un ajout de série sans saisons (anciennes versions de
+  l'app, fiche sans saisons) prend les saisons de la fiche TMDB, hors 0. Les
+  anciennes entrées `seasons = NULL` sont figées de même, une fois, par la
+  tâche horaire (40 titres par passage, toutes les entrées d'un titre à la
+  fois ; une fiche en échec est retentée). `NULL` ne reste que pour une fiche
+  sans aucune saison. La conversion ne relance pas la recherche, mais change
+  l'empreinte : un nouvel avis de Claude par série en attente, une fois.
 
 ## Par défaut, à confirmer par le propriétaire
 

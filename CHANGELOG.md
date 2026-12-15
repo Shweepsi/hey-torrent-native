@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.31.0] - 2026-12-15
+
+### Modifié
+
+- **Plus de « Série entière »** : on coche les saisons voulues, avec « Tout
+  cocher » / « Tout décocher » (iPhone et Android). Une nouvelle saison ne
+  s'ajoute plus jamais seule.
+- **Serveur** : une série ajoutée sans choix (anciennes versions) prend les
+  saisons de sa fiche, hors épisodes spéciaux ; les anciennes « séries
+  entières » sont figées de même, une fois, par la tâche horaire.
+
 ## [0.30.2] - 2026-12-03
 
 ### Corrigé
