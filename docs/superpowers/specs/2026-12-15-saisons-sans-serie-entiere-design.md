@@ -16,6 +16,9 @@ garder que des saisons cochées, avec un moyen de toutes les cocher d'un coup.
   saisons »).
 - **Les séries déjà en « Série entière » sont figées** sur leurs saisons, une
   fois, côté serveur ; les anciennes versions de l'app aussi.
+- **Les saisons annoncées restent dans la liste** et « Tout cocher » les
+  coche. Une saison cochée pas encore sortie garde la demande « Demandé »
+  jusqu'à ce qu'elle soit sur Plex, même des mois (accepté par Loïc).
 
 ## Approches envisagées
 
@@ -34,14 +37,20 @@ garder que des saisons cochées, avec un moyen de toutes les cocher d'un coup.
 - **Worker, à l'écriture** : un ajout de série sans saisons (anciennes
   versions, fiche sans saisons) est enregistré avec les saisons de la fiche
   TMDB, hors saison 0, c'est-à-dire ce que « Tout cocher » aurait coché ce
-  jour-là.
+  jour-là (saisons annoncées comprises).
 - **Worker, une fois** : les entrées existantes à `seasons = NULL` sont
   converties de la même façon, par lots, dans la tâche horaire (fiche TMDB en
   cache). Rien n'est effacé.
 - **Plus de suivi automatique** : sans `null`, `missingSeasons` et
-  `reopenIfMissing` ne regardent que les saisons listées ; une nouvelle saison
-  ne remet plus une série « Sur Plex » en « Demandé ». La notification « La
-  saison … est sortie » des comptes libres reste.
+  `reopenIfMissing` ne regardent que les saisons listées. Aujourd'hui déjà, une
+  série « Sur Plex » ne repasse en « Demandé » que lors d'un ajout ou d'un
+  changement de saisons, jamais seule : rien à retirer de ce côté. La
+  notification « La saison … est sortie » des comptes libres reste.
+- **Effets connus** : une demande qui attend une saison pas encore sortie
+  continue d'être cherchée toutes les 6 h et peut déclencher l'alerte « sans
+  release depuis quelques semaines » ; la conversion des séries en attente
+  change l'empreinte de recherche, donc un nouvel avis de Claude pour chacune,
+  une fois.
 - **Docs** : `docs/DECISIONS.md` (nouvelle section, et note sous « Décidé au
   jalon 4 » et sous la règle « toute la série » du 2026-11-28), `CHANGELOG.md`,
   version montée.
@@ -56,7 +65,5 @@ garder que des saisons cochées, avec un moyen de toutes les cocher d'un coup.
 
 - La lecture d'une valeur `seasons` illisible reste tolérante (traitée comme
   toutes les saisons de la fiche).
-- « Tout cocher » s'applique aussi aux saisons annoncées sans épisode, puisque
-  la liste les montre déjà.
 - La conversion des anciennes entrées ne relance pas la recherche
   automatique (le périmètre ne change pas ce jour-là).
