@@ -485,7 +485,7 @@ choisie ; il peut préparer le code pour que le choix reste facile.
   la même demande et toutes notifiées).
 - Retirer un média de sa watchlist ne supprime la demande que si personne
   d'autre ne l'attend et qu'elle n'est pas encore `en cours`.
-- Pour les séries : demande de la série entière ou de saisons au choix
+- Pour les séries : demande de la série entière ou de saisons au choix (remplacé le 2026-12-15 : saisons cochées seulement, avec « Tout cocher » ; voir `docs/DECISIONS.md`)
   (décidé par le propriétaire le 2026-11-26).
 - Règle de conflit : **la dernière modification gagne, champ par champ**,
   avec un horodatage `updated_at` posé par le Worker ; suppression logique
