@@ -94,6 +94,43 @@ export function allSeasons(seasons: Set<number>): number[] | null {
   return list.length > 0 ? list : null;
 }
 
+/** Titres « série entière » figés au plus par passage de la tâche horaire (fiches TMDB). */
+export const FREEZE_BATCH = 40;
+
+/**
+ * Fige, une fois, les anciennes entrées « série entière » (`seasons = NULL`)
+ * sur les saisons de leur fiche ([allSeasons]) : toutes les entrées vivantes
+ * d'un titre à la fois, au plus [FREEZE_BATCH] titres, les plus anciens
+ * d'abord. Un titre dont la fiche échoue ou n'a aucune saison est retenté au
+ * passage suivant. Ne relance pas la recherche : le périmètre ne change pas
+ * ce jour-là. Renvoie le nombre de titres figés.
+ */
+export async function freezeWholeSeries(env: Env, fetcher: FetchLike, now: number): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `SELECT tmdb_id FROM watchlist_items
+     WHERE media_type = 'tv' AND seasons IS NULL AND deleted_at IS NULL
+     GROUP BY tmdb_id ORDER BY MIN(added_at), tmdb_id LIMIT ${FREEZE_BATCH}`,
+  ).all<{ tmdb_id: number }>();
+  let frozen = 0;
+  for (const { tmdb_id: tmdbId } of results) {
+    let seasons: number[] | null;
+    try {
+      seasons = allSeasons(readTmdbTitle(await cachedTmdb(env, fetcher, `tv/${tmdbId}`, new URLSearchParams(), now), "tv").seasons);
+    } catch {
+      continue;
+    }
+    if (!seasons) continue;
+    await env.DB.prepare(
+      `UPDATE watchlist_items SET seasons = ?1, updated_at = ?2
+       WHERE media_type = 'tv' AND tmdb_id = ?3 AND seasons IS NULL AND deleted_at IS NULL`,
+    )
+      .bind(JSON.stringify(seasons), now, tmdbId)
+      .run();
+    frozen += 1;
+  }
+  return frozen;
+}
+
 /** Ce que le Worker garde d'une fiche TMDB. */
 interface TmdbTitle {
   title: string;

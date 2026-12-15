@@ -36,7 +36,7 @@ import { wantedSeasons } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
 import { containsWord, searchSource, type FeedItem, type Mode, type SourceFailure } from "./torznab";
-import type { MediaType } from "./watchlist";
+import { freezeWholeSeries, type MediaType } from "./watchlist";
 
 /** Intervalle entre deux recherches d'une même demande, pour ses premiers essais. */
 export const SEARCH_INTERVAL = 6 * 3600;
@@ -291,6 +291,12 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
     await alertsDue(env, fetcher, sender, now);
   } catch (error) {
     console.error("automation alerts failed", error instanceof Error ? error.name : typeof error);
+  }
+  // Anciennes séries « entières » figées sur leurs saisons (une fois, par lots).
+  try {
+    await freezeWholeSeries(env, fetcher, now);
+  } catch (error) {
+    console.error("automation freeze failed", error instanceof Error ? error.name : typeof error);
   }
   const [adminId] = await adminIds(env);
   if (!adminId) return;
