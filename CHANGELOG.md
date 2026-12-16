@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.33.0] - 2026-12-16
+
+### Ajouté
+
+- **Recherche saison par saison** : quand aucune release ne couvre toutes les
+  saisons voulues d'une série, la recherche automatique cherche chaque saison
+  manquante, Claude choisit une release par saison et tout part dans
+  qBittorrent. Les saisons encore introuvables ou pas encore sorties sont
+  recherchées aux passages suivants, même quand la série est « en cours ».
+  Seulement avec l'envoi automatique ; serveur uniquement.
+
 ## [0.32.0] - 2026-12-16
 
 ### Ajouté
