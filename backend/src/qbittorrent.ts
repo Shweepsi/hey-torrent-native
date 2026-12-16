@@ -96,6 +96,26 @@ class Client {
         .find((c) => c.startsWith("SID=") || c.includes("_SID=")) ?? null;
   }
 
+  /** Noms des catégories existantes, triés sans tenir compte de la casse. */
+  async categories(): Promise<string[]> {
+    const response = await this.call("/api/v2/torrents/categories");
+    const body = await Client.text(response);
+    if (response.status === 401 || response.status === 403) throw new QbitError("auth_failed");
+    if (!response.ok) throw new QbitError("unreachable");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      throw new QbitError("unreachable");
+    }
+    // Un objet `{ "nom": { "name": …, "savePath": … } }` : seuls les noms comptent.
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
+    return Object.keys(parsed)
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0 && name.length <= 100 && !/[\\\n\r]/.test(name))
+      .sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+  }
+
   async add(torrent: NewTorrent): Promise<void> {
     // La catégorie existe peut-être déjà (409) : seul un refus d'accès compte.
     const created = await this.call("/api/v2/torrents/createCategory", new URLSearchParams({ category: torrent.category, savePath: "" }));
@@ -114,16 +134,42 @@ class Client {
   }
 }
 
-/** Ajoute un torrent dans sa catégorie (créée au besoin), avec les étiquettes de l'app. */
-export async function addTorrent(fetcher: FetchLike, connection: QbitConnection, torrent: NewTorrent): Promise<QbitResult> {
-  try {
-    const client = new Client(fetcher, connection);
-    await client.login();
-    await client.add(torrent);
-    return "ok";
-  } catch (error) {
-    if (error instanceof QbitError) return error.result;
-    return "unreachable";
+/**
+ * Session d'un passage : une seule connexion pour la lecture des catégories
+ * et les envois. Chaque méthode rend l'issue au lieu de lever.
+ */
+export class QbitSession {
+  private readonly client: Client;
+  private connected = false;
+
+  constructor(fetcher: FetchLike, connection: QbitConnection) {
+    this.client = new Client(fetcher, connection);
+  }
+
+  private async run<T>(action: () => Promise<T>): Promise<T | Exclude<QbitResult, "ok">> {
+    try {
+      if (!this.connected) {
+        await this.client.login();
+        this.connected = true;
+      }
+      return await action();
+    } catch (error) {
+      if (error instanceof QbitError) return error.result;
+      return "unreachable";
+    }
+  }
+
+  /** Catégories existantes, ou la raison de l'échec. */
+  categories(): Promise<string[] | Exclude<QbitResult, "ok">> {
+    return this.run(() => this.client.categories());
+  }
+
+  /** Ajoute un torrent dans sa catégorie (créée au besoin), avec les étiquettes de l'app. */
+  add(torrent: NewTorrent): Promise<QbitResult> {
+    return this.run(async () => {
+      await this.client.add(torrent);
+      return "ok" as const;
+    });
   }
 }
 

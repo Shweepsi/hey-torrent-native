@@ -5,6 +5,15 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.34.0] - 2026-12-16
+
+### Modifié
+
+- **Claude choisit la catégorie de qBittorrent** pour l'envoi automatique,
+  parmi les catégories qui existent déjà (films, séries, animation…), dans le
+  même appel que la release. Sans liste ou avec une réponse hors liste, la
+  catégorie des réglages reste utilisée.
+
 ## [0.33.0] - 2026-12-16
 
 ### Ajouté

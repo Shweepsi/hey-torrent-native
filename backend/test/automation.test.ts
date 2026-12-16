@@ -39,13 +39,13 @@ function rss(items: { title: string; size?: number; seeders?: number; link?: str
   return new Response(`<?xml version="1.0"?><rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>${body}</channel></rss>`);
 }
 
-function claudeChoice(choice: string, reason: string): Response {
+function claudeChoice(choice: string, reason: string, category?: string): Response {
   return Response.json({
     id: "msg_test",
     type: "message",
     role: "assistant",
     model: RECOMMEND_MODEL,
-    content: [{ type: "text", text: JSON.stringify({ choice, reason }) }],
+    content: [{ type: "text", text: JSON.stringify({ choice, reason, category }) }],
     stop_reason: "end_turn",
     stop_sequence: null,
     usage: { input_tokens: 500, output_tokens: 40 },
@@ -58,6 +58,8 @@ interface World {
   claude?: () => Response;
   plex?: (url: URL) => Response;
   qbit?: (url: URL, init: RequestInit) => Response;
+  /** Catégories de qBittorrent ; par défaut aucune. */
+  categories?: () => Response;
 }
 
 function world(w: World) {
@@ -67,6 +69,9 @@ function world(w: World) {
     if (url.hostname === "source.test") return w.feed ? w.feed(url) : rss([]);
     if (url.hostname === "api.anthropic.com") return w.claude ? w.claude() : new Response("{}", { status: 500 });
     if (url.hostname === "plex.test" && w.plex) return w.plex(url);
+    if (url.hostname === "qbit.test" && url.pathname.endsWith("/api/v2/torrents/categories")) {
+      return w.categories ? w.categories() : Response.json({});
+    }
     if (url.hostname === "qbit.test" && w.qbit) return w.qbit(url, init);
     return new Response("{}", { status: 404 });
   });
@@ -577,6 +582,64 @@ describe("envoi automatique", () => {
 
     await run();
     expect(await row("r-refus")).toMatchObject({ status: "requested", candidate_title: "Le.Film.2024.1080p", release_title: null });
+  });
+
+  it("Claude choisit la catégorie dans la liste de qBittorrent", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-cat", "movie", 101, "Le Film");
+    const sent: Sent[] = [];
+    world({
+      feed: () => rss([{ title: "Le.Film.2024.MULTi.2160p" }]),
+      categories: () => Response.json({ "Films 4K": { name: "Films 4K", savePath: "" }, Animation: { name: "Animation", savePath: "" } }),
+      claude: () => claudeChoice("c0", "4K en MULTi.", "Films 4K"),
+      qbit: qbit(sent),
+    });
+
+    await run();
+    expect(await row("r-cat")).toMatchObject({ status: "in_progress" });
+    expect(sent.find((s) => s.route === "/api/v2/torrents/add")?.fields.category).toBe("Films 4K");
+    // Une seule connexion pour la lecture des catégories et l'envoi.
+    expect(sent.filter((s) => s.route === "/api/v2/auth/login")).toHaveLength(1);
+    const body = JSON.parse(callsTo("api.anthropic.com")[0]?.body ?? "{}") as {
+      messages: { content: string }[];
+      output_config: { format: { schema: { properties: { category?: { enum: string[] } }; required: string[] } } };
+    };
+    expect(JSON.parse(body.messages[0]?.content ?? "{}").categories_qbittorrent).toEqual(["Animation", "Films 4K"]);
+    expect(body.output_config.format.schema.properties.category?.enum).toEqual(["Animation", "Films 4K"]);
+    expect(body.output_config.format.schema.required).toContain("category");
+  });
+
+  it("catégorie hors liste ou absente : celle des réglages", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-hors", "movie", 101, "Le Film");
+    const sent: Sent[] = [];
+    world({
+      feed: () => rss([{ title: "Le.Film.2024.1080p" }]),
+      categories: () => Response.json({ Animation: {} }),
+      claude: () => claudeChoice("c0", "Bien.", "Inventée"),
+      qbit: qbit(sent),
+    });
+
+    await run();
+    expect(sent.find((s) => s.route === "/api/v2/torrents/add")?.fields.category).toBe("Films 4K");
+  });
+
+  it("catégories illisibles : Claude conseille sans liste, rien ne part", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-illisible", "movie", 101, "Le Film");
+    const sent: Sent[] = [];
+    world({
+      feed: () => rss([{ title: "Le.Film.2024.1080p" }]),
+      categories: () => new Response("", { status: 502 }),
+      claude: () => claudeChoice("c0", "Bien."),
+      qbit: qbit(sent),
+    });
+
+    await run();
+    expect(await row("r-illisible")).toMatchObject({ status: "requested", candidate_title: "Le.Film.2024.1080p" });
+    expect(sent.filter((s) => s.route === "/api/v2/torrents/add")).toEqual([]);
+    const body = JSON.parse(callsTo("api.anthropic.com")[0]?.body ?? "{}") as { messages: { content: string }[] };
+    expect(body.messages[0]?.content).not.toContain("categories_qbittorrent");
   });
 });
 
