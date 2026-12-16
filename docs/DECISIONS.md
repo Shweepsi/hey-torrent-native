@@ -697,8 +697,12 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
 - **Échec** (qBittorrent injoignable, identifiants refusés, torrent refusé) :
   la demande reste « à traiter » avec le choix de Claude, sans nouvel essai
   automatique ; plus aucun envoi dans le même passage.
-- **Catégorie** : celle des films ou des séries des réglages (la dernière
-  choisie au téléphone).
+- **Catégorie** (2026-12-16, demande du propriétaire) : Claude la choisit
+  dans la liste des catégories existantes de qBittorrent, lue une fois par
+  passage, dans le même appel que la release. Sans liste, ou avec une réponse
+  hors liste : celle des films ou des séries des réglages (la dernière
+  choisie au téléphone). Si la liste ne se lit pas, rien ne part dans ce
+  passage.
 
 ## Décidé le 2026-12-16 : recherche saison par saison
 

@@ -41,7 +41,7 @@ import { ApiError } from "./http";
 import { picksDue, syncHistory } from "./history";
 import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
-import { addTorrent, magnetHash, type QbitResult } from "./qbittorrent";
+import { QbitSession, magnetHash, type QbitResult } from "./qbittorrent";
 import { airedEpisodesOf, missingSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
@@ -168,6 +168,40 @@ interface SearchRun {
   assistantFailures: number;
   /** Premier échec de qBittorrent du passage : plus d'envoi automatique jusqu'au suivant. */
   qbitFailure: Exclude<QbitResult, "ok"> | null;
+  /** Connexion à qBittorrent du passage, ouverte au premier besoin. */
+  qbit?: QbitSession;
+  /** Catégories de qBittorrent, lues une fois par passage (`undefined` : pas encore lues). */
+  categories?: string[];
+}
+
+function sessionOf(fetcher: FetchLike, settings: WorkerSettings, run: SearchRun): QbitSession | null {
+  if (!settings.qbit) return null;
+  run.qbit ??= new QbitSession(fetcher, settings.qbit);
+  return run.qbit;
+}
+
+/**
+ * Catégories proposées à Claude, seulement si l'envoi automatique peut se
+ * faire. Un échec de lecture compte comme un échec de qBittorrent.
+ */
+async function qbitCategories(fetcher: FetchLike, settings: WorkerSettings, run: SearchRun): Promise<string[]> {
+  const session = sessionOf(fetcher, settings, run);
+  if (!canAutoSend(settings, run) || !session) return [];
+  if (run.categories === undefined) {
+    const result = await session.categories();
+    if (typeof result === "string") {
+      run.qbitFailure = result;
+      run.categories = [];
+    } else {
+      run.categories = result;
+    }
+  }
+  return run.categories;
+}
+
+/** Catégorie de l'envoi : celle de Claude, sinon celle des réglages pour ce type. */
+function categoryFor(settings: WorkerSettings, mediaType: MediaType, chosen: string | undefined): string {
+  return chosen ?? (mediaType === "movie" ? settings.movieCategory : settings.seriesCategory);
 }
 
 /** Issue d'une recherche sans release retenue. */
@@ -235,7 +269,8 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     };
     let choice;
     try {
-      choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now));
+      const categories = await qbitCategories(fetcher, settings, run);
+      choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now), categories);
     } catch (error) {
       return assistantFailed(error, run, checked);
     }
@@ -251,12 +286,12 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
       )
         .bind(chosen.title, choice.reason, now, fingerprint, request.id)
         .run();
-      await autoSend(env, fetcher, settings, request, chosen, run, now);
+      await autoSend(env, fetcher, settings, request, chosen, categoryFor(settings, request.media_type, choice.category), run, now);
       return true;
     }
     if (chosen && seasons) {
       // Série « en cours » incomplète : la release des saisons manquantes part aussitôt.
-      await sendSeasons(env, fetcher, settings, request, [{ item: chosen, seasons }], choice.reason, fingerprint, run, now);
+      await sendSeasons(env, fetcher, settings, request, [{ item: chosen, seasons }], choice.reason, categoryFor(settings, "tv", choice.category), fingerprint, run, now);
       return true;
     }
   }
@@ -354,7 +389,8 @@ async function searchSeasons(
   const wanted: Wanted = { media_type: "tv", title: request.title, original_title: facts.originalTitle, year: request.year ?? undefined, seasons: targets };
   let recommendation;
   try {
-    recommendation = await recommendSeasons(settings.anthropicKey ?? "", settings.rules, wanted, offered, fetcher, aiMeter(env, "recommend", now));
+    const categories = await qbitCategories(fetcher, settings, run);
+    recommendation = await recommendSeasons(settings.anthropicKey ?? "", settings.rules, wanted, offered, fetcher, aiMeter(env, "recommend", now), categories);
   } catch (error) {
     return assistantFailed(error, run, checked);
   }
@@ -375,7 +411,7 @@ async function searchSeasons(
     await checked({ fingerprint });
     return true;
   }
-  await sendSeasons(env, fetcher, settings, request, [...byId.values()], recommendation.reason, fingerprint, run, now);
+  await sendSeasons(env, fetcher, settings, request, [...byId.values()], recommendation.reason, categoryFor(settings, "tv", recommendation.category), fingerprint, run, now);
   return true;
 }
 
@@ -396,14 +432,16 @@ async function sendSeasons(
   request: DueRequest,
   releases: { item: FeedItem; seasons: number[] }[],
   reason: string,
+  category: string,
   fingerprint: string,
   run: SearchRun,
   now: number,
 ): Promise<void> {
   const sentNow: { item: FeedItem; seasons: number[] }[] = [];
   for (const release of releases) {
-    if (!canAutoSend(settings, run) || !settings.qbit || !release.item.link) break;
-    const result = await addTorrent(fetcher, settings.qbit, { link: release.item.link, category: settings.seriesCategory, requestId: request.id });
+    const session = sessionOf(fetcher, settings, run);
+    if (!canAutoSend(settings, run) || !session || !release.item.link) break;
+    const result = await session.add({ link: release.item.link, category, requestId: request.id });
     if (result !== "ok") {
       run.qbitFailure = result;
       break;
@@ -442,15 +480,13 @@ async function autoSend(
   settings: WorkerSettings,
   request: DueRequest,
   chosen: FeedItem,
+  category: string,
   run: SearchRun,
   now: number,
 ): Promise<void> {
-  if (!settings.autoSend || !settings.qbit || !chosen.link || run.qbitFailure) return;
-  const result = await addTorrent(fetcher, settings.qbit, {
-    link: chosen.link,
-    category: request.media_type === "movie" ? settings.movieCategory : settings.seriesCategory,
-    requestId: request.id,
-  });
+  const session = sessionOf(fetcher, settings, run);
+  if (!canAutoSend(settings, run) || !session || !chosen.link) return;
+  const result = await session.add({ link: chosen.link, category, requestId: request.id });
   if (result !== "ok") {
     run.qbitFailure = result;
     return;
