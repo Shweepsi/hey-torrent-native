@@ -96,7 +96,7 @@ class AdminListsTest {
     }
 
     @Test
-    fun `catégories illisibles : l'échec est montré dans le choix`() = runTest(main.dispatcher) {
+    fun `catégories illisibles, l'échec est montré dans le choix`() = runTest(main.dispatcher) {
         val gateway = FakeAdminGateway().apply {
             downloadsResult = Result.success(listOf(download()))
             categoriesResult = failure(AdminFailure.QbitUnreachable)
