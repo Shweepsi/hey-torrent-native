@@ -102,7 +102,7 @@ appareil.
 - [x] États : demandée, en cours, disponible, refusée.
 - [x] Synchronisation avec D1, file d'attente hors ligne, dernière
       modification gagnante.
-- [x] Séries : série entière ou saisons au choix (décidé le 2026-11-26).
+- [x] Séries : série entière ou saisons au choix (décidé le 2026-11-26). Remplacé le 2026-12-15 : saisons cochées seulement (0.31.0).
 - [ ] CI verte sur Android et iPhone, puis essai sur appareil : Camille
       demande un film sur iPhone et la demande apparaît dans D1.
 - [x] État « déjà disponible » : un film présent dans `library` affiche

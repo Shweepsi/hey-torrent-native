@@ -137,7 +137,8 @@
     <string name="poster_menu_cancel">Annuler</string>
     <string name="watchlist_edit_seasons">Modifier les saisons</string>
     <string name="watchlist_choose_seasons">Quelles saisons vous intéressent ?</string>
-    <string name="watchlist_whole_series">Série entière</string>
+    <string name="watchlist_select_all">Tout cocher</string>
+    <string name="watchlist_select_none">Tout décocher</string>
     <string name="watchlist_specials">Épisodes spéciaux</string>
     <string name="watchlist_seasons_submit">Ajouter</string>
     <string name="watchlist_seasons_cancel">Annuler</string>

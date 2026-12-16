@@ -150,41 +150,40 @@ struct WatchlistSection: View {
     }
 }
 
-/// Choix entre la série entière et des saisons précises. `initial` : saisons
-/// déjà demandées (`nil` : série entière, ou première demande).
+/// Choix des saisons : un interrupteur par saison, et « Tout cocher » / « Tout
+/// décocher » en tête. Seules les saisons cochées comptent : une nouvelle
+/// saison ne s'ajoute jamais seule. `initial` : saisons déjà choisies (`nil` :
+/// première demande, ou ancienne « série entière » pas encore figée, tout coché).
 private struct SeasonPickerSheet: View {
     let seasons: [SeasonEntry]
-    let onSubmit: ([Int]?) -> Void
+    let onSubmit: ([Int]) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var whole: Bool
     @State private var chosen: Set<Int>
 
-    init(seasons: [SeasonEntry], initial: [Int]?, onSubmit: @escaping ([Int]?) -> Void) {
+    init(seasons: [SeasonEntry], initial: [Int]?, onSubmit: @escaping ([Int]) -> Void) {
         self.seasons = seasons
         self.onSubmit = onSubmit
-        _whole = State(initialValue: initial == nil)
-        _chosen = State(initialValue: Set(initial ?? []))
+        _chosen = State(initialValue: Set(initial ?? seasons.map(\.number)))
+    }
+
+    private var allChosen: Bool {
+        !seasons.isEmpty && seasons.allSatisfy { chosen.contains($0.number) }
     }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("watchlist.wholeSeries", isOn: Binding(
-                        get: { whole },
-                        set: { on in
-                            whole = on
-                            if on { chosen = [] }
-                        }
-                    ))
+                    Button(allChosen ? "watchlist.selectNone" : "watchlist.selectAll") {
+                        chosen = allChosen ? [] : Set(seasons.map(\.number))
+                    }
                 }
                 Section("detail.seasons.title") {
                     ForEach(seasons) { season in
                         Toggle(isOn: Binding(
-                            get: { !whole && chosen.contains(season.number) },
+                            get: { chosen.contains(season.number) },
                             set: { on in
-                                whole = false
                                 if on { chosen.insert(season.number) } else { chosen.remove(season.number) }
                             }
                         )) {
@@ -203,8 +202,8 @@ private struct SeasonPickerSheet: View {
                     Button("watchlist.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("watchlist.add.short") { onSubmit(whole ? nil : chosen.sorted()) }
-                        .disabled(!whole && chosen.isEmpty)
+                    Button("watchlist.add.short") { onSubmit(chosen.sorted()) }
+                        .disabled(chosen.isEmpty)
                 }
             }
         }

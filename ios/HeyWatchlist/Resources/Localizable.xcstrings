@@ -1921,6 +1921,30 @@
         }
       }
     },
+    "watchlist.selectAll" : {
+      "comment" : "Coche toutes les saisons d'une série.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout cocher"
+          }
+        }
+      }
+    },
+    "watchlist.selectNone" : {
+      "comment" : "Décoche toutes les saisons d'une série.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout décocher"
+          }
+        }
+      }
+    },
     "watchlist.specials" : {
       "comment" : "Saison 0 de TMDB, seule demandée.",
       "extractionState" : "manual",
@@ -2109,18 +2133,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vu le %@"
-          }
-        }
-      }
-    },
-    "watchlist.wholeSeries" : {
-      "comment" : "Demande de toute la série.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Série entière"
           }
         }
       }
