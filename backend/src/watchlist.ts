@@ -60,7 +60,7 @@ export function parseItemPath(pathname: string): { mediaType: MediaType; tmdbId:
   return { mediaType: match[1] as MediaType, tmdbId };
 }
 
-/** Saisons du corps : absent ou `null` → série entière ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
+/** Saisons du corps : absent ou `null` → toutes les saisons de la fiche ([allSeasons]) ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
 function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): number[] | null {
   const value = body.seasons;
   if (value === undefined || value === null) return null;
@@ -81,6 +81,54 @@ function parseWatched(body: Record<string, unknown>): boolean | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "boolean") throw new ApiError("invalid_request");
   return value;
+}
+
+/**
+ * Saisons d'une série sans choix (anciennes versions de l'app, fiche sans
+ * saisons côté app) : celles de la fiche TMDB, hors spéciaux (saison 0),
+ * annoncées comprises. `null` si la fiche n'en donne aucune. Une série ne
+ * suit jamais seule une nouvelle saison (choix du propriétaire, 2026-12-15).
+ */
+export function allSeasons(seasons: Set<number>): number[] | null {
+  const list = [...seasons].filter((season) => season > 0).sort((a, b) => a - b);
+  return list.length > 0 ? list : null;
+}
+
+/** Titres « série entière » figés au plus par passage de la tâche horaire (fiches TMDB). */
+export const FREEZE_BATCH = 40;
+
+/**
+ * Fige, une fois, les anciennes entrées « série entière » (`seasons = NULL`)
+ * sur les saisons de leur fiche ([allSeasons]) : toutes les entrées vivantes
+ * d'un titre à la fois, au plus [FREEZE_BATCH] titres, les plus anciens
+ * d'abord. Un titre dont la fiche échoue ou n'a aucune saison est retenté au
+ * passage suivant. Ne relance pas la recherche : le périmètre ne change pas
+ * ce jour-là. Renvoie le nombre de titres figés.
+ */
+export async function freezeWholeSeries(env: Env, fetcher: FetchLike, now: number): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `SELECT tmdb_id FROM watchlist_items
+     WHERE media_type = 'tv' AND seasons IS NULL AND deleted_at IS NULL
+     GROUP BY tmdb_id ORDER BY MIN(added_at), tmdb_id LIMIT ${FREEZE_BATCH}`,
+  ).all<{ tmdb_id: number }>();
+  let frozen = 0;
+  for (const { tmdb_id: tmdbId } of results) {
+    let seasons: number[] | null;
+    try {
+      seasons = allSeasons(readTmdbTitle(await cachedTmdb(env, fetcher, `tv/${tmdbId}`, new URLSearchParams(), now), "tv").seasons);
+    } catch {
+      continue;
+    }
+    if (!seasons) continue;
+    await env.DB.prepare(
+      `UPDATE watchlist_items SET seasons = ?1, updated_at = ?2
+       WHERE media_type = 'tv' AND tmdb_id = ?3 AND seasons IS NULL AND deleted_at IS NULL`,
+    )
+      .bind(JSON.stringify(seasons), now, tmdbId)
+      .run();
+    frozen += 1;
+  }
+  return frozen;
 }
 
 /** Ce que le Worker garde d'une fiche TMDB. */
@@ -320,10 +368,11 @@ async function put(
 ): Promise<Response> {
   const claims = await authenticate(request, env, now);
   const body = await readJson(request);
-  const seasons = parseSeasons(body, mediaType);
+  const chosen = parseSeasons(body, mediaType);
   const watched = parseWatched(body);
   const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
-  if (seasons && seasons.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
+  if (chosen && chosen.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
+  const seasons = mediaType === "tv" ? (chosen ?? allSeasons(tmdb.seasons)) : null;
 
   if (!(await inPlexMode(env, claims.userId))) {
     await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now).run();

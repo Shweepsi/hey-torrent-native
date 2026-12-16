@@ -387,7 +387,7 @@ describe("recherche automatique", () => {
     // Mêmes saisons renvoyées (file hors ligne rejouée) : rien ne change.
     await call("PUT", "/v1/watchlist/tv/202", { seasons: [1, 3] }, member.access_token);
     expect((await found())?.candidate_title).toBe("La.Serie.S01.MULTi");
-    // Quelqu'un veut toute la série : la release trouvée ne vaut plus.
+    // Quelqu'un ajoute sans choix (toutes les saisons de la fiche) : la release trouvée ne vaut plus.
     await call("PUT", "/v1/watchlist/tv/202", {}, admin.access_token);
     expect((await found())?.candidate_title).toBeNull();
   });

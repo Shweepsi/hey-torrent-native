@@ -46,10 +46,11 @@ extension WatchlistEntry {
         }
     }
 
-    /// « Série entière », « Saisons 1, 3 et épisodes spéciaux » ; `nil` pour un film.
+    /// « Saison 2 », « Saisons 1, 3 et épisodes spéciaux » ; `nil` pour un film,
+    /// ou une série pas encore figée par le serveur.
     var seasonsText: Text? {
         guard ref.kind == .series else { return nil }
-        guard let seasons else { return Text("watchlist.wholeSeries") }
+        guard let seasons else { return nil }
         let numbered = seasons.filter { $0 > 0 }
         let list = numbered.map(String.init).joined(separator: ", ")
         if numbered.isEmpty { return Text("watchlist.specials") }
