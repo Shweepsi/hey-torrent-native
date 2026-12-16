@@ -65,7 +65,7 @@ export const MAX_PER_RUN = 8;
  */
 export const RESET_SEARCH = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
   auto_checked_at = NULL, auto_fingerprint = NULL, auto_attempts = 0, auto_failed = 0,
-  waiting_since = ?1, stale_notified_at = NULL`;
+  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL`;
 
 /** Colonnes remises à zéro quand ce qui est cherché change (saisons voulues) : l'attente continue. */
 export const RESET_CANDIDATE = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
