@@ -50,7 +50,7 @@ export interface Recommendation {
 }
 
 /** Consigne commune : la catégorie qBittorrent, quand une liste est donnée. */
-const CATEGORY_RULE = `Si la demande contient « categories_qbittorrent », choisis aussi la catégorie de qBittorrent (dossier de destination) qui convient le mieux à ce titre, d'après les noms des catégories et le titre (film ou série, animation, documentaire, enfants, 4K…). Choisis toujours dans la liste, même quand aucune release ne convient.`;
+const CATEGORY_RULE = `Si la demande contient « categories_qbittorrent », choisis aussi la catégorie de qBittorrent (dossier de destination) qui convient le mieux à ce titre : suis d'abord les règles de l'administrateur si elles en parlent, sinon décide d'après les noms des catégories et le titre (film ou série, animation, documentaire, enfants, 4K…). Choisis toujours dans la liste, même quand aucune release ne convient.`;
 
 const SYSTEM = `Tu aides l'administrateur d'un serveur multimédia personnel à choisir une release pour un film ou une série demandé par un proche.
 

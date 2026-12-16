@@ -11,7 +11,8 @@ récentes sont en tête.
 
 - **Claude choisit la catégorie de qBittorrent** pour l'envoi automatique,
   parmi les catégories qui existent déjà (films, séries, animation…), dans le
-  même appel que la release. Sans liste ou avec une réponse hors liste, la
+  même appel que la release, en suivant vos règles de Serveurs > Claude si
+  elles en parlent. Sans liste ou avec une réponse hors liste, la
   catégorie des réglages reste utilisée.
 
 ## [0.33.0] - 2026-12-16
