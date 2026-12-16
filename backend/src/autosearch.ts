@@ -7,6 +7,10 @@
  *   (un appel par recherche, et aucun si ni les noms trouvés, ni les règles,
  *   ni les saisons voulues n'ont changé depuis un « aucune ne convient ») ;
  *   une recherche qui n'a pas pu se faire laisse la demande « à traiter » ;
+ * - envoi automatique (interrupteur de Serveurs, allumé par défaut) : la
+ *   release choisie part aussitôt dans qBittorrent et la demande passe « en
+ *   cours » ; si qBittorrent refuse ou ne répond pas, elle reste « à
+ *   traiter » avec le choix de Claude, à envoyer depuis le téléphone ;
  * - alerte : une demande sans release convenable depuis 3 semaines prévient
  *   l'administrateur, une fois ;
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
@@ -16,7 +20,7 @@
  * - comptes libres : arrivée en streaming et nouvelle saison des titres de
  *   leur watchlist (`alerts.ts`), même sans réglages de l'administrateur.
  *
- * Rien n'est journalisé qui contienne une adresse, une clé ou un nom de release.
+ * Rien n'est journalisé qui contienne une adresse, une clé, un lien ou un nom de release.
  */
 import { aiMeter } from "./aiusage";
 import { alertsDue } from "./alerts";
@@ -32,6 +36,7 @@ import { ApiError } from "./http";
 import { picksDue, syncHistory } from "./history";
 import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
+import { addTorrent, magnetHash, type QbitResult } from "./qbittorrent";
 import { wantedSeasons } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
@@ -93,6 +98,22 @@ async function tmdbFacts(env: Env, fetcher: FetchLike, request: DueRequest, now:
 
 /** Candidats envoyés à Claude : sans source morte ni terme exclu, sans doublon, les mieux partagés d'abord. */
 export function shortlist(items: FeedItem[], excludedTerms: string[]): Candidate[] {
+  return toCandidates(shortlistItems(items, excludedTerms));
+}
+
+/** Ce que Claude voit d'un élément : ni lien ni empreinte. */
+function toCandidates(items: FeedItem[]): Candidate[] {
+  return items.map((item, index) => ({
+    id: `c${index}`,
+    title: item.title,
+    size_bytes: item.size_bytes,
+    seeders: item.seeders,
+    indexer: item.indexer,
+  }));
+}
+
+/** Éléments retenus, dans l'ordre des candidats (`c0`, `c1`…) : le lien n'est pas dans le candidat. */
+function shortlistItems(items: FeedItem[], excludedTerms: string[]): FeedItem[] {
   const seen = new Set<string>();
   return items
     .filter((item) => item.seeders === undefined || item.seeders > 0)
@@ -104,14 +125,7 @@ export function shortlist(items: FeedItem[], excludedTerms: string[]): Candidate
       return true;
     })
     .sort((a, b) => (b.seeders ?? 0) - (a.seeders ?? 0))
-    .slice(0, MAX_CANDIDATES)
-    .map((item, index) => ({
-      id: `c${index}`,
-      title: item.title,
-      size_bytes: item.size_bytes,
-      seeders: item.seeders,
-      indexer: item.indexer,
-    }));
+    .slice(0, MAX_CANDIDATES);
 }
 
 type AssistantStatus = "ok" | "auth_failed" | "unavailable";
@@ -121,6 +135,8 @@ interface SearchRun {
   assistant: AssistantStatus | null;
   /** Échecs de Claude de suite dans ce passage. */
   assistantFailures: number;
+  /** Premier échec de qBittorrent du passage : plus d'envoi automatique jusqu'au suivant. */
+  qbitFailure: Exclude<QbitResult, "ok"> | null;
 }
 
 /** Issue d'une recherche sans release retenue. */
@@ -159,7 +175,8 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     if (result.failure === null || !run.reports.has(result.source.id)) run.reports.set(result.source.id, result.failure);
     items.push(...result.items);
   }
-  const candidates = shortlist(items, settings.excludedTerms);
+  const kept = shortlistItems(items, settings.excludedTerms);
+  const candidates = toCandidates(kept);
   if (candidates.length === 0) {
     // Aucune source n'a répondu : ce n'est pas « rien trouvé ».
     await checked({ fingerprint: null, failed: results.every((result) => result.failure !== null) });
@@ -199,8 +216,9 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   }
   run.assistant = "ok";
   run.assistantFailures = 0;
-  const chosen = candidates.find((c) => c.id === choice.release_id);
-  if (!chosen) {
+  const index = candidates.findIndex((c) => c.id === choice.release_id);
+  const chosen = kept[index];
+  if (index < 0 || !chosen) {
     await checked({ fingerprint });
     return true;
   }
@@ -211,7 +229,41 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   )
     .bind(chosen.title, choice.reason, now, fingerprint, request.id)
     .run();
+  await autoSend(env, fetcher, settings, request, chosen, run, now);
   return true;
+}
+
+/**
+ * Envoi automatique de la release choisie, puis « en cours », comme l'envoi
+ * depuis le téléphone (`POST …/start`). Un échec laisse la demande « à
+ * traiter » avec le choix de Claude.
+ */
+async function autoSend(
+  env: Env,
+  fetcher: FetchLike,
+  settings: WorkerSettings,
+  request: DueRequest,
+  chosen: FeedItem,
+  run: SearchRun,
+  now: number,
+): Promise<void> {
+  if (!settings.autoSend || !settings.qbit || !chosen.link || run.qbitFailure) return;
+  const result = await addTorrent(fetcher, settings.qbit, {
+    link: chosen.link,
+    category: request.media_type === "movie" ? settings.movieCategory : settings.seriesCategory,
+    requestId: request.id,
+  });
+  if (result !== "ok") {
+    run.qbitFailure = result;
+    return;
+  }
+  await env.DB.prepare(
+    `UPDATE requests SET status = 'in_progress', refusal_reason = NULL, release_title = ?1, torrent_hash = ?2,
+       handled_at = ?3, updated_at = ?3
+     WHERE id = ?4 AND status = 'requested'`,
+  )
+    .bind(chosen.title, chosen.infohash ?? magnetHash(chosen.link) ?? null, now, request.id)
+    .run();
 }
 
 async function searchDue(env: Env, fetcher: FetchLike, settings: WorkerSettings, now: number): Promise<void> {
@@ -231,7 +283,7 @@ async function searchDue(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     .bind(now)
     .all<DueRequest>();
   if (results.length === 0) return;
-  const run: SearchRun = { reports: new Map(), assistant: null, assistantFailures: 0 };
+  const run: SearchRun = { reports: new Map(), assistant: null, assistantFailures: 0, qbitFailure: null };
   for (const request of results) {
     if (!(await searchOne(env, fetcher, settings, request, run, now))) break;
   }

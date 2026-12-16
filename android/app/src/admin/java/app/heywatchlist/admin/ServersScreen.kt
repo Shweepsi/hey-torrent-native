@@ -680,6 +680,22 @@ private fun AssistantSheet(
             onValueChange = { value -> onChange { it.copy(releaseRules = value.take(ServerForm.MAX_RULES)) } },
             placeholder = stringResource(R.string.admin_assistant_rules_placeholder),
         )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            HeyText(
+                text = stringResource(R.string.admin_assistant_auto_send),
+                style = HeyTheme.typography.caption,
+                color = HeyTheme.colors.onBackgroundMuted,
+            )
+            HeySegmented(
+                options = listOf(stringResource(R.string.admin_auto_send_on), stringResource(R.string.admin_auto_send_off)),
+                selectedIndex = if (form.autoSend) 0 else 1,
+                onSelect = { index -> onChange { it.copy(autoSend = index == 0) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (form.autoSend && form.qbitUrl.isBlank()) {
+                HeyText(text = stringResource(R.string.admin_assistant_auto_send_needs_qbit), style = HeyTheme.typography.caption)
+            }
+        }
         if (form.anthropicKey.isNotBlank() && !form.automationReady) {
             HeyText(text = stringResource(R.string.admin_assistant_needs_source), style = HeyTheme.typography.caption)
         }

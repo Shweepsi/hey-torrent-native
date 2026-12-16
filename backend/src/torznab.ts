@@ -1,9 +1,9 @@
 /**
  * Lecture des sources Torznab de l'administrateur par le Worker, pour la
  * recherche automatique. Version réduite du client du cœur
- * (`core/src/admin/torznab.rs`) : seuls les noms, tailles et sources
- * comptent, Claude juge la pertinence. Les liens ne sont ni lus ni gardés ;
- * le choix et l'envoi restent dans l'app.
+ * (`core/src/admin/torznab.rs`) : Claude juge la pertinence sur les noms,
+ * tailles et sources. Le lien de chaque élément n'est gardé qu'en mémoire,
+ * pour l'envoi automatique de la release choisie (`qbittorrent.ts`).
  *
  * Lecture tolérante : un élément illisible est ignoré. Ni l'adresse ni la
  * clé d'une source ne sont journalisées.
@@ -37,6 +37,14 @@ export interface FeedItem {
   size_bytes?: number | undefined;
   seeders?: number | undefined;
   indexer?: string | undefined;
+  /**
+   * Lien magnet ou adresse du `.torrent` (porte souvent la clé de la source) :
+   * gardé en mémoire le temps de l'envoi automatique, jamais enregistré,
+   * journalisé ni envoyé à Claude.
+   */
+  link?: string | undefined;
+  /** Empreinte (40 caractères hexadécimaux, minuscules), si le flux la donne. */
+  infohash?: string | undefined;
 }
 
 export type Mode = { kind: "movie" } | { kind: "tv"; season?: number | undefined } | { kind: "generic" };
@@ -144,12 +152,20 @@ export function parseFeed(body: string): FeedItem[] {
       if (name && value !== undefined && !attrs.has(name)) attrs.set(name, value);
     }
     const enclosure = /<enclosure\b[^>]*>/i.exec(block)?.[0];
+    // Comme le cœur : le magnet d'abord, puis le `.torrent`.
+    const magnet = attrs.get("magneturl")?.trim();
+    const link = [magnet?.startsWith("magnet:") ? magnet : undefined, enclosure ? attribute(enclosure, "url") : undefined, child(block, "link")]
+      .map((value) => value?.trim())
+      .find((value) => value !== undefined && /^(magnet:|https?:\/\/)/i.test(value));
+    const hash = attrs.get("infohash")?.trim().toLowerCase();
     const size = count(child(block, "size")) ?? count(attrs.get("size")) ?? (enclosure ? count(attribute(enclosure, "length")) : undefined);
     items.push({
       title: title.slice(0, 300),
       size_bytes: size !== undefined && size > 0 ? size : undefined,
       seeders: count(attrs.get("seeders")),
       indexer: child(block, "prowlarrindexer") ?? child(block, "jackettindexer") ?? child(block, "indexer"),
+      link,
+      infohash: hash && /^[0-9a-f]{40}$/.test(hash) ? hash : undefined,
     });
   }
   return items;

@@ -50,6 +50,8 @@ data class ServerForm(
     val releaseRules: String = "",
     val plexUrl: String = "",
     val plexToken: String = "",
+    /** La release choisie par Claude part seule dans qBittorrent. */
+    val autoSend: Boolean = true,
 ) {
     fun plexSettings(): PlexSettings? = plexUrl.trim().takeIf { it.isNotEmpty() }?.let { PlexSettings(it, plexToken.trim()) }
 
@@ -75,6 +77,7 @@ data class ServerForm(
         anthropicApiKey = anthropicKey.trim().ifEmpty { null },
         releaseRules = releaseRules.trim().take(MAX_RULES),
         plex = plexSettings(),
+        autoSend = autoSend,
     )
 
     companion object {
@@ -101,6 +104,7 @@ data class ServerForm(
                 releaseRules = settings.releaseRules,
                 plexUrl = settings.plex?.url.orEmpty(),
                 plexToken = settings.plex?.token.orEmpty(),
+                autoSend = settings.autoSend,
             )
         }
     }

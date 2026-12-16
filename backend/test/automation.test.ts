@@ -28,11 +28,11 @@ async function saveSettings(settings: Record<string, unknown>) {
 
 const AUTO = { sources: [SOURCE], anthropic_api_key: "cle-de-test", release_rules: "MULTi, 15 Go maximum" };
 
-function rss(items: { title: string; size?: number; seeders?: number }[]): Response {
+function rss(items: { title: string; size?: number; seeders?: number; link?: string }[]): Response {
   const body = items
     .map(
       (i) => `<item><title><![CDATA[${i.title}]]></title><size>${i.size ?? 1_000_000_000}</size>
-        <link>https://source.test/dl?secret=1</link>
+        <link>${(i.link ?? "https://source.test/dl?secret=1").replaceAll("&", "&amp;")}</link>
         <torznab:attr name="seeders" value="${i.seeders ?? 10}"/></item>`,
     )
     .join("");
@@ -57,15 +57,17 @@ interface World {
   feed?: () => Response;
   claude?: () => Response;
   plex?: (url: URL) => Response;
+  qbit?: (url: URL, init: RequestInit) => Response;
 }
 
 function world(w: World) {
-  replyToFetch((raw) => {
+  replyToFetch((raw, init) => {
     const url = new URL(raw);
     if (url.hostname === "api.themoviedb.org") return Response.json(w.tmdb ?? { release_date: "2020-01-01" });
     if (url.hostname === "source.test") return w.feed ? w.feed() : rss([]);
     if (url.hostname === "api.anthropic.com") return w.claude ? w.claude() : new Response("{}", { status: 500 });
     if (url.hostname === "plex.test" && w.plex) return w.plex(url);
+    if (url.hostname === "qbit.test" && w.qbit) return w.qbit(url, init);
     return new Response("{}", { status: 404 });
   });
 }
@@ -83,9 +85,19 @@ async function request(id: string, mediaType: "movie" | "tv", tmdbId: number, ti
 }
 
 const row = (id: string) =>
-  env.DB.prepare("SELECT status, candidate_title, candidate_reason, auto_checked_at, stale_notified_at FROM requests WHERE id = ?")
+  env.DB.prepare(
+    "SELECT status, candidate_title, candidate_reason, auto_checked_at, stale_notified_at, release_title, torrent_hash FROM requests WHERE id = ?",
+  )
     .bind(id)
-    .first<{ status: string; candidate_title: string | null; candidate_reason: string | null; auto_checked_at: number | null; stale_notified_at: number | null }>();
+    .first<{
+      status: string;
+      candidate_title: string | null;
+      candidate_reason: string | null;
+      auto_checked_at: number | null;
+      stale_notified_at: number | null;
+      release_title: string | null;
+      torrent_hash: string | null;
+    }>();
 
 async function openIds(): Promise<string[]> {
   const response = await call("GET", "/v1/admin/requests", undefined, admin.access_token);
@@ -110,7 +122,7 @@ beforeEach(async () => {
 });
 
 describe("lecture Torznab", () => {
-  it("lit noms, tailles, sources et indexeur, sans garder les liens", () => {
+  it("lit noms, tailles, sources, indexeur et lien ; Claude ne voit pas le lien", () => {
     const items = parseFeed(`<rss><channel>
       <item><title>Film &amp; Cie 2024 1080p</title><enclosure url="https://x.test/a" length="2000"/>
         <torznab:attr name="seeders" value="12"/><prowlarrindexer>Indexeur</prowlarrindexer></item>
@@ -118,10 +130,19 @@ describe("lecture Torznab", () => {
       <item><description>sans titre</description></item>
     </channel></rss>`);
     expect(items).toEqual([
-      { title: "Film & Cie 2024 1080p", size_bytes: 2000, seeders: 12, indexer: "Indexeur" },
-      { title: "Autre <b>", size_bytes: 5, seeders: undefined, indexer: undefined },
+      { title: "Film & Cie 2024 1080p", size_bytes: 2000, seeders: 12, indexer: "Indexeur", link: "https://x.test/a", infohash: undefined },
+      { title: "Autre <b>", size_bytes: 5, seeders: undefined, indexer: undefined, link: undefined, infohash: undefined },
     ]);
-    expect(JSON.stringify(items)).not.toContain("x.test");
+    expect(JSON.stringify(shortlist(items, []))).not.toContain("x.test");
+  });
+
+  it("préfère le magnet au .torrent, et lit l'empreinte", () => {
+    const hash = "0123456789ABCDEF0123456789ABCDEF01234567";
+    const [item] = parseFeed(`<rss><channel><item><title>Film</title><link>ftp://x.test/a</link>
+      <enclosure url="https://x.test/b"/><torznab:attr name="magneturl" value="magnet:?xt=urn:btih:${hash}"/>
+      <torznab:attr name="infohash" value="${hash}"/></item></channel></rss>`);
+    expect(item?.link).toBe(`magnet:?xt=urn:btih:${hash}`);
+    expect(item?.infohash).toBe(hash.toLowerCase());
   });
 
   it("garde le flux quand une entité numérique ne désigne aucun caractère", () => {
@@ -437,6 +458,125 @@ describe("recherche automatique", () => {
     const response = await call("POST", `/v1/admin/requests/${REOPEN_ID}/reopen`, {}, admin.access_token);
     expect(response.status).toBe(200);
     expect(await row(REOPEN_ID)).toMatchObject({ status: "requested", candidate_title: null, candidate_reason: null, stale_notified_at: null });
+  });
+});
+
+describe("envoi automatique", () => {
+  const HASH = "0123456789abcdef0123456789abcdef01234567";
+  const MAGNET = `magnet:?xt=urn:btih:${HASH}&dn=Le.Film`;
+  const QBIT = { url: "https://qbit.test/qb", auth: { kind: "password", username: "admin", password: "mot de passe" } };
+  const AUTO_QBIT = { ...AUTO, qbittorrent: QBIT, movie_category: "Films 4K" };
+
+  interface Sent {
+    route: string;
+    headers: Record<string, string>;
+    fields: Record<string, string>;
+  }
+
+  /** Faux qBittorrent : rend `reply(route)` et note les champs reçus. */
+  function qbit(sent: Sent[], reply: (route: string) => Response = () => new Response("Ok.")) {
+    return (url: URL, init: RequestInit) => {
+      const fields: Record<string, string> = {};
+      if (init.body instanceof FormData || init.body instanceof URLSearchParams) {
+        for (const [key, value] of init.body.entries()) fields[key] = String(value);
+      }
+      const route = url.pathname.replace(/^\/qb/, "");
+      sent.push({ route, headers: Object.fromEntries(new Headers(init.headers).entries()), fields });
+      if (route === "/api/v2/auth/login") {
+        const response = reply(route);
+        if (response.status !== 200) return response;
+        return new Response("Ok.", { headers: { "Set-Cookie": "SID=session-de-test; HttpOnly; path=/" } });
+      }
+      return reply(route);
+    };
+  }
+
+  it("la release choisie part dans qBittorrent et la demande passe « en cours »", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-auto", "movie", 101, "Le Film");
+    const sent: Sent[] = [];
+    world({
+      feed: () => rss([{ title: "Le.Film.2024.MULTi.1080p", link: MAGNET }]),
+      claude: () => claudeChoice("c0", "MULTi en 1080p."),
+      qbit: qbit(sent),
+    });
+
+    await run();
+    expect(await row("r-auto")).toMatchObject({ status: "in_progress", release_title: "Le.Film.2024.MULTi.1080p", torrent_hash: HASH });
+    expect(sent.map((s) => s.route)).toEqual(["/api/v2/auth/login", "/api/v2/torrents/createCategory", "/api/v2/torrents/add"]);
+    expect(sent[0]?.fields).toEqual({ username: "admin", password: "mot de passe" });
+    expect(sent[2]?.fields).toEqual({ urls: MAGNET, category: "Films 4K", tags: "heywatchlist,hw-r-auto" });
+    expect(sent[2]?.headers).toMatchObject({ cookie: "SID=session-de-test", origin: "https://qbit.test", referer: "https://qbit.test/" });
+    expect(callsTo("qbit.test").every((c) => c.redirect === "manual")).toBe(true);
+    // Claude n'a vu ni le lien ni l'empreinte.
+    const [claude] = callsTo("api.anthropic.com");
+    expect(claude?.body).not.toContain("magnet:");
+    expect(claude?.body).not.toContain(HASH);
+  });
+
+  it("série : catégorie des séries ; jeton : pas de connexion par mot de passe", async () => {
+    await saveSettings({ ...AUTO, qbittorrent: { url: "https://qbit.test", auth: { kind: "bearer", token: "jeton-qbit" } } });
+    await request("r-serie", "tv", 202, "La Série");
+    const sent: Sent[] = [];
+    world({
+      feed: () => rss([{ title: "La.Serie.S01.MULTi.1080p" }]),
+      claude: () => claudeChoice("c0", "Saison complète."),
+      qbit: qbit(sent),
+    });
+
+    await run();
+    expect(await row("r-serie")).toMatchObject({ status: "in_progress", torrent_hash: null });
+    expect(sent.map((s) => s.route)).toEqual(["/api/v2/torrents/createCategory", "/api/v2/torrents/add"]);
+    expect(sent[1]?.headers.authorization).toBe("Bearer jeton-qbit");
+    expect(sent[1]?.fields).toMatchObject({ urls: "https://source.test/dl?secret=1", category: "series" });
+  });
+
+  it("interrupteur coupé : la demande reste « à traiter », qBittorrent n'est pas appelé", async () => {
+    await saveSettings({ ...AUTO_QBIT, auto_send: false });
+    await request("r-manuel", "movie", 101, "Le Film");
+    const sent: Sent[] = [];
+    world({ feed: () => rss([{ title: "Le.Film.2024.1080p" }]), claude: () => claudeChoice("c0", "Bien."), qbit: qbit(sent) });
+
+    await run();
+    expect(await row("r-manuel")).toMatchObject({ status: "requested", candidate_title: "Le.Film.2024.1080p" });
+    expect(sent).toEqual([]);
+    expect(await openIds()).toEqual(["r-manuel"]);
+  });
+
+  it("qBittorrent refuse : la demande reste « à traiter » et le passage n'insiste pas", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-1", "movie", 101, "Le Film", NOW - 2);
+    await request("r-2", "movie", 102, "Un Autre", NOW - 1);
+    for (const [reply, expected] of [
+      [() => new Response("Fails."), "requested"],
+      [() => new Response("", { status: 403 }), "requested"],
+      [() => new Response("", { status: 502 }), "requested"],
+    ] as const) {
+      await env.DB.prepare("UPDATE requests SET status = 'requested', candidate_title = NULL, auto_checked_at = NULL, auto_fingerprint = NULL").run();
+      const sent: Sent[] = [];
+      world({ feed: () => rss([{ title: "Une.Release.1080p" }]), claude: () => claudeChoice("c0", "Bien."), qbit: qbit(sent, reply) });
+
+      await run();
+      expect((await row("r-1"))?.status).toBe(expected);
+      expect((await row("r-2"))?.status).toBe(expected);
+      expect((await row("r-2"))?.candidate_title).toBe("Une.Release.1080p");
+      // Une seule tentative de connexion pour tout le passage.
+      expect(sent.filter((s) => s.route === "/api/v2/auth/login")).toHaveLength(1);
+      expect(await openIds()).toEqual(["r-1", "r-2"]);
+    }
+  });
+
+  it("torrent refusé par qBittorrent : reste « à traiter »", async () => {
+    await saveSettings(AUTO_QBIT);
+    await request("r-refus", "movie", 101, "Le Film");
+    world({
+      feed: () => rss([{ title: "Le.Film.2024.1080p" }]),
+      claude: () => claudeChoice("c0", "Bien."),
+      qbit: qbit([], (route) => (route === "/api/v2/torrents/add" ? new Response("Fails.") : new Response("Ok."))),
+    });
+
+    await run();
+    expect(await row("r-refus")).toMatchObject({ status: "requested", candidate_title: "Le.Film.2024.1080p", release_title: null });
   });
 });
 

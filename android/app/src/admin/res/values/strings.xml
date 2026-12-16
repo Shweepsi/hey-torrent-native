@@ -346,7 +346,11 @@
     <string name="admin_servers_section_auto">Automatique</string>
     <string name="admin_status_active">Actif</string>
     <string name="admin_assistant_title">Claude</string>
-    <string name="admin_assistant_body">Claude compare les versions trouvées et conseille la meilleure selon vos règles. Toutes les 6 h, le serveur cherche aussi seul les demandes en attente : une demande passe « À traiter » quand une version convient. Rien ne part vers qBittorrent sans vous.</string>
+    <string name="admin_assistant_body">Claude compare les versions trouvées et conseille la meilleure selon vos règles. Toutes les 6 h, le serveur cherche aussi seul les demandes en attente. Avec l’envoi automatique, la version choisie part aussitôt dans qBittorrent et la demande passe « En cours » ; sinon, ou si qBittorrent ne répond pas, elle attend dans « À traiter ».</string>
+    <string name="admin_assistant_auto_send">Envoi automatique à qBittorrent</string>
+    <string name="admin_auto_send_on">Activé</string>
+    <string name="admin_auto_send_off">Désactivé</string>
+    <string name="admin_assistant_auto_send_needs_qbit">Réglez qBittorrent pour que l’envoi automatique fonctionne.</string>
     <string name="admin_assistant_key">Clé d’API Anthropic</string>
     <string name="admin_assistant_key_placeholder">sk-ant-…</string>
     <string name="admin_assistant_rules">Vos règles</string>

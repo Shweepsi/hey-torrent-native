@@ -92,6 +92,15 @@ pub struct ServerSettings {
     #[serde(default)]
     #[uniffi(default = None)]
     pub plex: Option<PlexSettings>,
+    /// La release cochée par la recherche automatique part seule dans
+    /// qBittorrent (le Worker l'envoie). Activé par défaut.
+    #[serde(default = "enabled")]
+    #[uniffi(default = true)]
+    pub auto_send: bool,
+}
+
+fn enabled() -> bool {
+    true
 }
 
 fn default_movie_category() -> String {
@@ -113,6 +122,7 @@ impl Default for ServerSettings {
             anthropic_api_key: None,
             release_rules: String::new(),
             plex: None,
+            auto_send: true,
         }
     }
 }
@@ -158,6 +168,7 @@ impl std::fmt::Debug for ServerSettings {
                 &self.anthropic_api_key.as_ref().map(|_| "…"),
             )
             .field("plex", &self.plex)
+            .field("auto_send", &self.auto_send)
             .finish_non_exhaustive()
     }
 }
@@ -336,6 +347,9 @@ mod tests {
         assert_eq!(ServerSettings::from_stored(&raw), Some(settings));
         let old = ServerSettings::from_stored("{}").unwrap();
         assert_eq!(old.movie_category, "films");
+        assert!(old.auto_send);
+        let off = ServerSettings::from_stored(r#"{"auto_send":false}"#).unwrap();
+        assert!(!off.auto_send);
         assert!(ServerSettings::from_stored("pas du json").is_none());
     }
 
