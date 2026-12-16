@@ -700,6 +700,26 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
 - **Catégorie** : celle des films ou des séries des réglages (la dernière
   choisie au téléphone).
 
+## Décidé le 2026-12-16 : recherche saison par saison
+
+- **Pack d'abord, puis saisons** (choix du propriétaire) : la recherche
+  automatique cherche d'abord une release qui couvre les saisons voulues.
+  Faute de pack, elle cherche chaque saison manquante déjà diffusée (6 au plus
+  par passage), Claude choisit une release par saison en un seul appel
+  (`recommendSeasons`), et tout part dans qBittorrent. La demande passe « en
+  cours » dès le premier envoi.
+- **Saisons envoyées** : `requests.sent_seasons` (migration 0017). Une série
+  « en cours » dont des saisons manquent encore (ni sur Plex, ni parties) reste
+  cherchée pour elles, avec le même espacement ; une saison pas encore
+  diffusée attend sa sortie.
+- **Seulement avec l'envoi automatique** : interrupteur coupé ou qBittorrent
+  absent, rien ne change (pas de recherche par saison).
+- Choix laissés au développeur et acceptés : 6 saisons au plus par passage ;
+  `release_title` = noms envoyés séparés par « + », `torrent_hash` = la
+  première ; un envoi depuis le téléphone vaut pour toute la demande ; après
+  un refus de qBittorrent, les saisons non envoyées sont recherchées au
+  passage suivant.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

@@ -54,7 +54,7 @@ function claudeChoice(choice: string, reason: string): Response {
 
 interface World {
   tmdb?: Record<string, unknown>;
-  feed?: () => Response;
+  feed?: (url: URL) => Response;
   claude?: () => Response;
   plex?: (url: URL) => Response;
   qbit?: (url: URL, init: RequestInit) => Response;
@@ -64,7 +64,7 @@ function world(w: World) {
   replyToFetch((raw, init) => {
     const url = new URL(raw);
     if (url.hostname === "api.themoviedb.org") return Response.json(w.tmdb ?? { release_date: "2020-01-01" });
-    if (url.hostname === "source.test") return w.feed ? w.feed() : rss([]);
+    if (url.hostname === "source.test") return w.feed ? w.feed(url) : rss([]);
     if (url.hostname === "api.anthropic.com") return w.claude ? w.claude() : new Response("{}", { status: 500 });
     if (url.hostname === "plex.test" && w.plex) return w.plex(url);
     if (url.hostname === "qbit.test" && w.qbit) return w.qbit(url, init);
@@ -577,6 +577,210 @@ describe("envoi automatique", () => {
 
     await run();
     expect(await row("r-refus")).toMatchObject({ status: "requested", candidate_title: "Le.Film.2024.1080p", release_title: null });
+  });
+});
+
+describe("saison par saison", () => {
+  const QBIT = { url: "https://qbit.test", auth: { kind: "bearer", token: "jeton-qbit" } };
+  const AUTO_QBIT = { ...AUTO, qbittorrent: QBIT };
+  /** Série de trois saisons de 2 épisodes ; la saison 3 n'est pas encore diffusée. */
+  const SHOW = {
+    id: 303,
+    name: "La Série",
+    first_air_date: "2020-01-01",
+    last_episode_to_air: { season_number: 2, episode_number: 2 },
+    seasons: [
+      { season_number: 1, episode_count: 2 },
+      { season_number: 2, episode_count: 2 },
+      { season_number: 3, episode_count: 2 },
+    ],
+  };
+
+  /** Une release par saison cherchée seule ; un épisode seul (pas un pack) pour la série entière. */
+  const perSeason = (found: number[]) => (url: URL) => {
+    if (!url.searchParams.has("season")) return rss([{ title: "La.Serie.S01E01.MULTi" }]);
+    const season = Number(url.searchParams.get("season"));
+    return rss(found.includes(season) ? [{ title: `La.Serie.S0${season}.MULTi`, link: `magnet:?xt=urn:btih:${String(season).repeat(40)}` }] : []);
+  };
+
+  /** Claude : « none » pour le pack, puis `choices` pour les saisons. */
+  function claudeSeasons(choices: { season: number; choice: string }[]) {
+    let calls = 0;
+    return () => {
+      calls += 1;
+      if (calls === 1) return claudeChoice("none", "Pas de pack.");
+      return Response.json({
+        id: "msg_test",
+        type: "message",
+        role: "assistant",
+        model: RECOMMEND_MODEL,
+        content: [{ type: "text", text: JSON.stringify({ choices, reason: "Saisons en MULTi." }) }],
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 500, output_tokens: 40 },
+      });
+    };
+  }
+
+  async function wantSeries(id: string, seasons: number[]) {
+    await request(id, "tv", 303, "La Série");
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, added_at, updated_at)
+       VALUES (?, 'tv', 303, ?, ?, ?, ?)`,
+    )
+      .bind(member.user.id, id, JSON.stringify(seasons), NOW, NOW)
+      .run();
+  }
+
+  const added = () => callsTo("qbit.test").filter((c) => new URL(c.url).pathname === "/api/v2/torrents/add");
+  const searchedSeasons = () =>
+    callsTo("source.test")
+      .map((c) => new URL(c.url).searchParams.get("season"))
+      .filter((season) => season !== null)
+      .map(Number);
+  const sentSeasons = async (id: string) =>
+    (await env.DB.prepare("SELECT sent_seasons FROM requests WHERE id = ?").bind(id).first<{ sent_seasons: string | null }>())?.sent_seasons;
+
+  it("pack trouvé : un seul envoi, aucune recherche par saison", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-pack", [1, 2]);
+    world({ tmdb: SHOW, feed: () => rss([{ title: "La.Serie.S01-S02.MULTi" }]), claude: () => claudeChoice("c0", "Pack."), qbit: () => new Response("Ok.") });
+    await run();
+    expect(await row("r-pack")).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01-S02.MULTi" });
+    expect(searchedSeasons()).toEqual([]);
+    expect(added()).toHaveLength(2 - 1);
+    expect(await sentSeasons("r-pack")).toBeNull();
+  });
+
+  it("sans pack : une recherche et une release par saison, tout part", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-sp", [1, 2]);
+    world({
+      tmdb: SHOW,
+      feed: perSeason([1, 2]),
+      claude: claudeSeasons([
+        { season: 1, choice: "s1c0" },
+        { season: 2, choice: "s2c0" },
+      ]),
+      qbit: () => new Response("Ok."),
+    });
+    await run();
+    expect(searchedSeasons().sort()).toEqual([1, 2]);
+    expect(callsTo("api.anthropic.com")).toHaveLength(2);
+    expect(added()).toHaveLength(2);
+    expect(await row("r-sp")).toMatchObject({
+      status: "in_progress",
+      release_title: "La.Serie.S01.MULTi + La.Serie.S02.MULTi",
+      torrent_hash: "1".repeat(40),
+      candidate_reason: "Saisons en MULTi.",
+    });
+    expect(await sentSeasons("r-sp")).toBe("[1,2]");
+    // Claude n'a vu aucun lien.
+    expect(callsTo("api.anthropic.com")[1]?.body).not.toContain("magnet:");
+  });
+
+  it("une saison trouvée sur deux : « en cours », l'autre est cherchée au passage suivant", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-moitie", [1, 2]);
+    world({ tmdb: SHOW, feed: perSeason([1]), claude: claudeSeasons([{ season: 1, choice: "s1c0" }]), qbit: () => new Response("Ok.") });
+    await run();
+    expect(await row("r-moitie")).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01.MULTi" });
+    expect(await sentSeasons("r-moitie")).toBe("[1]");
+
+    fetchCalls.length = 0;
+    world({ tmdb: SHOW, feed: perSeason([2]), claude: () => claudeChoice("c0", "Saison 2."), qbit: () => new Response("Ok.") });
+    await run(NOW + SEARCH_INTERVAL);
+    expect(searchedSeasons()).toEqual([2]);
+    expect(await row("r-moitie")).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01.MULTi + La.Serie.S02.MULTi" });
+    expect(await sentSeasons("r-moitie")).toBe("[1,2]");
+
+    // Plus rien ne manque : la demande n'est plus cherchée.
+    fetchCalls.length = 0;
+    await run(NOW + 2 * SEARCH_INTERVAL);
+    expect(callsTo("source.test")).toHaveLength(0);
+  });
+
+  it("même release pour deux saisons : envoyée une fois", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-double", [1, 2]);
+    world({
+      tmdb: SHOW,
+      feed: perSeason([1, 2]),
+      claude: claudeSeasons([
+        { season: 1, choice: "s1c0" },
+        { season: 2, choice: "s1c0" },
+      ]),
+      qbit: () => new Response("Ok."),
+    });
+    await run();
+    expect(added()).toHaveLength(1);
+    expect(await sentSeasons("r-double")).toBe("[1,2]");
+  });
+
+  it("une saison pas encore diffusée n'est pas cherchée", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-futur", [1, 2, 3]);
+    world({
+      tmdb: SHOW,
+      feed: perSeason([1, 2, 3]),
+      claude: claudeSeasons([
+        { season: 1, choice: "s1c0" },
+        { season: 2, choice: "s2c0" },
+      ]),
+      qbit: () => new Response("Ok."),
+    });
+    await run();
+    expect(searchedSeasons().sort()).toEqual([1, 2]);
+    expect(await sentSeasons("r-futur")).toBe("[1,2]");
+    expect((await row("r-futur"))?.status).toBe("in_progress");
+    // La saison 3 attend sa sortie : aucune recherche au passage suivant.
+    fetchCalls.length = 0;
+    await run(NOW + SEARCH_INTERVAL);
+    expect(callsTo("source.test")).toHaveLength(0);
+  });
+
+  it("qBittorrent refuse le deuxième envoi : seule la première saison est notée", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-refus", [1, 2]);
+    let adds = 0;
+    world({
+      tmdb: SHOW,
+      feed: perSeason([1, 2]),
+      claude: claudeSeasons([
+        { season: 1, choice: "s1c0" },
+        { season: 2, choice: "s2c0" },
+      ]),
+      qbit: (url) => {
+        if (url.pathname !== "/api/v2/torrents/add") return new Response("Ok.");
+        adds += 1;
+        return new Response(adds === 1 ? "Ok." : "Fails.");
+      },
+    });
+    await run();
+    expect(await sentSeasons("r-refus")).toBe("[1]");
+    expect(await row("r-refus")).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01.MULTi" });
+  });
+
+  it("envoi automatique coupé : pas de recherche par saison", async () => {
+    await saveSettings({ ...AUTO_QBIT, auto_send: false });
+    await wantSeries("r-coupe", [1, 2]);
+    world({ tmdb: SHOW, feed: perSeason([1, 2]), claude: () => claudeChoice("none", "Pas de pack."), qbit: () => new Response("Ok.") });
+    await run();
+    expect(searchedSeasons()).toEqual([]);
+    expect(callsTo("api.anthropic.com")).toHaveLength(1);
+    expect(await row("r-coupe")).toMatchObject({ status: "requested", candidate_title: null });
+  });
+
+  it("rien de changé depuis le dernier passage : Claude n'est pas rappelé", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-meme", [1, 2]);
+    world({ tmdb: SHOW, feed: perSeason([]), claude: claudeSeasons([]), qbit: () => new Response("Ok.") });
+    await run();
+    expect(callsTo("api.anthropic.com")).toHaveLength(1);
+    fetchCalls.length = 0;
+    await run(NOW + SEARCH_INTERVAL);
+    expect(callsTo("api.anthropic.com")).toHaveLength(0);
+    expect(searchedSeasons().sort()).toEqual([1, 2]);
   });
 });
 

@@ -11,6 +11,11 @@
  *   release choisie part aussitôt dans qBittorrent et la demande passe « en
  *   cours » ; si qBittorrent refuse ou ne répond pas, elle reste « à
  *   traiter » avec le choix de Claude, à envoyer depuis le téléphone ;
+ * - saison par saison : faute de pack pour les saisons voulues d'une série,
+ *   chaque saison manquante déjà diffusée est cherchée seule (6 au plus),
+ *   Claude choisit une release par saison en un appel, et tout part dans
+ *   qBittorrent ; les saisons restantes sont cherchées aux passages suivants,
+ *   même quand la demande est « en cours » (`sent_seasons`) ;
  * - alerte : une demande sans release convenable depuis 3 semaines prévient
  *   l'administrateur, une fois ;
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
@@ -29,7 +34,7 @@ import { adminIds } from "./accounts";
 import { automationEnabled, loadSettings, type WorkerSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import { devicesOfUsers, pushTo } from "./availability";
-import { MAX_CANDIDATES, recommend, type Candidate, type Wanted } from "./claude";
+import { MAX_CANDIDATES, recommend, recommendSeasons, type Candidate, type SeasonCandidates, type Wanted } from "./claude";
 import { sha256Hex } from "./crypto";
 import type { Env } from "./env";
 import { ApiError } from "./http";
@@ -37,11 +42,11 @@ import { picksDue, syncHistory } from "./history";
 import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
 import { addTorrent, magnetHash, type QbitResult } from "./qbittorrent";
-import { wantedSeasons } from "./seasons";
+import { airedEpisodesOf, missingSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
 import { containsWord, searchSource, type FeedItem, type Mode, type SourceFailure } from "./torznab";
-import { freezeWholeSeries, type MediaType } from "./watchlist";
+import { freezeWholeSeries, type MediaType, type RequestStatus } from "./watchlist";
 
 /** Intervalle entre deux recherches d'une même demande, pour ses premiers essais. */
 export const SEARCH_INTERVAL = 6 * 3600;
@@ -58,6 +63,8 @@ export const PLEX_INTERVAL = 6 * 3600;
 export const STALE_AFTER = 21 * 86_400;
 /** Demandes cherchées au plus par passage (limite d'appels sortants du Worker). */
 export const MAX_PER_RUN = 8;
+/** Saisons cherchées une par une au plus, pour une série sans pack, par passage. */
+export const MAX_SEASON_SEARCHES = 6;
 
 /**
  * Colonnes remises à zéro quand une demande repart en attente (réouverture,
@@ -65,7 +72,7 @@ export const MAX_PER_RUN = 8;
  */
 export const RESET_SEARCH = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
   auto_checked_at = NULL, auto_fingerprint = NULL, auto_attempts = 0, auto_failed = 0,
-  waiting_since = ?1, stale_notified_at = NULL`;
+  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL`;
 
 /** Colonnes remises à zéro quand ce qui est cherché change (saisons voulues) : l'attente continue. */
 export const RESET_CANDIDATE = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
@@ -77,7 +84,31 @@ interface DueRequest {
   tmdb_id: number;
   title: string;
   year: number | null;
+  status: RequestStatus;
   auto_fingerprint: string | null;
+  release_title: string | null;
+  sent_seasons: string | null;
+}
+
+/** Saisons de `sent_seasons` ; une valeur illisible vaut « aucune ». */
+function sentOf(raw: string | null): Set<number> {
+  if (raw === null) return new Set();
+  try {
+    const value: unknown = JSON.parse(raw);
+    return new Set(Array.isArray(value) ? value.filter((v): v is number => typeof v === "number" && Number.isInteger(v)) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Empreinte gardée dans `auto_fingerprint` : celle du pack, puis, après un
+ * repli saison par saison, celle des saisons (`pack:saisons`).
+ */
+function splitFingerprint(raw: string | null): { pack: string | null; seasons: string | null } {
+  if (raw === null) return { pack: null, seasons: null };
+  const [pack, seasons] = raw.split(":");
+  return { pack: pack ?? null, seasons: seasons ?? null };
 }
 
 /** Fiche TMDB du titre (cache du Worker) : titre original et date de sortie. */
@@ -162,12 +193,105 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     await checked({ fingerprint: request.auto_fingerprint, attempt: false });
     return true;
   }
-  // Série : `null` quand quelqu'un la veut entière.
-  const seasons = request.media_type === "tv" ? await wantedSeasons(env, request.id) : undefined;
+  // Série : saisons voulues (`null` quand personne ne précise), moins celles
+  // déjà parties saison par saison ; et ce qui manque encore sur Plex.
+  const sent = sentOf(request.sent_seasons);
+  const series = request.media_type === "tv" ? await seriesState(env, fetcher, request, sent, now) : null;
+  // Après un envoi saison par saison, seules les saisons manquantes déjà
+  // diffusées sont cherchées ; une saison à venir attend sa sortie.
+  const remaining = series && sent.size > 0 ? series.missing.filter((n) => !series.aired || (series.aired.get(n) ?? 0) > 0) : null;
+  if (remaining?.length === 0) {
+    await checked({ fingerprint: request.auto_fingerprint, attempt: false });
+    return true;
+  }
+  const seasons = series ? (remaining ?? series.wanted) : undefined;
   const season = seasons?.length === 1 ? seasons[0] : undefined;
   const mode: Mode = request.media_type === "movie" ? { kind: "movie" } : { kind: "tv", season };
   const texts = [request.title];
   if (facts.originalTitle && facts.originalTitle.toLowerCase() !== request.title.toLowerCase()) texts.push(facts.originalTitle);
+  const search = await searchSources(fetcher, settings, mode, texts, run);
+  const kept = shortlistItems(search.items, settings.excludedTerms);
+  const candidates = toCandidates(kept);
+  if (candidates.length === 0 && search.allFailed) {
+    // Aucune source n'a répondu : ce n'est pas « rien trouvé ».
+    await checked({ fingerprint: null, failed: true });
+    return true;
+  }
+  // Mêmes noms, mêmes règles, mêmes saisons voulues : même réponse de Claude.
+  const fingerprint =
+    candidates.length === 0
+      ? null
+      : await sha256Hex(JSON.stringify({ rules: settings.rules, seasons: seasons ?? null, titles: candidates.map((c) => c.title).sort() }));
+  const known = splitFingerprint(request.auto_fingerprint);
+  let chosen: FeedItem | undefined;
+  if (fingerprint !== null && fingerprint !== known.pack) {
+    const wanted: Wanted = {
+      media_type: request.media_type,
+      title: request.title,
+      original_title: facts.originalTitle,
+      year: request.year ?? undefined,
+      season,
+      seasons: request.media_type === "tv" ? (seasons ?? "all") : undefined,
+    };
+    let choice;
+    try {
+      choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now));
+    } catch (error) {
+      return assistantFailed(error, run, checked);
+    }
+    run.assistant = "ok";
+    run.assistantFailures = 0;
+    const index = candidates.findIndex((c) => c.id === choice.release_id);
+    chosen = index < 0 ? undefined : kept[index];
+    if (chosen && request.status === "requested") {
+      await env.DB.prepare(
+        `UPDATE requests SET candidate_title = ?1, candidate_reason = ?2, candidate_found_at = ?3, auto_checked_at = ?3,
+           auto_fingerprint = ?4, auto_failed = 0
+         WHERE id = ?5 AND status = 'requested'`,
+      )
+        .bind(chosen.title, choice.reason, now, fingerprint, request.id)
+        .run();
+      await autoSend(env, fetcher, settings, request, chosen, run, now);
+      return true;
+    }
+    if (chosen && seasons) {
+      // Série « en cours » incomplète : la release des saisons manquantes part aussitôt.
+      await sendSeasons(env, fetcher, settings, request, [{ item: chosen, seasons }], choice.reason, fingerprint, run, now);
+      return true;
+    }
+  }
+  // Aucun pack : saison par saison, si l'envoi automatique est possible.
+  if (series && series.aired && canAutoSend(settings, run)) {
+    const aired = series.aired;
+    const targets = series.missing.filter((n) => (aired.get(n) ?? 0) > 0).slice(0, MAX_SEASON_SEARCHES);
+    if (targets.length >= 2) return searchSeasons(env, fetcher, settings, request, facts, texts, targets, fingerprint, run, now, checked);
+  }
+  await checked({ fingerprint });
+  return true;
+}
+
+/** Saisons voulues d'une série, celles qui manquent encore (ni sur Plex, ni parties) et la fiche TMDB. */
+async function seriesState(
+  env: Env,
+  fetcher: FetchLike,
+  request: DueRequest,
+  sent: Set<number>,
+  now: number,
+): Promise<{ wanted: number[] | null; missing: number[]; aired: AiredEpisodes | null }> {
+  const wanted = await wantedSeasons(env, request.id);
+  const aired = await airedEpisodesOf(env, fetcher, request.tmdb_id, now);
+  const missing = aired ? await missingSeasons(env, request.tmdb_id, wanted, aired) : (wanted ?? []);
+  return { wanted, missing: missing.filter((n) => !sent.has(n)), aired };
+}
+
+/** Interroge chaque source active ; note les échecs du passage. */
+async function searchSources(
+  fetcher: FetchLike,
+  settings: WorkerSettings,
+  mode: Mode,
+  texts: string[],
+  run: SearchRun,
+): Promise<{ items: FeedItem[]; allFailed: boolean }> {
   const results = await Promise.all(settings.sources.filter((s) => s.enabled).map((source) => searchSource(fetcher, source, mode, texts)));
   const items: FeedItem[] = [];
   for (const result of results) {
@@ -175,62 +299,136 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     if (result.failure === null || !run.reports.has(result.source.id)) run.reports.set(result.source.id, result.failure);
     items.push(...result.items);
   }
-  const kept = shortlistItems(items, settings.excludedTerms);
-  const candidates = toCandidates(kept);
-  if (candidates.length === 0) {
-    // Aucune source n'a répondu : ce n'est pas « rien trouvé ».
-    await checked({ fingerprint: null, failed: results.every((result) => result.failure !== null) });
-    return true;
+  return { items, allFailed: results.every((result) => result.failure !== null) };
+}
+
+/** Claude n'a pas pu répondre : rend faux quand le passage doit s'arrêter. */
+async function assistantFailed(error: unknown, run: SearchRun, checked: (c: Checked) => Promise<unknown>): Promise<boolean> {
+  if (error instanceof ApiError && error.code === "assistant_auth_failed") {
+    // Clé refusée : tout s'arrête, et la file montre toutes les demandes.
+    run.assistant = "auth_failed";
+    return false;
   }
-  // Mêmes noms, mêmes règles, mêmes saisons voulues : même réponse de Claude.
-  const fingerprint = await sha256Hex(
-    JSON.stringify({ rules: settings.rules, seasons: seasons ?? null, titles: candidates.map((c) => c.title).sort() }),
+  // Échec propre à cette demande ou panne passagère : elle reste « à
+  // traiter » et les suivantes sont cherchées, sauf panne générale.
+  run.assistant = "unavailable";
+  run.assistantFailures += 1;
+  await checked({ fingerprint: null, failed: true });
+  return run.assistantFailures < MAX_ASSISTANT_FAILURES;
+}
+
+/**
+ * Repli sans pack : une recherche par saison manquante déjà diffusée, un seul
+ * appel à Claude pour toutes, puis l'envoi de chaque release retenue.
+ */
+async function searchSeasons(
+  env: Env,
+  fetcher: FetchLike,
+  settings: WorkerSettings,
+  request: DueRequest,
+  facts: { originalTitle: string | undefined },
+  texts: string[],
+  targets: number[],
+  packFingerprint: string | null,
+  run: SearchRun,
+  now: number,
+  checked: (c: Checked) => Promise<unknown>,
+): Promise<boolean> {
+  const found = await Promise.all(
+    targets.map(async (season) => {
+      const search = await searchSources(fetcher, settings, { kind: "tv", season }, texts, run);
+      return { season, items: shortlistItems(search.items, settings.excludedTerms) };
+    }),
   );
-  if (fingerprint === request.auto_fingerprint) {
+  const offered: SeasonCandidates[] = found.map(({ season, items }) => ({
+    season,
+    candidates: toCandidates(items).map((c) => ({ ...c, id: `s${season}${c.id}` })),
+  }));
+  const titles = offered.map((entry) => ({ season: entry.season, titles: entry.candidates.map((c) => c.title).sort() }));
+  const seasonsFingerprint = await sha256Hex(JSON.stringify({ rules: settings.rules, titles }));
+  const fingerprint = `${packFingerprint ?? ""}:${seasonsFingerprint}`;
+  if (offered.every((entry) => entry.candidates.length === 0) || seasonsFingerprint === splitFingerprint(request.auto_fingerprint).seasons) {
     await checked({ fingerprint });
     return true;
   }
-  const wanted: Wanted = {
-    media_type: request.media_type,
-    title: request.title,
-    original_title: facts.originalTitle,
-    year: request.year ?? undefined,
-    season,
-    seasons: request.media_type === "tv" ? (seasons ?? "all") : undefined,
-  };
-  let choice;
+  const wanted: Wanted = { media_type: "tv", title: request.title, original_title: facts.originalTitle, year: request.year ?? undefined, seasons: targets };
+  let recommendation;
   try {
-    choice = await recommend(settings.anthropicKey ?? "", settings.rules, wanted, candidates, fetcher, aiMeter(env, "recommend", now));
+    recommendation = await recommendSeasons(settings.anthropicKey ?? "", settings.rules, wanted, offered, fetcher, aiMeter(env, "recommend", now));
   } catch (error) {
-    if (error instanceof ApiError && error.code === "assistant_auth_failed") {
-      // Clé refusée : tout s'arrête, et la file montre toutes les demandes.
-      run.assistant = "auth_failed";
-      return false;
-    }
-    // Échec propre à cette demande ou panne passagère : elle reste « à
-    // traiter » et les suivantes sont cherchées, sauf panne générale.
-    run.assistant = "unavailable";
-    run.assistantFailures += 1;
-    await checked({ fingerprint: null, failed: true });
-    return run.assistantFailures < MAX_ASSISTANT_FAILURES;
+    return assistantFailed(error, run, checked);
   }
   run.assistant = "ok";
   run.assistantFailures = 0;
-  const index = candidates.findIndex((c) => c.id === choice.release_id);
-  const chosen = kept[index];
-  if (index < 0 || !chosen) {
+  // Une release par identifiant, avec toutes les saisons pour lesquelles Claude l'a retenue.
+  const byId = new Map<string, { item: FeedItem; seasons: number[] }>();
+  for (const pick of recommendation.picks) {
+    const entry = found.find((f) => f.season === Number(/^s([0-9]+)c/.exec(pick.release_id)?.[1]));
+    const index = Number(/c([0-9]+)$/.exec(pick.release_id)?.[1]);
+    const item = entry?.items[index];
+    if (!item) continue;
+    const group = byId.get(pick.release_id) ?? { item, seasons: [] };
+    group.seasons.push(pick.season);
+    byId.set(pick.release_id, group);
+  }
+  if (byId.size === 0) {
     await checked({ fingerprint });
     return true;
   }
-  await env.DB.prepare(
-    `UPDATE requests SET candidate_title = ?1, candidate_reason = ?2, candidate_found_at = ?3, auto_checked_at = ?3,
-       auto_fingerprint = ?4, auto_failed = 0
-     WHERE id = ?5 AND status = 'requested'`,
-  )
-    .bind(chosen.title, choice.reason, now, fingerprint, request.id)
-    .run();
-  await autoSend(env, fetcher, settings, request, chosen, run, now);
+  await sendSeasons(env, fetcher, settings, request, [...byId.values()], recommendation.reason, fingerprint, run, now);
   return true;
+}
+
+/** L'envoi automatique est réglé, et qBittorrent n'a pas encore échoué dans ce passage. */
+function canAutoSend(settings: WorkerSettings, run: SearchRun): boolean {
+  return settings.autoSend && settings.qbit !== null && run.qbitFailure === null;
+}
+
+/**
+ * Envoie chaque release (arrêt au premier refus), puis note les saisons
+ * parties : la demande passe « en cours », `release_title` garde les noms
+ * envoyés, séparés par « + ». Sans envoi, seule l'empreinte est notée.
+ */
+async function sendSeasons(
+  env: Env,
+  fetcher: FetchLike,
+  settings: WorkerSettings,
+  request: DueRequest,
+  releases: { item: FeedItem; seasons: number[] }[],
+  reason: string,
+  fingerprint: string,
+  run: SearchRun,
+  now: number,
+): Promise<void> {
+  const sentNow: { item: FeedItem; seasons: number[] }[] = [];
+  for (const release of releases) {
+    if (!canAutoSend(settings, run) || !settings.qbit || !release.item.link) break;
+    const result = await addTorrent(fetcher, settings.qbit, { link: release.item.link, category: settings.seriesCategory, requestId: request.id });
+    if (result !== "ok") {
+      run.qbitFailure = result;
+      break;
+    }
+    sentNow.push(release);
+  }
+  if (sentNow.length === 0) {
+    await env.DB.prepare("UPDATE requests SET auto_checked_at = ?1, auto_fingerprint = ?2, auto_attempts = auto_attempts + 1, auto_failed = 0 WHERE id = ?3")
+      .bind(now, fingerprint, request.id)
+      .run();
+    return;
+  }
+  const seasons = new Set(sentOf(request.sent_seasons));
+  for (const release of sentNow) for (const n of release.seasons) seasons.add(n);
+  const titles = [...(request.status === "in_progress" && request.release_title ? [request.release_title] : []), ...sentNow.map((r) => r.item.title)];
+  const first = sentNow[0]?.item;
+  const hash = first ? (first.infohash ?? (first.link ? magnetHash(first.link) : undefined) ?? null) : null;
+  await env.DB.prepare(
+    `UPDATE requests SET status = 'in_progress', refusal_reason = NULL, sent_seasons = ?1, release_title = ?2,
+       torrent_hash = COALESCE(torrent_hash, ?3), candidate_reason = ?4, handled_at = ?5, updated_at = ?5,
+       auto_checked_at = ?5, auto_fingerprint = ?6, auto_attempts = auto_attempts + 1, auto_failed = 0
+     WHERE id = ?7 AND status IN ('requested', 'in_progress')`,
+  )
+    .bind(JSON.stringify([...seasons].sort((a, b) => a - b)), titles.join(" + "), hash, reason, now, fingerprint, request.id)
+    .run();
 }
 
 /**
@@ -272,15 +470,16 @@ async function searchDue(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   const state = await env.DB.prepare("SELECT assistant_status FROM automation WHERE id = 1").first<{ assistant_status: string | null }>();
   if (state?.assistant_status === "auth_failed") return;
   const { results } = await env.DB.prepare(
-    `SELECT id, media_type, tmdb_id, title, year, auto_fingerprint FROM requests
-     WHERE status = 'requested' AND candidate_title IS NULL
+    `SELECT id, media_type, tmdb_id, title, year, status, auto_fingerprint, release_title, sent_seasons FROM requests
+     WHERE ((status = 'requested' AND candidate_title IS NULL)
+         OR (?2 = 1 AND status = 'in_progress' AND media_type = 'tv' AND sent_seasons IS NOT NULL))
        AND (auto_checked_at IS NULL OR auto_checked_at <= ?1 - CASE
          WHEN auto_attempts < ${QUICK_ATTEMPTS} THEN ${SEARCH_INTERVAL}
          WHEN auto_attempts < ${DAILY_ATTEMPTS} THEN ${DAILY_INTERVAL}
          ELSE ${SLOW_INTERVAL} END)
      ORDER BY auto_checked_at IS NOT NULL, auto_checked_at, created_at LIMIT ${MAX_PER_RUN}`,
   )
-    .bind(now)
+    .bind(now, settings.autoSend && settings.qbit ? 1 : 0)
     .all<DueRequest>();
   if (results.length === 0) return;
   const run: SearchRun = { reports: new Map(), assistant: null, assistantFailures: 0, qbitFailure: null };
