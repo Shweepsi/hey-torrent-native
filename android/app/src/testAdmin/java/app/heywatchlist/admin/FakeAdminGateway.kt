@@ -168,6 +168,10 @@ class FakeAdminGateway : AdminGateway {
         calls += "delete:$hash:$deleteFiles"
     }
 
+    override suspend fun setDownloadCategory(hash: String, category: String) {
+        calls += "category:$hash:$category"
+    }
+
     var membersResult: List<Member> = emptyList()
 
     override suspend fun members(query: String): List<Member> {

@@ -116,6 +116,9 @@ class UniffiAdminGateway(
     override suspend fun deleteDownload(hash: String, deleteFiles: Boolean) =
         space().let { call { it.deleteDownload(hash, deleteFiles) } }
 
+    override suspend fun setDownloadCategory(hash: String, category: String) =
+        space().let { call { it.setDownloadCategory(hash, category) } }
+
     override suspend fun members(query: String): List<Member> = space().let { call { it.members(query) } }
 
     override suspend fun decide(memberId: String, granted: Boolean) = space().let { space ->

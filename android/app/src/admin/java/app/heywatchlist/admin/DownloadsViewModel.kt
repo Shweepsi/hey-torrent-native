@@ -33,6 +33,11 @@ data class DownloadsUiState(
     val revealed: String? = null,
     /** Message après une suppression réussie. */
     val notice: DeleteNotice? = null,
+    /** Téléchargement dont on choisit la nouvelle catégorie. */
+    val moving: Download? = null,
+    /** Catégories de qBittorrent pour le déplacement ; `null` tant qu'elles ne sont pas lues. */
+    val categories: List<String>? = null,
+    val categoriesFailure: AdminFailure? = null,
 ) {
     private val shown: List<Download> get() = downloads.filter { it.matches(query, kind) }
 
@@ -60,7 +65,7 @@ private fun DownloadState.rank(): Int = when (this) {
     DownloadState.COMPLETED -> 5
 }
 
-/** Suivi des téléchargements de qBittorrent (catégories films et séries). */
+/** Suivi des téléchargements de qBittorrent (catégories de l'app et envois de l'app). */
 class DownloadsViewModel(private val gateway: AdminGateway) : ViewModel() {
     private val _uiState = MutableStateFlow(DownloadsUiState())
     val uiState: StateFlow<DownloadsUiState> = _uiState.asStateFlow()
@@ -122,6 +127,31 @@ class DownloadsViewModel(private val gateway: AdminGateway) : ViewModel() {
         val notice = DeleteNotice(download.title, download.sizeBytes.toLong().takeIf { deleteFiles })
         act(download.hash, onSuccess = { it.copy(notice = notice, downloads = it.downloads.filter { d -> d.hash != download.hash }) }) {
             gateway.deleteDownload(download.hash, deleteFiles)
+        }
+    }
+
+    /** Ouvre le choix de catégorie ; la liste est relue à chaque ouverture. */
+    fun askMove(download: Download) {
+        _uiState.update { it.copy(moving = download, revealed = null, categories = null, categoriesFailure = null) }
+        viewModelScope.launch {
+            attemptAdmin { gateway.qbitCategories() }
+                .onSuccess { list -> _uiState.update { it.copy(categories = list) } }
+                .onFailure { error -> _uiState.update { it.copy(categoriesFailure = error.adminFailure) } }
+        }
+    }
+
+    fun cancelMove() {
+        _uiState.update { it.copy(moving = null) }
+    }
+
+    fun move(category: String) {
+        val download = _uiState.value.moving ?: return
+        _uiState.update { it.copy(moving = null) }
+        if (category == download.category) return
+        act(download.hash, onSuccess = { state ->
+            state.copy(downloads = state.downloads.map { if (it.hash == download.hash) it.copy(category = category) else it })
+        }) {
+            gateway.setDownloadCategory(download.hash, category)
         }
     }
 

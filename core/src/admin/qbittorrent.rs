@@ -478,6 +478,8 @@ impl Qbit {
         match response.status().as_u16() {
             200..=299 => Ok(()),
             404 => Err(AdminError::TorrentNotFound),
+            // Catégorie inconnue (`setCategory`).
+            409 => Err(AdminError::QbitRejected),
             _ => Err(AdminError::QbitUnreachable),
         }
     }
@@ -490,6 +492,19 @@ impl Qbit {
     pub(crate) async fn resume(&self, hash: &str) -> Result<(), AdminError> {
         self.action(Version::resume_route, &[("hashes", valid_hash(hash)?)])
             .await
+    }
+
+    /// Range le torrent dans une catégorie existante (qBittorrent déplace
+    /// ses fichiers si la catégorie a son propre dossier).
+    pub(crate) async fn set_category(&self, hash: &str, category: &str) -> Result<(), AdminError> {
+        if !valid_category(category) {
+            return Err(AdminError::InvalidSettings);
+        }
+        self.action(
+            |_| "/api/v2/torrents/setCategory",
+            &[("hashes", valid_hash(hash)?), ("category", category.trim())],
+        )
+        .await
     }
 
     pub(crate) async fn delete(&self, hash: &str, delete_files: bool) -> Result<(), AdminError> {

@@ -137,6 +137,11 @@
     <string name="admin_pause">Pause</string>
     <string name="admin_resume">Reprendre</string>
     <string name="admin_delete">Supprimer</string>
+    <string name="admin_downloads_move">Catégorie</string>
+    <string name="admin_downloads_move_title">Changer de catégorie</string>
+    <string name="admin_downloads_move_current">%1$s (actuelle)</string>
+    <string name="admin_downloads_move_none">qBittorrent n’a encore aucune catégorie.</string>
+    <string name="admin_downloads_size_category">%1$s · %2$s</string>
     <string name="admin_delete_title">Supprimer ce téléchargement ?</string>
     <string name="admin_delete_keep_files">Retirer de qBittorrent, garder les fichiers</string>
     <string name="admin_delete_with_files_size">Supprimer aussi les fichiers (%1$s)</string>

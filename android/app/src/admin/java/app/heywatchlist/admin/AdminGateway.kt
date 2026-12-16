@@ -121,6 +121,9 @@ interface AdminGateway {
 
     suspend fun deleteDownload(hash: String, deleteFiles: Boolean)
 
+    /** Range le téléchargement dans une catégorie qBittorrent qui existe déjà. */
+    suspend fun setDownloadCategory(hash: String, category: String)
+
     /** Comptes, les plus récents d'abord. */
     /** Comptes ; avec [query] (vide : tous), ceux dont le prénom ou une adresse contient ce texte. */
     suspend fun members(query: String = ""): List<Member>
