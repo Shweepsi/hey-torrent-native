@@ -451,6 +451,15 @@ impl AdminSpace {
         self.qbit().await?.resume(&hash).await
     }
 
+    /// Change la catégorie du torrent (une catégorie qui existe déjà).
+    pub async fn set_download_category(
+        &self,
+        hash: String,
+        category: String,
+    ) -> Result<(), AdminError> {
+        self.qbit().await?.set_category(&hash, &category).await
+    }
+
     /// Retire le torrent de qBittorrent ; `delete_files` efface aussi les fichiers.
     pub async fn delete_download(
         &self,

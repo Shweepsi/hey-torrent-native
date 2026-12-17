@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.35.0] - 2026-12-16
+
+### Ajouté
+
+- **Catégorie dans Suivi** (APK admin) : chaque téléchargement montre sa
+  catégorie qBittorrent (après la taille, ou après l'avancement).
+- **Changer de catégorie** : en glissant une ligne (ou en la touchant),
+  « Catégorie » rejoint « Supprimer » et ouvre la liste des catégories de
+  qBittorrent, l'actuelle marquée. qBittorrent déplace les fichiers si la
+  catégorie a son propre dossier.
+
 ## [0.34.0] - 2026-12-16
 
 ### Modifié

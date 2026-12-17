@@ -71,6 +71,46 @@ class AdminListsTest {
     }
 
     @Test
+    fun `changer de catégorie lit la liste de qBittorrent puis déplace`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply { downloadsResult = Result.success(listOf(download())) }
+        val model = DownloadsViewModel(gateway)
+        advanceUntilIdle()
+        model.reveal("h1")
+        model.askMove(model.uiState.value.downloads.first())
+        advanceUntilIdle()
+        assertNull(model.uiState.value.revealed)
+        assertEquals(listOf("Animation", "films", "series"), model.uiState.value.categories)
+
+        // La catégorie actuelle ne déclenche rien.
+        model.move("films")
+        advanceUntilIdle()
+        assertNull(model.uiState.value.moving)
+        model.askMove(model.uiState.value.downloads.first())
+        advanceUntilIdle()
+        model.move("Animation")
+        advanceUntilIdle()
+
+        assertEquals(listOf("downloads", "categories", "categories", "category:h1:Animation", "downloads"), gateway.calls)
+        assertNull(model.uiState.value.moving)
+        assertEquals(emptySet<String>(), model.uiState.value.busy)
+    }
+
+    @Test
+    fun `catégories illisibles, l'échec est montré dans le choix`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply {
+            downloadsResult = Result.success(listOf(download()))
+            categoriesResult = failure(AdminFailure.QbitUnreachable)
+        }
+        val model = DownloadsViewModel(gateway)
+        advanceUntilIdle()
+        model.askMove(model.uiState.value.downloads.first())
+        advanceUntilIdle()
+
+        assertEquals(AdminFailure.QbitUnreachable, model.uiState.value.categoriesFailure)
+        assertNull(model.uiState.value.categories)
+    }
+
+    @Test
     fun `un téléchargement en pause se reprend`() = runTest(main.dispatcher) {
         val gateway = FakeAdminGateway().apply { downloadsResult = Result.success(listOf(download(state = DownloadState.PAUSED))) }
         val model = DownloadsViewModel(gateway)

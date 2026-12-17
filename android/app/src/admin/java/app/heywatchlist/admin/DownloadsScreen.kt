@@ -203,6 +203,7 @@ fun DownloadsScreen(viewModel: DownloadsViewModel) {
     }
 
     state.deleting?.let { download -> DeleteSheet(download, viewModel) }
+    state.moving?.let { download -> MoveSheet(download, state, viewModel) }
 }
 
 /** Lignes d'un groupe, posées sur un même verre : coins arrondis en haut et en bas du groupe. */
@@ -216,10 +217,11 @@ private fun LazyListScope.downloadRows(
 ) {
     itemsIndexed(downloads, key = { _, download -> download.hash }) { index, download ->
         GroupedCell(first = index == 0, last = index == downloads.lastIndex && !hasMore) {
-            SwipeToDelete(
+            SwipeActions(
                 revealed = state.revealed == download.hash,
                 enabled = download.hash !in state.busy,
                 onReveal = { open -> viewModel.reveal(if (open) download.hash else null) },
+                onMove = { viewModel.askMove(download) },
                 onDelete = { viewModel.askDelete(download) },
             ) {
                 DownloadRow(
@@ -324,28 +326,31 @@ private fun posterShape(first: Boolean, last: Boolean): RoundedCornerShape {
 }
 
 /** Largeur de l'action « Supprimer » révélée en glissant. */
-private val DeleteWidth = 96.dp
+private val ActionWidth = 96.dp
 
 /**
  * Ligne qu'on glisse vers la gauche (ou qu'on touche) pour faire apparaître
- * « Supprimer ». Un appui long ouvre directement la confirmation ; les
- * lecteurs d'écran ont « Supprimer » dans les actions de la ligne.
+ * « Catégorie » et « Supprimer ». Un appui long ouvre directement la
+ * confirmation de suppression ; les lecteurs d'écran ont les deux actions
+ * dans celles de la ligne.
  */
 @Composable
-private fun SwipeToDelete(
+private fun SwipeActions(
     revealed: Boolean,
     enabled: Boolean,
     onReveal: (Boolean) -> Unit,
+    onMove: () -> Unit,
     onDelete: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val colors = HeyTheme.colors
     val density = LocalDensity.current
-    val revealPx = with(density) { DeleteWidth.toPx() }
+    val revealPx = with(density) { (ActionWidth * 2).toPx() }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val animations = rememberAnimationsEnabled()
     val deleteLabel = stringResource(R.string.admin_delete)
+    val moveLabel = stringResource(R.string.admin_downloads_move)
 
     suspend fun settle(open: Boolean) {
         val target = if (open) -revealPx else 0f
@@ -356,16 +361,27 @@ private fun SwipeToDelete(
     Box(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         val shownWidth = with(density) { (-offset.value).coerceAtLeast(0f).toDp() }
         if (shownWidth > 0.dp) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(shownWidth)
-                    .background(colors.error.copy(alpha = 0.16f))
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onDelete),
-                contentAlignment = Alignment.Center,
-            ) {
-                HeyText(text = deleteLabel, style = HeyTheme.typography.label, color = colors.error, maxLines = 1)
+            Row(modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(shownWidth)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(colors.glassFill)
+                        .clickable(enabled = enabled, role = Role.Button, onClick = onMove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HeyText(text = moveLabel, style = HeyTheme.typography.label, color = colors.primary, maxLines = 1)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(colors.error.copy(alpha = 0.16f))
+                        .clickable(enabled = enabled, role = Role.Button, onClick = onDelete),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HeyText(text = deleteLabel, style = HeyTheme.typography.label, color = colors.error, maxLines = 1)
+                }
             }
         }
         Box(
@@ -391,10 +407,15 @@ private fun SwipeToDelete(
                     onLongClickLabel = deleteLabel,
                     // Le retour haptique de l'appui long est celui de combinedClickable.
                     onLongClick = onDelete,
-                    // Un toucher montre ou cache « Supprimer », pour qui ne pense pas à glisser.
+                    // Un toucher montre ou cache les actions, pour qui ne pense pas à glisser.
                     onClick = { onReveal(!revealed) },
                 )
-                .semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) },
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(moveLabel) { onMove(); true },
+                        CustomAccessibilityAction(deleteLabel) { onDelete(); true },
+                    )
+                },
         ) {
             content()
         }
@@ -501,10 +522,11 @@ private fun QualityLine(download: Download) {
             DynamicRange.STANDARD -> Unit
         }
         HeyText(
-            text = bytesLabel(download.sizeBytes.toLong()),
+            text = stringResource(R.string.admin_downloads_size_category, bytesLabel(download.sizeBytes.toLong()), download.category),
             style = HeyTheme.typography.caption,
             color = HeyTheme.colors.onBackgroundMuted,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -549,7 +571,7 @@ private fun ProgressBar(progress: Float, tone: DownloadState) {
     }
 }
 
-/** « 64 % · 8,2 Mo/s · reste 6 min », « 31 % · En pause », « Erreur ». */
+/** « 64 % · 8,2 Mo/s · reste 6 min · Films », « 31 % · En pause · Séries », « Erreur · Films ». */
 @Composable
 private fun progressDetails(download: Download): String {
     val parts = mutableListOf<String>()
@@ -571,6 +593,7 @@ private fun progressDetails(download: Download): String {
     } else {
         parts += stringResource(download.state.labelRes())
     }
+    parts += download.category
     return parts.joinToString(" · ")
 }
 
@@ -675,6 +698,42 @@ private fun DeleteSheet(download: Download, viewModel: DownloadsViewModel) {
             kind = HeyButtonKind.Danger,
             modifier = Modifier.fillMaxWidth(),
         )
+        HeyButton(
+            text = stringResource(R.string.admin_cancel),
+            onClick = { sheet.close() },
+            kind = HeyButtonKind.Link,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Choix de la nouvelle catégorie parmi celles de qBittorrent ; l'actuelle est
+ * marquée. qBittorrent déplace les fichiers si la catégorie a son dossier.
+ */
+@Composable
+private fun MoveSheet(download: Download, state: DownloadsUiState, viewModel: DownloadsViewModel) {
+    AdminDialog(
+        title = stringResource(R.string.admin_downloads_move_title),
+        body = download.title,
+        onDismiss = viewModel::cancelMove,
+    ) { sheet ->
+        val categories = state.categories
+        val failure = state.categoriesFailure
+        when {
+            failure != null -> FailureText(failure)
+            categories == null -> LoadingRow(stringResource(R.string.status_loading))
+            categories.isEmpty() -> EmptyText(stringResource(R.string.admin_downloads_move_none))
+            else -> categories.forEach { category ->
+                val current = category == download.category
+                HeyButton(
+                    text = if (current) stringResource(R.string.admin_downloads_move_current, category) else category,
+                    onClick = { viewModel.move(category) },
+                    kind = if (current) HeyButtonKind.Primary else HeyButtonKind.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         HeyButton(
             text = stringResource(R.string.admin_cancel),
             onClick = { sheet.close() },

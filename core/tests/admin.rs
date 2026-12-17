@@ -715,6 +715,21 @@ async fn downloads_are_listed_and_controlled_with_the_routes_of_each_version() {
             .mount(&qbit)
             .await;
         Mock::given(method("POST"))
+            .and(path("/api/v2/torrents/setCategory"))
+            .and(body_string_contains(format!("hashes={HASH}")))
+            .and(body_string_contains("category=Films%2F4K"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&qbit)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/v2/torrents/setCategory"))
+            .and(body_string_contains("category=Inconnue"))
+            .respond_with(ResponseTemplate::new(409))
+            .expect(1)
+            .mount(&qbit)
+            .await;
+        Mock::given(method("POST"))
             .and(path("/api/v2/torrents/delete"))
             .and(body_string_contains("deleteFiles=true"))
             .respond_with(ResponseTemplate::new(200))
@@ -743,6 +758,22 @@ async fn downloads_are_listed_and_controlled_with_the_routes_of_each_version() {
 
         space.pause_download(HASH.into()).await.unwrap();
         space.resume_download(HASH.into()).await.unwrap();
+        space
+            .set_download_category(HASH.into(), " Films/4K ".into())
+            .await
+            .unwrap();
+        assert!(matches!(
+            space
+                .set_download_category(HASH.into(), "Inconnue".into())
+                .await,
+            Err(AdminError::QbitRejected)
+        ));
+        assert!(matches!(
+            space
+                .set_download_category(HASH.into(), "../..".into())
+                .await,
+            Err(AdminError::InvalidSettings)
+        ));
         space.delete_download(HASH.into(), true).await.unwrap();
         assert!(matches!(
             space.pause_download("all".into()).await,
