@@ -2,4 +2,4 @@
 # propriétaire n'a pas de Mac). Installés dans ios/ avec `bundle install`.
 source "https://rubygems.org"
 
-gem "fastlane", "~> 2.242"
+gem "fastlane", "~> 2.243"
