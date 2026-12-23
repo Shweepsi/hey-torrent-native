@@ -29,6 +29,21 @@ struct TitleTextTests {
         #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], waiting: [3])) == ["play.fill", "clock"])
         #expect(symbols(.inProgress, SeasonStates(onPlex: [1], downloading: [2], announced: [3])) == ["play.fill", "arrow.down"])
         #expect(symbols(.requested, SeasonStates(airing: [2])) == ["clock"])
+        // Ce qui est vu s'efface devant ce qui reste à voir ; tout est vu : elle le dit.
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], seen: [1], waiting: [3])) == ["play.fill", "clock"])
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], seen: [1, 2], waiting: [3])) == ["eye.fill", "clock"])
+        #expect(symbols(.available, SeasonStates(onPlex: [1, 2, 3], seen: [1, 2])) == ["play.fill"])
+    }
+
+    /// « Vu » ne vaut que pour les saisons sur Plex tant que la suite est attendue.
+    @Test func onlySeasonsLeftToSeeKeepTheRequest() {
+        func toSee(_ state: RequestState, _ states: SeasonStates) -> Bool {
+            WatchlistEntry.sample(1, kind: .series, state: state, seasonStates: states).hasSeasonsToSee
+        }
+        #expect(toSee(.requested, SeasonStates(onPlex: [1, 2], waiting: [3])))
+        #expect(!toSee(.requested, SeasonStates(onPlex: [1, 2], seen: [1, 2], waiting: [3])))
+        #expect(!toSee(.available, SeasonStates(onPlex: [1, 2, 3], seen: [1, 2])))
+        #expect(!toSee(.requested, SeasonStates(announced: [3])))
     }
 
     @Test func aTitleNobodyVotedForHasNoRating() {

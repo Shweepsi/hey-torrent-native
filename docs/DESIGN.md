@@ -147,7 +147,9 @@ lancés avec les captures d'écran de la CI Android.
   pastille nomme la saison (« Saison 1 bientôt sur Plex »). Dès qu'une saison
   se regarde, deux pastilles l'une sous l'autre, jamais plus : « Saisons 1, 2
   sur Plex » (vert), puis la suite, « Saison 3 demandée » (bleu) ou « Saison 3
-  bientôt sur Plex » (ambre). L'espace admin a les mêmes mots, plus « À vérifier » (rouge)
+  bientôt sur Plex » (ambre). La première ne cite que les saisons pas encore
+  vues ; toutes vues, elle le dit : « Saisons 1, 2 vues » (vert, œil).
+  L'espace admin, où « Vu » n'apparaît pas, a les mêmes mots, plus « À vérifier » (rouge)
   quand un envoi a un problème ; la raison et le détail par saison ne sont que
   dans la fiche de la demande.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du

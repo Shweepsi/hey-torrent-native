@@ -86,6 +86,9 @@ fn status_wire(status: Option<RequestStatus>) -> &'static str {
 pub struct SeasonProgress {
     /// Sur Plex, avec tous leurs épisodes déjà diffusés.
     pub on_plex: Vec<u32>,
+    /// Parmi `on_plex` : celles que cette personne a déjà vues.
+    #[uniffi(default = [])]
+    pub seen: Vec<u32>,
     /// Envoyées, pas encore sur Plex.
     pub downloading: Vec<u32>,
     /// Sorties en entier, pas encore envoyées.
@@ -101,6 +104,7 @@ pub struct SeasonProgress {
 #[serde(default)]
 struct WireProgress {
     on_plex: Vec<u32>,
+    seen: Vec<u32>,
     downloading: Vec<u32>,
     waiting: Vec<u32>,
     airing: Vec<u32>,
@@ -113,6 +117,7 @@ impl SeasonProgress {
         let wire: WireProgress = serde_json::from_value(value).ok()?;
         let progress = Self {
             on_plex: wire.on_plex,
+            seen: wire.seen,
             downloading: wire.downloading,
             waiting: wire.waiting,
             airing: wire.airing,
@@ -135,6 +140,7 @@ impl SeasonProgress {
     fn to_text(&self) -> Option<String> {
         serde_json::to_string(&WireProgress {
             on_plex: self.on_plex.clone(),
+            seen: self.seen.clone(),
             downloading: self.downloading.clone(),
             waiting: self.waiting.clone(),
             airing: self.airing.clone(),
@@ -296,6 +302,7 @@ impl Watchlist {
                 poster_url: title.poster_url,
                 seasons,
                 watched: false,
+                seen_seasons: None,
             }),
         })?;
         Ok(self.local_snapshot(store).await)
@@ -330,8 +337,42 @@ impl Watchlist {
                 poster_url: title.poster_url,
                 seasons,
                 watched,
+                seen_seasons: None,
             }),
         })?;
+        Ok(self.local_snapshot(store).await)
+    }
+
+    /// Marque vues les saisons de cette série qui sont sur Plex ; celles qui
+    /// n'y sont pas encore restent demandées. Sans effet si aucune saison n'est
+    /// connue sur Plex. Mis en file et rendu aussitôt, comme
+    /// [`Watchlist::add`].
+    pub async fn mark_seasons_seen(
+        &self,
+        tmdb_id: u64,
+    ) -> Result<WatchlistSnapshot, WatchlistError> {
+        let store = self.store_for_user().await?;
+        let known = store
+            .view(None)
+            .into_iter()
+            .find(|item| item.media_type == MediaType::Tv && item.tmdb_id == tmdb_id);
+        if let Some(item) = known {
+            let on_plex = item.season_progress.map(|p| p.on_plex).unwrap_or_default();
+            if !on_plex.is_empty() {
+                store.queue(&Change {
+                    media_type: MediaType::Tv,
+                    tmdb_id,
+                    action: Action::Put(Draft {
+                        title: item.title,
+                        year: item.year,
+                        poster_url: item.poster_url,
+                        seasons: item.seasons,
+                        watched: false,
+                        seen_seasons: Some(on_plex),
+                    }),
+                })?;
+            }
+        }
         Ok(self.local_snapshot(store).await)
     }
 
@@ -415,8 +456,12 @@ impl Watchlist {
             );
             let result = match &change.change.action {
                 Action::Put(draft) => {
-                    let body =
+                    let mut body =
                         serde_json::json!({ "seasons": draft.seasons, "watched": draft.watched });
+                    if let (Some(seen), Some(fields)) = (&draft.seen_seasons, body.as_object_mut())
+                    {
+                        fields.insert("seen_seasons".to_owned(), serde_json::json!(seen));
+                    }
                     self.account
                         .send_bytes(reqwest::Method::PUT, &target, Some(&body))
                         .await
@@ -570,6 +615,8 @@ struct Draft {
     seasons: Option<Vec<u32>>,
     /// « Vu » ; faux : à voir.
     watched: bool,
+    /// Saisons que la personne vient de marquer vues ; la suite reste demandée.
+    seen_seasons: Option<Vec<u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -628,15 +675,17 @@ CREATE TABLE IF NOT EXISTS pending (
     seasons TEXT,
     queued_at INTEGER NOT NULL,
     watched INTEGER NOT NULL DEFAULT 0,
+    seen_seasons TEXT,
     UNIQUE (media_type, tmdb_id)
 );";
 
 /// Colonnes ajoutées après la création des tables (« Vu », v0.24.0 ; détail
-/// par saison, v0.36.0) : une copie plus ancienne les reçoit à l'ouverture.
-const ADDED_COLUMNS: [(&str, &str, &str); 3] = [
+/// par saison et saisons vues, v0.36.0) : une copie plus ancienne les reçoit à l'ouverture.
+const ADDED_COLUMNS: [(&str, &str, &str); 4] = [
     ("items", "watched_at", "INTEGER"),
     ("items", "season_progress", "TEXT"),
     ("pending", "watched", "INTEGER NOT NULL DEFAULT 0"),
+    ("pending", "seen_seasons", "TEXT"),
 ];
 
 /// Ajoute à une copie plus ancienne les colonnes qui lui manquent.
@@ -715,6 +764,8 @@ impl Store {
     }
 
     /// Met le changement en file ; il remplace celui qui attendait pour ce titre.
+    /// Des saisons marquées vues et pas encore envoyées suivent un autre
+    /// changement de la série, sauf si elle passe en « Vu » en entier.
     fn queue(&self, change: &Change) -> Result<(), WatchlistError> {
         let connection = self.lock()?;
         let (action, draft) = match &change.action {
@@ -724,8 +775,11 @@ impl Store {
         connection
             .execute(
                 "INSERT OR REPLACE INTO pending
-                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at, watched)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at, watched,
+                  seen_seasons)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                  CASE WHEN ?3 = 'put' AND ?9 = 0 THEN COALESCE(?10,
+                    (SELECT seen_seasons FROM pending WHERE media_type = ?1 AND tmdb_id = ?2)) END)",
                 params![
                     change.media_type.wire(),
                     to_i64(change.tmdb_id),
@@ -736,6 +790,7 @@ impl Store {
                     seasons_text(draft.and_then(|d| d.seasons.as_ref())),
                     unix_now(),
                     draft.is_some_and(|d| d.watched),
+                    seasons_text(draft.and_then(|d| d.seen_seasons.as_ref())),
                 ],
             )
             .map(|_| ())
@@ -749,7 +804,8 @@ impl Store {
             return Vec::new();
         };
         let Ok(mut statement) = connection.prepare(
-            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons, watched
+            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons, watched,
+                seen_seasons
              FROM pending ORDER BY seq",
         ) else {
             return Vec::new();
@@ -766,6 +822,7 @@ impl Store {
                 row.get::<_, Option<String>>(7)?,
                 row.get::<_, Option<String>>(8)?,
                 row.get::<_, bool>(9)?,
+                row.get::<_, Option<String>>(10)?,
             ))
         });
         let Ok(rows) = rows else {
@@ -773,7 +830,19 @@ impl Store {
         };
         rows.filter_map(Result::ok)
             .filter_map(
-                |(seq, queued_at, media, id, action, title, year, poster_url, seasons, watched)| {
+                |(
+                    seq,
+                    queued_at,
+                    media,
+                    id,
+                    action,
+                    title,
+                    year,
+                    poster_url,
+                    seasons,
+                    watched,
+                    seen,
+                )| {
                     let action = match action.as_str() {
                         "put" => Action::Put(Draft {
                             title: title?,
@@ -781,6 +850,7 @@ impl Store {
                             poster_url,
                             seasons: seasons_of(seasons),
                             watched,
+                            seen_seasons: seasons_of(seen),
                         }),
                         "delete" => Action::Delete,
                         _ => return None,
@@ -1010,6 +1080,7 @@ mod tests {
             poster_url: None,
             seasons,
             watched: false,
+            seen_seasons: None,
         })
     }
 
@@ -1181,6 +1252,7 @@ mod tests {
                     poster_url: None,
                     seasons: None,
                     watched,
+                    seen_seasons: None,
                 }),
             )
         };

@@ -9,7 +9,8 @@ import SwiftUI
 /// ou vu (« Vu »). « Watchlist » ajoute (en mode Plex : demande ; une série
 /// ouvre le choix des saisons), remet à voir un titre vu, et, allumée, propose
 /// de retirer après confirmation. « Vu » range le titre dans les « Déjà vus »
-/// (une demande qui attend, après confirmation, car elle est retirée) ;
+/// (une demande qui attend, après confirmation, car elle est retirée ; si des
+/// saisons sont déjà sur Plex, elles seules passent en vu, sans question) ;
 /// allumé, il retire la marque, sans question. Un appui pendant un envoi est
 /// ignoré : les bascules ne grisent pas, elles ne clignotent donc pas.
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
@@ -90,6 +91,9 @@ struct WatchlistSection: View {
             } else if watched {
                 // Le titre n'était plus « à voir » : il quitte la watchlist.
                 Task { await watchlist.remove(title.ref) }
+            } else if entry?.hasSeasonsToSee == true {
+                // Des saisons à voir, la suite attendue : elle reste demandée.
+                Task { await watchlist.markSeasonsSeen(title.ref) }
             } else if entry?.requestPending == true {
                 confirmingWatched = true
             } else {
@@ -129,6 +133,9 @@ struct WatchlistSection: View {
             Button {
                 if busy {
                     return
+                } else if watched, entry?.lacksSeason(of: choices) == true {
+                    // Vu, mais d'autres saisons existent : on choisit la suite.
+                    picking = true
                 } else if watched {
                     // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
                     Task { await watchlist.setWatched(title, watched: false) }

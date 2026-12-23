@@ -14,6 +14,8 @@ enum RequestState: Equatable, Sendable {
 /// Où en est chaque saison voulue d'une série, quand elles n'en sont pas toutes au même point.
 struct SeasonStates: Equatable, Sendable {
     var onPlex: [Int] = []
+    /// Parmi `onPlex` : déjà vues par cette personne.
+    var seen: [Int] = []
     /// Envoyées, pas encore sur Plex.
     var downloading: [Int] = []
     /// Sorties en entier, pas encore envoyées.
@@ -107,7 +109,7 @@ protocol WatchlistClient: Sendable {
     /// Envoie les changements en attente et relit la watchlist du serveur : le
     /// seul appel qui touche au réseau.
     func refresh() async throws -> WatchlistSync
-    /// Les trois changements suivants s'écrivent dans la copie locale et
+    /// Les changements suivants s'écrivent dans la copie locale et
     /// rendent la liste aussitôt, sans réseau ; `refresh` les envoie.
     ///
     /// `seasons` : `nil` pour un film ou une série entière.
@@ -115,4 +117,6 @@ protocol WatchlistClient: Sendable {
     func remove(_ ref: TitleRef) async throws -> WatchlistSync
     /// Compte libre : marque le titre « Vu » (ajouté s'il n'y était pas), ou le remet à voir.
     func setWatched(_ title: Title, watched: Bool) async throws -> WatchlistSync
+    /// Marque vues les saisons de cette série qui sont sur Plex ; la suite reste demandée.
+    func markSeasonsSeen(_ ref: TitleRef) async throws -> WatchlistSync
 }

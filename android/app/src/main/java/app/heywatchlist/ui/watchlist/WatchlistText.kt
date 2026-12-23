@@ -1,5 +1,7 @@
 package app.heywatchlist.ui.watchlist
 
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import app.heywatchlist.R
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.SeasonProgress
+import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.StatusPill
@@ -40,7 +43,8 @@ internal data class PillContent(val text: String, val tone: StatusTone, val icon
 
 /**
  * Pastilles d'une série dont les saisons n'en sont pas au même point, deux au
- * plus : celles qui se regardent (« Saisons 1, 2 sur Plex »), puis la suite
+ * plus : ce qu'il reste à regarder (« Saison 2 sur Plex » ; tout est vu :
+ * « Saisons 1, 2 vues »), puis la suite
  * (« Saison 3 bientôt sur Plex » si elle est envoyée, sinon « Saison 3
  * demandée »). Rien sur Plex : seulement ce qui est envoyé. Vide : l'état de
  * la demande suffit.
@@ -48,24 +52,30 @@ internal data class PillContent(val text: String, val tone: StatusTone, val icon
 @Composable
 internal fun progressPills(progress: SeasonProgress): List<PillContent> {
     val pills = mutableListOf<PillContent>()
-    if (progress.onPlex.isNotEmpty()) {
-        val text = stringResource(R.string.watchlist_seasons_on_plex, seasonNumbersLabel(progress.onPlex))
+    if (progress.toSee.isNotEmpty()) {
+        val text = stringResource(R.string.watchlist_seasons_on_plex, seasonNumbersLabel(progress.toSee))
         pills += PillContent(text, StatusTone.Success, HeyIcons.Play)
+    } else if (progress.onPlex.isNotEmpty()) {
+        val text = seasonsText(progress.onPlex, R.plurals.watchlist_seasons_seen, R.string.watchlist_specials_seen)
+        pills += PillContent(text, StatusTone.Success, HeyIcons.Eye)
     }
     val requested = (progress.waiting + progress.airing + progress.announced).sorted()
     if (progress.downloading.isNotEmpty()) {
         val text = stringResource(R.string.watchlist_seasons_soon, seasonNumbersLabel(progress.downloading))
         pills += PillContent(text, StatusTone.Progress, HeyIcons.Download)
     } else if (pills.isNotEmpty() && requested.isNotEmpty()) {
-        val numbered = requested.filter { it > 0 }
-        val text = if (numbered.isEmpty()) {
-            stringResource(R.string.watchlist_specials_requested)
-        } else {
-            pluralString(R.plurals.watchlist_seasons_requested, numbered.size, numbered.joinToString(", "))
-        }
+        val text = seasonsText(requested, R.plurals.watchlist_seasons_requested, R.string.watchlist_specials_requested)
         pills += PillContent(text, StatusTone.Info, HeyIcons.Clock)
     }
     return pills
+}
+
+/** « Saisons 1, 2 vues », « Épisodes spéciaux demandés ». */
+@Composable
+private fun seasonsText(seasons: List<Int>, @PluralsRes numberedText: Int, @StringRes specialsText: Int): String {
+    val numbered = seasons.filter { it > 0 }
+    if (numbered.isEmpty()) return stringResource(specialsText)
+    return pluralString(numberedText, numbered.size, numbered.joinToString(", "))
 }
 
 /** Les pastilles d'une demande, l'une sous l'autre. */
@@ -108,11 +118,22 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
 internal val WatchlistEntry.requestPending: Boolean
     get() = state == RequestState.Requested || state == RequestState.InProgress
 
+/** Saisons sur Plex pas encore vues. */
+internal val SeasonProgress.toSee: List<Int> get() = onPlex - seen.toSet()
+
+/** Des saisons se regardent et la suite est attendue : « Vu » ne vaut que pour elles, la demande reste. */
+internal val WatchlistEntry.hasSeasonsToSee: Boolean
+    get() = requestPending && !pending && seasonProgress?.toSee.orEmpty().isNotEmpty()
+
+/** La fiche a une saison que cette série n'a pas dans la watchlist. */
+internal fun WatchlistEntry?.lacksSeasonOf(choices: List<SeasonSummary>): Boolean =
+    this?.seasons?.let { known -> choices.any { it.number !in known } } == true
+
 /** Pastille de l'état d'une demande (deux pour une série arrivée en partie) ; rien pour une entrée sans demande (compte libre). */
 @Composable
 internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
     val label = stateLabel(entry) ?: return
-    val pills = entry.seasonProgress?.takeIf { !entry.pending && entry.requestPending }?.let { progressPills(it) }.orEmpty()
+    val pills = entry.seasonProgress?.takeIf { !entry.pending && entry.state != RequestState.Refused }?.let { progressPills(it) }.orEmpty()
     PillStack(pills.ifEmpty { listOf(PillContent(label, stateTone(entry), stateIcon(entry))) }, modifier)
 }
 

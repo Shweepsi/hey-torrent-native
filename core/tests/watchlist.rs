@@ -285,6 +285,51 @@ async fn marking_a_title_watched_keeps_its_seasons_and_moves_it_last() {
 }
 
 #[tokio::test]
+async fn seasons_marked_seen_leave_the_rest_requested() {
+    let server = MockServer::start().await;
+    let (account, _) = signed_in(&server).await;
+    let mut show = wire_item("tv", 95396, "Severance", "requested", json!([1, 2, 3]));
+    show["season_progress"] = json!({ "on_plex": [1, 2], "announced": [3] });
+    let bare = wire_item("tv", 7, "Autre", "requested", json!([1]));
+    mount_list(&server, vec![show.clone(), bare.clone()]).await;
+    let watchlist = Watchlist::new(account, None);
+    watchlist.refresh().await.unwrap();
+
+    // Rien sur Plex : sans effet.
+    let snapshot = watchlist.mark_seasons_seen(7).await.unwrap();
+    assert!(snapshot.items.iter().all(|i| !i.pending));
+
+    let snapshot = watchlist.mark_seasons_seen(95396).await.unwrap();
+    let entry = snapshot.items.iter().find(|i| i.tmdb_id == 95396).unwrap();
+    assert!(entry.pending && entry.watched_at.is_none());
+    assert_eq!(entry.status, Some(RequestStatus::Requested));
+
+    // Les saisons changent avant l'envoi : ce qui est vu part avec.
+    watchlist
+        .add(
+            title(MediaType::Tv, 95396, "Severance"),
+            Some(vec![1, 2, 3, 4]),
+        )
+        .await
+        .unwrap();
+    server.reset().await;
+    show["season_progress"]["seen"] = json!([1, 2]);
+    Mock::given(method("PUT"))
+        .and(path("/v1/watchlist/tv/95396"))
+        .and(body_json(
+            json!({ "seasons": [1, 2, 3, 4], "watched": false, "seen_seasons": [1, 2] }),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "item": show })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    mount_list(&server, vec![show, bare]).await;
+    let snapshot = watchlist.refresh().await.unwrap();
+    let entry = snapshot.items.iter().find(|i| i.tmdb_id == 95396).unwrap();
+    assert_eq!(entry.season_progress.as_ref().unwrap().seen, vec![1, 2]);
+}
+
+#[tokio::test]
 async fn in_plex_mode_a_watched_title_leaves_its_request_and_comes_back_requested() {
     let server = MockServer::start().await;
     // Le compte des tests est en mode Plex.

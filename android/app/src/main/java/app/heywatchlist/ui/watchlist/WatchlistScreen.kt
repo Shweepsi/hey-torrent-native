@@ -89,6 +89,7 @@ fun WatchlistScreen(viewModel: WatchlistViewModel, onOpenTitle: (Title) -> Unit)
         onRefresh = viewModel::refresh,
         onOpenTitle = onOpenTitle,
         onMarkWatched = { entry -> viewModel.setWatched(entry.toTitle(), watched = true) },
+        onMarkSeasonsSeen = { entry -> viewModel.markSeasonsSeen(entry.id) },
     )
 }
 
@@ -98,11 +99,12 @@ internal fun WatchlistContent(
     onRefresh: () -> Unit,
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit = {},
+    onMarkSeasonsSeen: (WatchlistEntry) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     // Bord à bord : la liste passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
-        WatchlistList(state, listState, onRefresh, onOpenTitle, onMarkWatched)
+        WatchlistList(state, listState, onRefresh, onOpenTitle, onMarkWatched, onMarkSeasonsSeen)
         FloatingTopBar(revealed = { listState.scrolledFraction() })
     }
 }
@@ -114,6 +116,7 @@ private fun WatchlistList(
     onRefresh: () -> Unit,
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit,
+    onMarkSeasonsSeen: (WatchlistEntry) -> Unit,
 ) {
     // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
     val (watched, toWatch) = state.entries.partition { it.watched }
@@ -188,7 +191,11 @@ private fun WatchlistList(
                                 busy = entry.key in state.busy,
                                 onClick = { onOpenTitle(entry.toTitle()) },
                                 onMarkWatched = {
-                                    if (entry.requestPending) pendingWatch = entry else onMarkWatched(entry)
+                                    when {
+                                        entry.hasSeasonsToSee -> onMarkSeasonsSeen(entry)
+                                        entry.requestPending -> pendingWatch = entry
+                                        else -> onMarkWatched(entry)
+                                    }
                                 },
                             )
                         }

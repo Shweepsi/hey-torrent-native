@@ -228,6 +228,12 @@ class PublicScreenshots {
         Tabs(Tab.Watchlist) { WatchlistScene(SampleData.nextSeasonRequested) }
     }
 
+    // Les saisons déjà vues ne se confondent pas avec la suite, encore demandée.
+    @Test
+    fun watchlistSaisonsVues() = Screenshots.capture(rule, "08d-watchlist-saisons-vues") {
+        Tabs(Tab.Watchlist) { WatchlistScene(SampleData.nextSeasonAfterSeen) }
+    }
+
     @Test
     fun reglages() = Screenshots.capture(rule, "09-reglages") {
         Tabs(Tab.Settings) {

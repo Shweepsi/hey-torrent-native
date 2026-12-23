@@ -147,6 +147,11 @@
     <!-- Série envoyée en partie ; %1$s : « Saison 2 », « Saisons 1, 3 »… -->
     <string name="watchlist_seasons_on_plex">%1$s sur Plex</string>
     <string name="watchlist_seasons_soon">%1$s bientôt sur Plex</string>
+    <plurals name="watchlist_seasons_seen">
+        <item quantity="one">Saison %1$s vue</item>
+        <item quantity="other">Saisons %1$s vues</item>
+    </plurals>
+    <string name="watchlist_specials_seen">Épisodes spéciaux vus</string>
     <plurals name="watchlist_seasons_requested">
         <item quantity="one">Saison %1$s demandée</item>
         <item quantity="other">Saisons %1$s demandées</item>

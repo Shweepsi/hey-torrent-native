@@ -17,6 +17,11 @@ récentes sont en tête.
   dit la même chose, plus « À vérifier » quand un envoi a un problème.
 - Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
   attendent davantage.
+- **Saisons et « Vu » reliés** : la première pastille dit ce qu'il reste à
+  regarder (« Saison 2 sur Plex »), ou « Saisons 1, 2 vues ». « Vu » sur une
+  série dont la suite est attendue ne marque que les saisons sur Plex : la
+  suite reste demandée. « Watchlist » sur une série vue qui a d'autres saisons
+  ouvre leur choix, et les saisons déjà vues le restent.
 - **Suivi des envois** : le serveur relit chaque heure dans qBittorrent les
   téléchargements des demandes en cours. Bloqué depuis 24 h, supprimé, ou fini
   depuis 12 h sans arriver sur Plex : l'administrateur est prévenu une fois.

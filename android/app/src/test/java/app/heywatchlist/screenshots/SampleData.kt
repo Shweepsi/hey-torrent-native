@@ -137,6 +137,11 @@ object SampleData {
         get() = seriesInProgress(SeasonProgress(onPlex = listOf(1, 2), waiting = listOf(3)))
             .mapIndexed { i, entry -> if (i == 0) entry.copy(state = RequestState.Requested, seasons = listOf(1, 2, 3)) else entry }
 
+    /** La même, une fois les deux premières saisons vues. */
+    val nextSeasonAfterSeen: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1, 2), seen = listOf(1, 2), waiting = listOf(3)))
+            .mapIndexed { i, entry -> if (i == 0) entry.copy(state = RequestState.Requested, seasons = listOf(1, 2, 3)) else entry }
+
     private fun seriesInProgress(progress: SeasonProgress): List<WatchlistEntry> {
         val summary = seriesDetail.summary
         val entry = watchlist.first().copy(

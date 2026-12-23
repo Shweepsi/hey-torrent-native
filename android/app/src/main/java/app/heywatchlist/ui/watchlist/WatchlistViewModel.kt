@@ -79,6 +79,9 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
     /** Compte libre : « Vu » (le titre passe dans les « Déjà vus ») ou de nouveau à voir. */
     fun setWatched(title: Title, watched: Boolean) = change(watchlistKey(title.kind, title.id)) { gateway.setWatched(title, watched) }
 
+    /** Les saisons de cette série qui sont sur Plex sont vues ; la suite reste demandée. */
+    fun markSeasonsSeen(id: Long) = change(watchlistKey(MediaKind.Tv, id)) { gateway.markSeasonsSeen(id) }
+
     fun consumeMessage() = _uiState.update { it.copy(message = null) }
 
     /** Mode du compte connecté, lu dans son profil : il change les textes de la watchlist. */

@@ -73,6 +73,11 @@ final class WatchlistModel {
         await change(title.ref) { try await self.client.setWatched(title, watched: watched) }
     }
 
+    /// Les saisons de cette série qui sont sur Plex sont vues ; la suite reste demandée.
+    func markSeasonsSeen(_ ref: TitleRef) async {
+        await change(ref) { try await self.client.markSeasonsSeen(ref) }
+    }
+
     /// Envoie les changements en attente et relit la liste du serveur, un envoi
     /// à la fois. Un changement fait pendant un envoi en déclenche un autre ; le
     /// résultat du premier, plus ancien que ce que l'écran montre, ne le

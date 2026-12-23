@@ -761,6 +761,18 @@ téléchargeait.
 - **La demande est partagée, l'état est personnel** : chacun voit celui des
   saisons qu'il a choisies. Toutes sur Plex : « Sur Plex » ; aucune envoyée :
   « Demandé ». L'état de la demande elle-même ne change pas.
+- **Lien avec « Vu »** (« Corréler avec Vus », migration 0020) : une saison est
+  vue si la personne l'a marquée (`watchlist_items.seen_seasons`) ou si elle en
+  a lu sur Plex tous les épisodes déjà diffusés. « Vu » sur une série dont des
+  saisons sont à voir et la suite attendue ne marque que les saisons sur Plex ;
+  la demande reste (choix du propriétaire). Si tout ce qui est sur Plex est
+  déjà vu, « Vu » vaut pour toute la série et retire la demande, après
+  confirmation. Une app d'avant la v0.36.0 garde l'ancien effet, que son
+  message annonce.
+- **Série « Vu », nouvelle saison** : « Watchlist » ouvre le choix des saisons
+  si la fiche en a une de plus. Une saison ajoutée : les précédentes restent
+  vues. Les mêmes saisons : la série est à revoir depuis le début. Retirer le
+  titre oublie ce qui était marqué.
 - **Saisons parties** (`sentSeasons`) : notées à chaque envoi, du Worker ou du
   téléphone (d'après le nom de la release) ; un nom sans saison vaut pour toute
   la demande, un épisode seul pour aucune saison. Remplace « un envoi depuis le

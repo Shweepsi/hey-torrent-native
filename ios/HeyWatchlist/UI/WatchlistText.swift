@@ -34,6 +34,16 @@ extension WatchlistEntry {
     /// d'où une confirmation avant de le marquer.
     var requestPending: Bool { state == .requested || state == .inProgress }
 
+    /// Des saisons se regardent et la suite est attendue : « Vu » ne vaut que
+    /// pour elles, la demande reste.
+    var hasSeasonsToSee: Bool { requestPending && !pending && seasonStates?.toSee.isEmpty == false }
+
+    /// La fiche a une saison que cette série n'a pas dans la watchlist.
+    func lacksSeason(of choices: [SeasonEntry]) -> Bool {
+        guard let seasons else { return false }
+        return choices.contains { !seasons.contains($0.number) }
+    }
+
     /// Icône de l'état, comme Android.
     var stateSymbol: String {
         if pending { return "clock" }
@@ -50,7 +60,7 @@ extension WatchlistEntry {
     /// Vide sans demande (compte libre).
     var pills: [StatePillContent] {
         guard let stateText else { return [] }
-        let detailed = !pending && requestPending ? seasonStates?.pills ?? [] : []
+        let detailed = !pending && state != .refused ? seasonStates?.pills ?? [] : []
         return detailed.isEmpty ? [StatePillContent(text: stateText, symbol: stateSymbol, tint: stateColor)] : detailed
     }
 
@@ -87,13 +97,18 @@ struct StatePillContent {
 }
 
 extension SeasonStates {
-    /// Deux pastilles au plus, comme Android (`progressPills`) : les saisons
-    /// qui se regardent, puis la suite, envoyée ou seulement demandée. Vide :
+    /// Saisons sur Plex pas encore vues.
+    var toSee: [Int] { onPlex.filter { !seen.contains($0) } }
+
+    /// Deux pastilles au plus, comme Android (`progressPills`) : ce qu'il reste
+    /// à regarder (tout est vu : elle le dit), puis la suite, envoyée ou seulement demandée. Vide :
     /// l'état de la demande suffit.
     var pills: [StatePillContent] {
         var pills: [StatePillContent] = []
-        if !onPlex.isEmpty {
-            pills.append(StatePillContent(text: Text("watchlist.seasons.onPlex \(onPlex.seasonsText)"), symbol: "play.fill", tint: HeyTheme.success))
+        if !toSee.isEmpty {
+            pills.append(StatePillContent(text: Text("watchlist.seasons.onPlex \(toSee.seasonsText)"), symbol: "play.fill", tint: HeyTheme.success))
+        } else if !onPlex.isEmpty {
+            pills.append(StatePillContent(text: onPlex.seenText, symbol: "eye.fill", tint: HeyTheme.success))
         }
         let requested = (waiting + airing + announced).sorted()
         if !downloading.isEmpty {
@@ -106,6 +121,17 @@ extension SeasonStates {
 }
 
 private extension [Int] {
+    /// « Saisons 1, 2 vues ».
+    var seenText: Text {
+        let numbered = filter { $0 > 0 }
+        let list = numbered.map(String.init).joined(separator: ", ")
+        switch numbered.count {
+        case 0: return Text("watchlist.specials.seen")
+        case 1: return Text("watchlist.season.one.seen \(list)")
+        default: return Text("watchlist.seasons.many.seen \(list)")
+        }
+    }
+
     /// « Saison 3 demandée ».
     var requestedText: Text {
         let numbered = filter { $0 > 0 }

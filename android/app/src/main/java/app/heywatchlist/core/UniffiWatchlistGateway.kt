@@ -48,6 +48,10 @@ class UniffiWatchlistGateway(
         core.setWatched(title.toCore(), watched).toSnapshot()
     }
 
+    override suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot = call { core ->
+        core.markSeasonsSeen(id.coerceAtLeast(0L).toULong()).toSnapshot()
+    }
+
     private suspend fun <T> call(block: suspend (Watchlist) -> T): T = withContext(dispatcher) {
         try {
             block(watchlist())
@@ -76,6 +80,7 @@ internal fun RequestStatus.toState(): RequestState = when (this) {
 
 internal fun CoreSeasonProgress.toProgress() = SeasonProgress(
     onPlex = onPlex.map { it.toInt() },
+    seen = seen.map { it.toInt() },
     downloading = downloading.map { it.toInt() },
     waiting = waiting.map { it.toInt() },
     airing = airing.map { it.toInt() },

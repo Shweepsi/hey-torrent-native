@@ -9,6 +9,8 @@ enum class RequestState { Requested, InProgress, Available, Refused }
 /** Où en est chaque saison voulue d'une série, quand elles n'en sont pas toutes au même point. */
 data class SeasonProgress(
     val onPlex: List<Int> = emptyList(),
+    /** Parmi [onPlex] : déjà vues par cette personne. */
+    val seen: List<Int> = emptyList(),
     /** Envoyées, pas encore sur Plex. */
     val downloading: List<Int> = emptyList(),
     /** Sorties en entier, pas encore envoyées. */
@@ -102,7 +104,7 @@ interface WatchlistGateway {
     suspend fun refresh(): WatchlistSnapshot
 
     /**
-     * Les trois changements suivants s'écrivent dans la copie locale et rendent
+     * Les changements suivants s'écrivent dans la copie locale et rendent
      * la liste aussitôt (sans réseau) ; [refresh] les envoie.
      *
      * [seasons] : `null` pour un film ou une série entière.
@@ -113,4 +115,7 @@ interface WatchlistGateway {
 
     /** Compte libre : marque le titre « Vu » (ajouté s'il n'y était pas), ou le remet à voir. */
     suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot
+
+    /** Marque vues les saisons de cette série qui sont sur Plex ; la suite reste demandée. */
+    suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot
 }

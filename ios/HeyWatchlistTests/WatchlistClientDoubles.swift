@@ -102,4 +102,13 @@ actor FakeWatchlistClient: WatchlistClient {
         stored.append(entry)
         return sync()
     }
+
+    func markSeasonsSeen(_ ref: TitleRef) async throws -> WatchlistSync {
+        calls.append("seen \(ref.id)")
+        try failIfAsked()
+        for index in stored.indices where stored[index].ref == ref {
+            stored[index].seasonStates?.seen = stored[index].seasonStates?.onPlex ?? []
+        }
+        return sync()
+    }
 }
