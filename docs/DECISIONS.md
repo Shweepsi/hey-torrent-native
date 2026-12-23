@@ -746,6 +746,17 @@ si elle y était.
   plus. Les séries déjà passées en « Vu » ou « Sur Plex » à tort ne sont pas
   corrigées d'elles-mêmes : il faut redemander la saison.
 
+## Relance de l'accord IA (2026-12-23)
+
+- **Une seule relance, dans l'app, sans push** : la migration 0018 oublie la
+  réponse des comptes actifs sans accord (refus, ou IA désactivée depuis) ;
+  l'app repose alors sa question à l'ouverture. Un nouveau « Non merci » est
+  gardé. Qui avait seulement fermé la feuille la revoit déjà à chaque
+  lancement. Le compte de démonstration n'est pas concerné.
+- **Pas de push** : inviter à activer une fonction s'apparente à de la
+  promotion, qu'Apple (règle 4.5.4) réserve aux personnes qui l'ont acceptée
+  explicitement dans l'app, avec un moyen de l'arrêter. L'app n'a pas ce choix.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le
