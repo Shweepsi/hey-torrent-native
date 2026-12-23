@@ -944,6 +944,26 @@ describe("saison par saison", () => {
     expect(await theirItem()).toMatchObject({ status: "requested", season_progress: { ...NO_SEASON, airing: [2] } });
   });
 
+  it("deux saisons sur Plex, la suivante demandée : les deux se lisent, invité et administrateur", async () => {
+    await plexMember();
+    await wantSeries("r-suite", [1, 2, 3]);
+    world({ tmdb: SHOW });
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: null });
+    await arrive(1);
+    await arrive(2);
+    const progress = { ...NO_SEASON, on_plex: [1, 2], announced: [3] };
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: progress });
+    const response = await call("GET", "/v1/admin/requests?status=all", undefined, admin.access_token);
+    expect(((await response.json()) as { requests: unknown[] }).requests[0]).toMatchObject({ status: "requested", season_progress: progress });
+
+    // Quelqu'un d'autre a demandé la saison 3 : qui voulait les deux premières les a.
+    await env.DB.prepare("UPDATE watchlist_items SET seasons = '[1,2]' WHERE user_id = ?").bind(member.user.id).run();
+    expect(await theirItem()).toMatchObject({ status: "available", season_progress: null });
+    // Remise en attente à la main : elle le reste.
+    await env.DB.prepare("UPDATE requests SET reopened_at = ? WHERE id = 'r-suite'").bind(NOW).run();
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: null });
+  });
+
   it("TMDB ne répond pas : l'état de la demande, sans détail", async () => {
     await plexMember();
     await wantSeries(PHONE_ID, [1, 2]);

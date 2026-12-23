@@ -132,6 +132,11 @@ object SampleData {
     val partlyOnPlex: List<WatchlistEntry>
         get() = seriesInProgress(SeasonProgress(onPlex = listOf(1), airing = listOf(2)))
 
+    /** Deux saisons sur Plex, la troisième tout juste demandée. */
+    val nextSeasonRequested: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1, 2), waiting = listOf(3)))
+            .mapIndexed { i, entry -> if (i == 0) entry.copy(state = RequestState.Requested, seasons = listOf(1, 2, 3)) else entry }
+
     private fun seriesInProgress(progress: SeasonProgress): List<WatchlistEntry> {
         val summary = seriesDetail.summary
         val entry = watchlist.first().copy(

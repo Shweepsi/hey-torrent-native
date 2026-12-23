@@ -11,7 +11,9 @@ récentes sont en tête.
 
 - **États plus simples** : « En cours de téléchargement » devient « Bientôt sur
   Plex ». Pour une série envoyée en partie, la pastille nomme la saison
-  (« Saison 1 bientôt sur Plex », puis « Saison 1 sur Plex »). L'espace admin
+  (« Saison 1 bientôt sur Plex »). Quand des saisons sont déjà là, une
+  seconde pastille dit la suite (« Saisons 1, 2 sur Plex », « Saison 3
+  demandée »). L'espace admin
   dit la même chose, plus « À vérifier » quand un envoi a un problème.
 - Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
   attendent davantage.

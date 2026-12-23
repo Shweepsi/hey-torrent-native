@@ -18,12 +18,17 @@ struct TitleTextTests {
         #expect(!WatchlistEntry.sample(1, state: nil).requestPending)
     }
 
-    /// Dès qu'une saison se regarde, la pastille le dit.
-    @Test func aPartlyAvailableSeriesIsShownOnPlex() {
-        let sending = WatchlistEntry.sample(1, kind: .series, state: .inProgress, seasonStates: SeasonStates(downloading: [1], airing: [2]))
-        #expect(sending.stateSymbol == "arrow.down")
-        let partly = WatchlistEntry.sample(1, kind: .series, state: .inProgress, seasonStates: SeasonStates(onPlex: [1], airing: [2]))
-        #expect(partly.stateSymbol == "play.fill")
+    /// Ce qui se regarde d'abord, puis la suite : deux pastilles au plus.
+    @Test func aPartlyAvailableSeriesSaysWhatCanBeWatched() {
+        func symbols(_ state: RequestState, _ states: SeasonStates?) -> [String] {
+            WatchlistEntry.sample(1, kind: .series, state: state, seasonStates: states).pills.map(\.symbol)
+        }
+        #expect(symbols(.inProgress, nil) == ["arrow.down"])
+        #expect(symbols(.inProgress, SeasonStates(downloading: [1], airing: [2])) == ["arrow.down"])
+        #expect(symbols(.inProgress, SeasonStates(onPlex: [1], airing: [2])) == ["play.fill", "clock"])
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], waiting: [3])) == ["play.fill", "clock"])
+        #expect(symbols(.inProgress, SeasonStates(onPlex: [1], downloading: [2], announced: [3])) == ["play.fill", "arrow.down"])
+        #expect(symbols(.requested, SeasonStates(airing: [2])) == ["clock"])
     }
 
     @Test func aTitleNobodyVotedForHasNoRating() {

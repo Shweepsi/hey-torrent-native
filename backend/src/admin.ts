@@ -24,7 +24,7 @@ import { ApiError, json, noContent, optionalString, readJson, requiredString } f
 import type { PushSender } from "./push";
 import { attachWatchlist, detachWatchlist } from "./watchlist";
 import { TITLE_SEPARATOR, releaseSeasons } from "./releaseseasons";
-import { seasonProgress, sentSeasons, wantedSeasons, type SeasonProgress } from "./seasons";
+import { arrivedShows, seasonProgress, sentSeasons, wantedSeasons, type SeasonProgress } from "./seasons";
 import { authenticate } from "./sessions";
 import type { MediaType, RequestStatus } from "./watchlist";
 
@@ -105,7 +105,7 @@ export interface AdminRequest extends Omit<RequestRow, "sent_seasons"> {
   followers: AdminFollower[];
   /** Saisons à chercher : `null` si quelqu'un veut toute la série (ou un film). */
   seasons: number[] | null;
-  /** Série « en cours » dont une saison voulue n'est pas partie, ou déjà arrivée ; sinon `null`. */
+  /** Série dont les saisons voulues n'en sont pas toutes au même point ; sinon `null`. */
   season_progress: SeasonProgress | null;
   /** Envoi à vérifier (l'administrateur en a été prévenu) ; `null` : tout va bien. */
   problem: RequestProblem | null;
@@ -139,11 +139,14 @@ function scope(row: RequestRow, followers: AdminFollower[]): number[] | null {
   return [...union].sort((a, b) => a - b);
 }
 
-/** État des saisons d'une série « en cours », quand elles n'en sont pas toutes au téléchargement. */
+/** État des saisons d'une série, quand elles n'en sont pas toutes au même point que la demande. */
 async function progressOf(env: Env, fetcher: FetchLike, row: RequestRow, seasons: number[] | null, now: number): Promise<SeasonProgress | null> {
-  if (row.media_type !== "tv" || row.status !== "in_progress" || !seasons) return null;
+  if (!seasons) return null;
   const progress = await seasonProgress(env, fetcher, row.tmdb_id, row, seasons, now);
-  return progress && progress.downloading.length < seasons.length ? progress : null;
+  if (!progress) return null;
+  if (row.status === "in_progress") return progress.downloading.length < seasons.length ? progress : null;
+  // En attente : rien d'arrivé, ou tout (remise en attente à la main), « Demandé » suffit.
+  return progress.on_plex.length > 0 && progress.on_plex.length < seasons.length ? progress : null;
 }
 
 function problemOf(row: DownloadRow): RequestProblem | null {
@@ -172,12 +175,15 @@ async function withFollowers(env: Env, fetcher: FetchLike, rows: DownloadRow[], 
       followers.set(follower.request_id, list);
     }
   }
+  const waiting = rows.filter((row) => row.media_type === "tv" && row.status === "requested").map((row) => row.tmdb_id);
+  const arrived = await arrivedShows(env, waiting);
   return Promise.all(
     rows.map(async (row) => {
+      const detailed = row.media_type === "tv" && (row.status === "in_progress" || (row.status === "requested" && arrived.has(row.tmdb_id)));
       const list = followers.get(row.id) ?? [];
       const seasons = scope(row, list);
       const { sent_seasons: _sent, download_state: _state, download_alerted_at: _alerted, ...shown } = row;
-      return { ...shown, followers: list, seasons, season_progress: await progressOf(env, fetcher, row, seasons, now), problem: problemOf(row) };
+      return { ...shown, followers: list, seasons, season_progress: detailed ? await progressOf(env, fetcher, row, seasons, now) : null, problem: problemOf(row) };
     }),
   );
 }
@@ -240,7 +246,8 @@ async function transition(
   now: number,
 ): Promise<Response> {
   const result = await env.DB.prepare(
-    `UPDATE requests SET status = ?, refusal_reason = ?, release_title = ?, torrent_hash = ?, sent_seasons = ?, handled_at = ?, updated_at = ?
+    `UPDATE requests SET status = ?, refusal_reason = ?, release_title = ?, torrent_hash = ?, sent_seasons = ?, handled_at = ?, updated_at = ?,
+       download_state = NULL, download_progress = NULL, download_since = NULL, download_alerted_at = NULL
      WHERE id = ? AND status IN (${from.map(() => "?").join(", ")})`,
   )
     .bind(set.status, set.refusal_reason, set.release_title, set.torrent_hash, set.sent_seasons, now, now, id, ...from)

@@ -150,6 +150,36 @@ describe("suivi des envois", () => {
     expect(await problem("r1")).toBe("absent");
   });
 
+  it("saison arrivée après l'alerte, suite attendue : il n'y a plus rien à vérifier", async () => {
+    aired = 4;
+    onPlex = 0;
+    await request("s2", "tv");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE requests SET sent_seasons = '[1]' WHERE id = 's2'"),
+      env.DB.prepare(
+        `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, added_at, updated_at) VALUES (?1, 'tv', ?2, 's2', '[1,2]', ?3, ?3)`,
+      ).bind(admin.user.id, SHOW, NOW),
+    ]);
+    torrents = [torrent("s2", { progress: 1, state: "uploading" })];
+    await run();
+    await run(NOW + ABSENT_AFTER);
+    expect(await problem("s2")).toBe("absent");
+    onPlex = 4;
+    await run(NOW + ABSENT_AFTER + PLEX_INTERVAL);
+    expect(await problem("s2")).toBeNull();
+    expect(alerts()).toEqual([["1"]]);
+  });
+
+  it("nouvel envoi depuis le téléphone : le problème disparaît aussitôt", async () => {
+    const id = "11111111-2222-4333-8444-555555555555";
+    await request(id);
+    torrents = [torrent(id, { state: "error" })];
+    await run();
+    expect(await problem(id)).toBe("stuck");
+    const response = await call("POST", `/v1/admin/requests/${id}/start`, { release_title: "Le.Film.2024.720p" }, admin.access_token);
+    expect(((await response.json()) as { request: unknown }).request).toMatchObject({ status: "in_progress", problem: null });
+  });
+
   it("une autre version envoyée remplace celle qui est bloquée", async () => {
     await request("r1");
     torrents = [torrent("r1", { state: "error" }), torrent("r1", { name: "Le.Film.2024.720p", added_on: 2, progress: 0.1 })];

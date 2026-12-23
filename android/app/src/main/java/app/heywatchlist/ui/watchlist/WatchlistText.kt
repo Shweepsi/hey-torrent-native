@@ -1,9 +1,12 @@
 package app.heywatchlist.ui.watchlist
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.RequestState
@@ -18,9 +21,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Une partie de la série se regarde déjà. */
-private val WatchlistEntry.partlyOnPlex: Boolean get() = !seasonProgress?.onPlex.isNullOrEmpty()
-
 /** Nom court de l'état d'une demande ; `null` sans demande ni envoi en attente (compte libre). */
 @Composable
 internal fun stateLabel(entry: WatchlistEntry): String? = when {
@@ -28,24 +28,52 @@ internal fun stateLabel(entry: WatchlistEntry): String? = when {
     else -> when (entry.state) {
         null -> null
         RequestState.Requested -> stringResource(R.string.watchlist_state_requested)
-        RequestState.InProgress -> inProgressLabel(entry.seasonProgress)
+        RequestState.InProgress -> stringResource(R.string.watchlist_state_in_progress)
         RequestState.Available -> stringResource(R.string.watchlist_state_available)
         RequestState.Refused -> entry.refusalReason?.let { stringResource(R.string.watchlist_state_refused_reason, it) }
             ?: stringResource(R.string.watchlist_state_refused)
     }
 }
 
+/** Une pastille : texte, teinte, icône. */
+internal data class PillContent(val text: String, val tone: StatusTone, val icon: ImageVector)
+
 /**
- * « Bientôt sur Plex » ; pour une série envoyée en partie, les saisons
- * concernées : « Saison 1 sur Plex » dès qu'une se regarde, sinon « Saison 1
- * bientôt sur Plex ».
+ * Pastilles d'une série dont les saisons n'en sont pas au même point, deux au
+ * plus : celles qui se regardent (« Saisons 1, 2 sur Plex »), puis la suite
+ * (« Saison 3 bientôt sur Plex » si elle est envoyée, sinon « Saison 3
+ * demandée »). Rien sur Plex : seulement ce qui est envoyé. Vide : l'état de
+ * la demande suffit.
  */
 @Composable
-internal fun inProgressLabel(progress: SeasonProgress?): String = when {
-    progress == null -> stringResource(R.string.watchlist_state_in_progress)
-    progress.onPlex.isNotEmpty() -> stringResource(R.string.watchlist_seasons_on_plex, seasonNumbersLabel(progress.onPlex))
-    progress.downloading.isNotEmpty() -> stringResource(R.string.watchlist_seasons_soon, seasonNumbersLabel(progress.downloading))
-    else -> stringResource(R.string.watchlist_state_in_progress)
+internal fun progressPills(progress: SeasonProgress): List<PillContent> {
+    val pills = mutableListOf<PillContent>()
+    if (progress.onPlex.isNotEmpty()) {
+        val text = stringResource(R.string.watchlist_seasons_on_plex, seasonNumbersLabel(progress.onPlex))
+        pills += PillContent(text, StatusTone.Success, HeyIcons.Play)
+    }
+    val requested = (progress.waiting + progress.airing + progress.announced).sorted()
+    if (progress.downloading.isNotEmpty()) {
+        val text = stringResource(R.string.watchlist_seasons_soon, seasonNumbersLabel(progress.downloading))
+        pills += PillContent(text, StatusTone.Progress, HeyIcons.Download)
+    } else if (pills.isNotEmpty() && requested.isNotEmpty()) {
+        val numbered = requested.filter { it > 0 }
+        val text = if (numbered.isEmpty()) {
+            stringResource(R.string.watchlist_specials_requested)
+        } else {
+            pluralString(R.plurals.watchlist_seasons_requested, numbered.size, numbered.joinToString(", "))
+        }
+        pills += PillContent(text, StatusTone.Info, HeyIcons.Clock)
+    }
+    return pills
+}
+
+/** Les pastilles d'une demande, l'une sous l'autre. */
+@Composable
+internal fun PillStack(pills: List<PillContent>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        pills.forEach { StatusPill(text = it.text, tone = it.tone, icon = it.icon, maxLines = 2) }
+    }
 }
 
 /** Teinte de l'état : un repère en plus du texte et de l'icône, jamais seule. */
@@ -54,7 +82,7 @@ internal fun stateTone(entry: WatchlistEntry): StatusTone = when {
     else -> when (entry.state) {
         null -> StatusTone.Neutral
         RequestState.Requested -> StatusTone.Info
-        RequestState.InProgress -> if (entry.partlyOnPlex) StatusTone.Success else StatusTone.Progress
+        RequestState.InProgress -> StatusTone.Progress
         RequestState.Available -> StatusTone.Success
         RequestState.Refused -> StatusTone.Danger
     }
@@ -66,7 +94,7 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
     else -> when (entry.state) {
         null -> HeyIcons.Check
         RequestState.Requested -> HeyIcons.Clock
-        RequestState.InProgress -> if (entry.partlyOnPlex) HeyIcons.Play else HeyIcons.Download
+        RequestState.InProgress -> HeyIcons.Download
         RequestState.Available -> HeyIcons.Play
         RequestState.Refused -> HeyIcons.Close
     }
@@ -80,11 +108,12 @@ internal fun stateIcon(entry: WatchlistEntry): ImageVector = when {
 internal val WatchlistEntry.requestPending: Boolean
     get() = state == RequestState.Requested || state == RequestState.InProgress
 
-/** Pastille de l'état d'une demande ; rien pour une entrée sans demande (compte libre). */
+/** Pastille de l'état d'une demande (deux pour une série arrivée en partie) ; rien pour une entrée sans demande (compte libre). */
 @Composable
 internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
     val label = stateLabel(entry) ?: return
-    StatusPill(text = label, tone = stateTone(entry), icon = stateIcon(entry), modifier = modifier, maxLines = 2)
+    val pills = entry.seasonProgress?.takeIf { !entry.pending && entry.requestPending }?.let { progressPills(it) }.orEmpty()
+    PillStack(pills.ifEmpty { listOf(PillContent(label, stateTone(entry), stateIcon(entry))) }, modifier)
 }
 
 /**

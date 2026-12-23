@@ -1993,6 +1993,42 @@
         }
       }
     },
+    "watchlist.season.one.requested %@" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex ; %@ : numéro de la saison.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %@ demandée"
+          }
+        }
+      }
+    },
+    "watchlist.seasons.many.requested %@" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex ; %@ : numéros des saisons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisons %@ demandées"
+          }
+        }
+      }
+    },
+    "watchlist.specials.requested" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex : épisodes spéciaux.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épisodes spéciaux demandés"
+          }
+        }
+      }
+    },
     "watchlist.state.available" : {
       "comment" : "État d’une demande disponible sur le serveur.",
       "extractionState" : "manual",

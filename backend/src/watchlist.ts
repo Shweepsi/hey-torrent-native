@@ -20,7 +20,7 @@ import type { Env } from "./env";
 import { ApiError, json, noContent, readJson } from "./http";
 import { authenticate } from "./sessions";
 import { RESET_CANDIDATE, RESET_SEARCH } from "./autosearch";
-import { airedEpisodes, airedEpisodesOf, missingSeasons, seasonProgress, wantedSeasons, type AiredEpisodes, type SeasonProgress, type SentColumns } from "./seasons";
+import { airedEpisodes, airedEpisodesOf, arrivedShows, missingSeasons, seasonProgress, wantedSeasons, type AiredEpisodes, type SeasonProgress, type SentColumns } from "./seasons";
 import { cachedTmdb } from "./tmdb";
 
 export const WATCHLIST_PATH = "/v1/watchlist";
@@ -241,30 +241,36 @@ function item(row: ItemRow): WatchlistItem {
 }
 
 /**
- * Précise les séries « en cours » : la demande est partagée, mais chacun ne
- * voit que l'état des saisons qu'il a choisies. Toutes sur Plex : disponible ;
- * aucune envoyée ni arrivée : demandée. Les noms des releases, lus pour savoir ce qui est
- * parti, ne sortent pas d'ici.
+ * Précise les séries demandées ou « en cours » : la demande est partagée, mais
+ * chacun ne voit que l'état des saisons qu'il a choisies. Toutes sur Plex :
+ * disponible ; aucune envoyée ni arrivée : demandée. Les noms des releases,
+ * lus pour savoir ce qui est parti, ne sortent pas d'ici.
  */
 async function withProgress(env: Env, fetcher: FetchLike, items: WatchlistItem[], now: number): Promise<WatchlistItem[]> {
-  const series = items.filter((i) => i.media_type === "tv" && i.status === "in_progress" && i.seasons !== null);
+  const open = (i: WatchlistItem) => i.media_type === "tv" && i.seasons !== null && (i.status === "in_progress" || i.status === "requested");
+  const series = items.filter(open).map((i) => i.tmdb_id);
   if (series.length === 0) return items;
   const { results } = await env.DB.prepare(
-    `SELECT tmdb_id, status, release_title, sent_seasons FROM requests
-     WHERE media_type = 'tv' AND status = 'in_progress' AND tmdb_id IN (SELECT value FROM json_each(?))`,
+    `SELECT tmdb_id, status, release_title, sent_seasons, reopened_at FROM requests
+     WHERE media_type = 'tv' AND status IN ('requested', 'in_progress') AND tmdb_id IN (SELECT value FROM json_each(?))`,
   )
-    .bind(JSON.stringify(series.map((i) => i.tmdb_id)))
-    .all<SentColumns & { tmdb_id: number }>();
-  const requests = new Map(results.map((r) => [r.tmdb_id, r]));
+    .bind(JSON.stringify(series))
+    .all<SentColumns & { tmdb_id: number; reopened_at: number | null }>();
+  const arrived = await arrivedShows(env, series);
+  // Demandée et rien d'arrivé : rien à préciser.
+  const requests = new Map(results.filter((r) => r.status === "in_progress" || arrived.has(r.tmdb_id)).map((r) => [r.tmdb_id, r]));
   return Promise.all(
     items.map(async (entry) => {
-      const request = entry.media_type === "tv" && entry.status === "in_progress" ? requests.get(entry.tmdb_id) : undefined;
+      const request = open(entry) ? requests.get(entry.tmdb_id) : undefined;
       if (!request || entry.seasons === null) return entry;
       const progress = await seasonProgress(env, fetcher, entry.tmdb_id, request, entry.seasons, now);
       if (!progress || progress.downloading.length === entry.seasons.length) return entry;
-      if (progress.on_plex.length === entry.seasons.length) return { ...entry, status: "available" as const };
-      const status = progress.downloading.length + progress.on_plex.length > 0 ? entry.status : ("requested" as const);
-      return { ...entry, status, season_progress: progress };
+      if (progress.on_plex.length === entry.seasons.length) {
+        // Remise en attente à la main par l'administrateur : elle le reste.
+        return request.reopened_at === null ? { ...entry, status: "available" as const } : entry;
+      }
+      if (progress.downloading.length + progress.on_plex.length > 0) return { ...entry, season_progress: progress };
+      return { ...entry, status: "requested" as const, season_progress: entry.status === "in_progress" ? progress : null };
     }),
   );
 }

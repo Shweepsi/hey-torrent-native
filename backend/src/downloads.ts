@@ -77,13 +77,13 @@ interface TrackedRow extends DownloadColumns {
   download_alerted_at: number | null;
 }
 
-/** Fini, mais ce qui est parti n'est toujours pas sur Plex. */
-async function absent(env: Env, fetcher: FetchLike, row: TrackedRow, now: number): Promise<boolean> {
+/** Ce qui est parti manque encore sur Plex ; `null` : TMDB ne répond pas. */
+async function awaited(env: Env, fetcher: FetchLike, row: TrackedRow, now: number): Promise<boolean | null> {
   if (row.media_type === "movie") return true;
   const wanted = await wantedSeasons(env, row.id);
-  if (!wanted) return false;
+  if (!wanted) return null;
   const progress = await seasonProgress(env, fetcher, row.tmdb_id, row, wanted, now);
-  return (progress?.downloading.length ?? 0) > 0;
+  return progress && progress.downloading.length > 0;
 }
 
 export async function trackDownloads(env: Env, fetcher: FetchLike, sender: PushSender, settings: WorkerSettings, now: number): Promise<void> {
@@ -105,14 +105,16 @@ export async function trackDownloads(env: Env, fetcher: FetchLike, sender: PushS
   let alerts = 0;
   for (const row of results) {
     const next = nextDownload(row, byRequest.get(row.id) ?? [], row.media_type, now) ?? row;
-    let alertedAt = next.download_state === row.download_state ? row.download_alerted_at : null;
-    if (alertedAt === null) {
-      const late = next.download_state === "done" && now - (next.download_since ?? now) >= ABSENT_AFTER;
-      if (next.download_state === "stuck" || next.download_state === "gone" || (late && (await absent(env, fetcher, row, now)))) {
-        alertedAt = now;
-        alerts += 1;
-      }
+    // Le même problème n'est signalé qu'une fois ; arrivé sur Plex entre-temps, il n'existe plus.
+    const known = next.download_state === row.download_state ? row.download_alerted_at : null;
+    const late = next.download_state === "done" && now - (next.download_since ?? now) >= ABSENT_AFTER;
+    let alertedAt: number | null = null;
+    if (next.download_state === "stuck" || next.download_state === "gone" || late) {
+      const missing = await awaited(env, fetcher, row, now);
+      if (missing === null) alertedAt = known;
+      else if (missing) alertedAt = known ?? now;
     }
+    if (alertedAt !== null && known === null) alerts += 1;
     updates.push(
       env.DB.prepare(
         `UPDATE requests SET download_state = ?1, download_progress = ?2, download_since = ?3, download_alerted_at = ?4

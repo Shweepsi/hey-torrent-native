@@ -199,7 +199,18 @@ export function sentSeasons(request: SentColumns, wanted: number[]): Set<number>
   return new Set(request.release_title === null ? [] : (releaseSeasons(request.release_title) ?? wanted));
 }
 
-/** Où en est chaque saison voulue d'une série « en cours ». */
+/** Séries, parmi `tmdbIds`, dont au moins un épisode est arrivé : les seules demandes en attente à détailler. */
+export async function arrivedShows(env: Env, tmdbIds: number[]): Promise<Set<number>> {
+  if (tmdbIds.length === 0) return new Set();
+  const { results } = await env.DB.prepare(
+    "SELECT DISTINCT tmdb_id FROM notified WHERE media_type = 'tv' AND tmdb_id IN (SELECT value FROM json_each(?))",
+  )
+    .bind(JSON.stringify(tmdbIds))
+    .all<{ tmdb_id: number }>();
+  return new Set(results.map((r) => r.tmdb_id));
+}
+
+/** Où en est chaque saison voulue d'une série demandée ou « en cours ». */
 export interface SeasonProgress {
   /** En entier sur Plex (épisodes déjà diffusés). */
   on_plex: number[];

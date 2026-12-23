@@ -3,24 +3,13 @@ import SwiftUI
 // Textes de la watchlist, construits à partir des clés de Localizable.xcstrings.
 
 extension WatchlistEntry {
-    /// Une partie de la série se regarde déjà.
-    private var partlyOnPlex: Bool { seasonStates?.onPlex.isEmpty == false }
-
-    /// « Bientôt sur Plex » ; pour une série envoyée en partie, les saisons
-    /// concernées, comme Android (`inProgressLabel`).
-    private var inProgressText: Text {
-        if let onPlex = seasonStates?.onPlex, !onPlex.isEmpty { return Text("watchlist.seasons.onPlex \(onPlex.seasonsText)") }
-        if let sent = seasonStates?.downloading, !sent.isEmpty { return Text("watchlist.seasons.soon \(sent.seasonsText)") }
-        return Text("watchlist.state.inProgress")
-    }
-
     /// Nom court de l'état de la demande ; `nil` sans demande ni envoi en attente (compte libre).
     var stateText: Text? {
         if pending { return Text("watchlist.state.pending") }
         switch state {
         case nil: return nil
         case .requested: return Text("watchlist.state.requested")
-        case .inProgress: return inProgressText
+        case .inProgress: return Text("watchlist.state.inProgress")
         case .available: return Text("watchlist.state.available")
         case .refused:
             if let refusalReason { return Text("watchlist.state.refused.reason \(refusalReason)") }
@@ -35,7 +24,7 @@ extension WatchlistEntry {
         switch state {
         case nil: return .secondary
         case .requested: return HeyTheme.primary
-        case .inProgress: return partlyOnPlex ? HeyTheme.success : HeyTheme.warning
+        case .inProgress: return HeyTheme.warning
         case .available: return HeyTheme.success
         case .refused: return HeyTheme.error
         }
@@ -51,10 +40,18 @@ extension WatchlistEntry {
         switch state {
         case nil: return "checkmark"
         case .requested: return "clock"
-        case .inProgress: return partlyOnPlex ? "play.fill" : "arrow.down"
+        case .inProgress: return "arrow.down"
         case .available: return "play.fill"
         case .refused: return "xmark"
         }
+    }
+
+    /// Les pastilles de l'état : une, ou deux pour une série arrivée en partie.
+    /// Vide sans demande (compte libre).
+    var pills: [StatePillContent] {
+        guard let stateText else { return [] }
+        let detailed = !pending && requestPending ? seasonStates?.pills ?? [] : []
+        return detailed.isEmpty ? [StatePillContent(text: stateText, symbol: stateSymbol, tint: stateColor)] : detailed
     }
 
     /// « Saison 2 », « Saisons 1, 3 et épisodes spéciaux » ; `nil` pour un film,
@@ -82,15 +79,59 @@ private extension [Int] {
     }
 }
 
-/// Pastille de l'état d'une demande (comme `StatePill` d'Android) : icône,
-/// texte et teinte. Fond uni, pas de verre : elle se répète dans une liste.
-/// Rien pour une entrée sans demande (compte libre).
+/// Une pastille : texte, icône, teinte.
+struct StatePillContent {
+    let text: Text
+    let symbol: String
+    let tint: Color
+}
+
+extension SeasonStates {
+    /// Deux pastilles au plus, comme Android (`progressPills`) : les saisons
+    /// qui se regardent, puis la suite, envoyée ou seulement demandée. Vide :
+    /// l'état de la demande suffit.
+    var pills: [StatePillContent] {
+        var pills: [StatePillContent] = []
+        if !onPlex.isEmpty {
+            pills.append(StatePillContent(text: Text("watchlist.seasons.onPlex \(onPlex.seasonsText)"), symbol: "play.fill", tint: HeyTheme.success))
+        }
+        let requested = (waiting + airing + announced).sorted()
+        if !downloading.isEmpty {
+            pills.append(StatePillContent(text: Text("watchlist.seasons.soon \(downloading.seasonsText)"), symbol: "arrow.down", tint: HeyTheme.warning))
+        } else if !pills.isEmpty, !requested.isEmpty {
+            pills.append(StatePillContent(text: requested.requestedText, symbol: "clock", tint: HeyTheme.primary))
+        }
+        return pills
+    }
+}
+
+private extension [Int] {
+    /// « Saison 3 demandée ».
+    var requestedText: Text {
+        let numbered = filter { $0 > 0 }
+        let list = numbered.map(String.init).joined(separator: ", ")
+        switch numbered.count {
+        case 0: return Text("watchlist.specials.requested")
+        case 1: return Text("watchlist.season.one.requested \(list)")
+        default: return Text("watchlist.seasons.many.requested \(list)")
+        }
+    }
+}
+
+/// Pastilles de l'état d'une demande, l'une sous l'autre (comme `StatePill`
+/// d'Android) : icône, texte et teinte. Fond uni, pas de verre : elles se
+/// répètent dans une liste. Rien pour une entrée sans demande (compte libre).
 struct StatePill: View {
     let entry: WatchlistEntry
 
     var body: some View {
-        if let text = entry.stateText {
-            StateBadge(text: text, symbol: entry.stateSymbol, tint: entry.stateColor)
+        let pills = entry.pills
+        if !pills.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(pills.indices, id: \.self) { index in
+                    StateBadge(text: pills[index].text, symbol: pills[index].symbol, tint: pills[index].tint)
+                }
+            }
         }
     }
 }

@@ -224,6 +224,11 @@ class PublicScreenshots {
     }
 
     @Test
+    fun watchlistSaisonSuivante() = Screenshots.capture(rule, "08c-watchlist-saison-suivante") {
+        Tabs(Tab.Watchlist) { WatchlistScene(SampleData.nextSeasonRequested) }
+    }
+
+    @Test
     fun reglages() = Screenshots.capture(rule, "09-reglages") {
         Tabs(Tab.Settings) {
             SettingsContent(

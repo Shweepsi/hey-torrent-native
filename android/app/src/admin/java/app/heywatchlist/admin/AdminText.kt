@@ -9,9 +9,10 @@ import app.heywatchlist.R
 import app.heywatchlist.core.SeasonProgress
 import app.heywatchlist.core.toProgress
 import app.heywatchlist.ui.components.HeyIcons
-import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
-import app.heywatchlist.ui.watchlist.inProgressLabel
+import app.heywatchlist.ui.watchlist.PillContent
+import app.heywatchlist.ui.watchlist.PillStack
+import app.heywatchlist.ui.watchlist.progressPills
 import app.heywatchlist.ui.watchlist.seasonNumbersLabel
 import java.text.DateFormat
 import java.util.Date
@@ -57,25 +58,14 @@ fun RequestStatus.icon(): ImageVector = when (this) {
  */
 @Composable
 fun RequestStatusPill(request: AdminRequest, modifier: Modifier = Modifier) {
-    val status = request.status
-    val progress = request.seasonProgress?.toProgress()
-    when {
-        request.problem != null -> StatusPill(
-            text = stringResource(R.string.admin_status_problem),
-            tone = StatusTone.Danger,
-            icon = HeyIcons.Close,
-            modifier = modifier,
-        )
-        status == RequestStatus.IN_PROGRESS && progress != null -> {
-            val partlyOnPlex = progress.onPlex.isNotEmpty()
-            StatusPill(
-                text = inProgressLabel(progress),
-                tone = if (partlyOnPlex) StatusTone.Success else status.tone(),
-                icon = if (partlyOnPlex) HeyIcons.Play else status.icon(),
-                modifier = modifier,
-            )
-        }
-        else -> StatusPill(text = stringResource(status.labelRes()), tone = status.tone(), icon = status.icon(), modifier = modifier)
+    val problem = request.problem
+    val open = request.status == RequestStatus.REQUESTED || request.status == RequestStatus.IN_PROGRESS
+    val pills = request.seasonProgress?.takeIf { open }?.let { progressPills(it.toProgress()) }.orEmpty()
+    val state = PillContent(stringResource(request.status.labelRes()), request.status.tone(), request.status.icon())
+    if (problem != null) {
+        PillStack(listOf(PillContent(stringResource(R.string.admin_status_problem), StatusTone.Danger, HeyIcons.Close)), modifier)
+    } else {
+        PillStack(pills.ifEmpty { listOf(state) }, modifier)
     }
 }
 
