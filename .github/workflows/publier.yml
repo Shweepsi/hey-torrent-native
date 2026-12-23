@@ -2,14 +2,18 @@
 # (la version du test fermé passe en production) et App Store (le build de
 # TestFlight part en revue, sortie automatique une fois accepté).
 #
-# Rien n'est compilé ici : la version de Cargo.toml doit déjà être sur les deux
-# pistes de test, et store/nouveautes/<version>.txt doit exister
+# Rien n'est compilé ici : la version choisie (par défaut celle de Cargo.toml)
+# doit déjà être sur les deux pistes de test, et store/nouveautes/<version>.txt doit exister
 # (docs/PUBLICATION.md, « Publier une version »).
 name: Publier
 
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: Version à publier (0.35.1) ; vide = celle de Cargo.toml
+        type: string
+        default: ""
       stores:
         description: Où publier
         type: choice
@@ -43,9 +47,10 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_PACKAGE_NAME: io.github.shweepsi.heywatchlist
           VERIFIER: ${{ inputs.verifier }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          APP_VERSION="$(bash .github/scripts/app-version.sh)"
+          APP_VERSION="$(bash .github/scripts/app-version.sh "$VERSION")"
           export APP_VERSION NOTES_FILE="store/nouveautes/$APP_VERSION.txt"
           args=()
           if [[ "$VERIFIER" == "true" ]]; then args+=(--verifier); fi
@@ -78,8 +83,9 @@ jobs:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           STORE_DIR: ${{ github.workspace }}/store
           VERIFIER: ${{ inputs.verifier }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          APP_VERSION="$(bash ../.github/scripts/app-version.sh)"
+          APP_VERSION="$(bash ../.github/scripts/app-version.sh "$VERSION")"
           export APP_VERSION
           bundle exec fastlane publish "verifier:$VERIFIER"

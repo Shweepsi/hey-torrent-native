@@ -47,12 +47,13 @@ brouillon et le dit dans le journal.
 Demandé le 2026-12-23 : sans PC ni console, chaque fois que le propriétaire le
 demande. Une session Claude peut tout lancer.
 
-1. La version de `Cargo.toml` est sur TestFlight (fusion dans `main`) et sur le
+1. La version à publier est sur TestFlight (fusion dans `main`) et sur le
    test fermé Google Play (**CI Android** > **Run workflow**, case Google Play).
 2. Écrire `store/nouveautes/<version>.txt` : 500 caractères au plus, tout
    public, ni Plex, ni demandes, ni administration. Sans ce fichier, rien ne
    part. `store/description.txt` est la description de l'App Store.
 3. **Publier** > **Run workflow** avec « Contrôler seulement », puis sans.
+   Donner la version si `Cargo.toml` a avancé depuis (changement du serveur seul).
    Google Play : production, dans les pays déjà choisis. App Store : revue, puis
    sortie automatique.
 
