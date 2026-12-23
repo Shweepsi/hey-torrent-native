@@ -5,6 +5,14 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.35.2] - 2026-12-23
+
+### Modifié
+
+- **Compte Plex partagé** : un même compte Plex peut être relié à plusieurs
+  comptes HeyWatchlist (une famille, un couple). Chacun reçoit l'historique de
+  ce compte Plex, « Vu » compris. Serveur uniquement.
+
 ## [0.35.1] - 2026-12-23
 
 ### Corrigé

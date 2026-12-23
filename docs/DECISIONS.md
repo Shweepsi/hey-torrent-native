@@ -394,7 +394,9 @@ La seconde (v0.15.0) ajoute l'historique Plex et Claude :
 - **Lien invité ↔ compte Plex** : fait par le propriétaire dans l'APK admin
   (Accès), en choisissant dans la liste des comptes du serveur Plex. Aucun
   identifiant Plex demandé aux invités, aucun rapprochement par e-mail. Un
-  compte Plex ne sert qu'à un invité.
+  même compte Plex peut servir à plusieurs invités (choix du propriétaire,
+  2026-12-23) : Plex ne dit pas qui regarde, donc chacun reçoit tout
+  l'historique de ce compte, « Vu » importés compris.
 - **Historique** : lu par le Worker avec le jeton Plex du propriétaire, après
   chaque lecture complète réussie de la bibliothèque (toutes les 6 h), à partir
   de la dernière date connue, page par page (5 000 lectures au plus par

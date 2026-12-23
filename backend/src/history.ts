@@ -71,9 +71,10 @@ export async function forgetHistory(env: Env, userId: string): Promise<void> {
 
 /**
  * `PUT /v1/admin/members/{id}/plex` `{account_id, account_name}` : relie le
- * compte à ce compte Plex. Un compte Plex ne sert qu'à une personne
- * (`409 conflict` sinon). Changer de compte Plex efface l'ancien historique
- * et retire les « Vu » que l'import avait posés d'après lui.
+ * compte à ce compte Plex. Un même compte Plex peut servir à plusieurs
+ * personnes : chacune garde sa copie de l'historique. Changer de compte Plex
+ * efface l'ancien historique et retire les « Vu » que l'import avait posés
+ * d'après lui.
  */
 export async function linkPlexAccount(request: Request, env: Env, userId: string): Promise<Response> {
   const body = await readJson(request);
@@ -84,8 +85,6 @@ export async function linkPlexAccount(request: Request, env: Env, userId: string
   }
   const user = await env.DB.prepare("SELECT plex_account_id FROM users WHERE id = ?").bind(userId).first<{ plex_account_id: number | null }>();
   if (!user) throw new ApiError("not_found");
-  const taken = await env.DB.prepare("SELECT 1 FROM users WHERE plex_account_id = ? AND id <> ? LIMIT 1").bind(accountId, userId).first();
-  if (taken) throw new ApiError("conflict");
   if (user.plex_account_id !== accountId) {
     // D'après un autre compte Plex : ces « Vu » ne sont plus ceux de la personne.
     if (user.plex_account_id !== null) await forgetImportedSeen(env, userId);

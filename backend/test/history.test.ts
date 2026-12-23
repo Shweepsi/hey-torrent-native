@@ -164,12 +164,11 @@ describe("lien avec un compte Plex", () => {
     expect(((await response.json()) as { error: string }).error).toBe("plex_auth_failed");
   });
 
-  it("relie un compte, visible de l'administrateur et de l'invité ; un compte Plex ne sert qu'une fois", async () => {
+  it("relie un compte, visible de l'administrateur et de l'invité", async () => {
     expect((await link(member, 7, "Zoé", member)).status).toBe(403);
     expect((await link(member, 0, "Zoé")).status).toBe(400);
     expect((await link(member, 7, " ")).status).toBe(400);
     expect((await link(member, 7, "Zoé")).status).toBe(204);
-    expect((await link(other, 7, "Zoé")).status).toBe(409);
 
     const members = ((await (await call("GET", "/v1/admin/members", undefined, admin.access_token)).json()) as {
       members: { id: string; plex_account_id: number | null; plex_account_name: string | null }[];
@@ -179,6 +178,24 @@ describe("lien avec un compte Plex", () => {
 
     const me = ((await (await call("GET", "/v1/me", undefined, member.access_token)).json()) as { user: Record<string, unknown> }).user;
     expect(me).toMatchObject({ plex_linked: true, ai_consent: false, ai_consent_answered: false, plex_account_name: "Zoé" });
+  });
+
+  it("un même compte Plex sert à plusieurs comptes, chacun avec son historique", async () => {
+    await saveSettings({ plex: PLEX });
+    expect((await link(member, 7, "Zoé")).status).toBe(204);
+    expect((await link(other, 7, "Zoé")).status).toBe(204);
+    history = [{ type: "movie", ratingKey: "11", viewedAt: NOW - 100, accountID: 7 }];
+    await run();
+    const expected = [{ media_type: "movie", tmdb_id: 603, viewed_at: NOW - 100 }];
+    expect(await historyOf(member)).toEqual(expected);
+    expect(await historyOf(other)).toEqual(expected);
+
+    // Retirer le lien de l'un ne touche pas l'autre.
+    expect((await call("DELETE", `/v1/admin/members/${member.user.id}/plex`, undefined, admin.access_token)).status).toBe(204);
+    expect(await historyOf(member)).toEqual([]);
+    expect(await historyOf(other)).toEqual(expected);
+    const me = ((await (await call("GET", "/v1/me", undefined, other.access_token)).json()) as { user: Record<string, unknown> }).user;
+    expect(me).toMatchObject({ plex_linked: true, plex_account_name: "Zoé" });
   });
 
   it("retirer le lien, ou changer de compte Plex, efface l'historique et les choix gardés", async () => {
