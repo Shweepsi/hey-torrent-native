@@ -118,6 +118,19 @@ extension RequestState {
     }
 }
 
+extension SeasonStates {
+    init(core: SeasonProgress) {
+        self.init(
+            onPlex: core.onPlex.map { Int($0) },
+            downloading: core.downloading.map { Int($0) },
+            waiting: core.waiting.map { Int($0) },
+            airing: core.airing.map { Int($0) },
+            announced: core.announced.map { Int($0) },
+            partlyOnPlex: core.partlyOnPlex
+        )
+    }
+}
+
 extension WatchlistEntry {
     init(core: WatchlistItem) {
         self.init(
@@ -130,7 +143,8 @@ extension WatchlistEntry {
             state: core.status.map(RequestState.init(core:)),
             refusalReason: core.refusalReason,
             pending: core.pending,
-            watchedAt: core.watchedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            watchedAt: core.watchedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            seasonStates: core.seasonProgress.map(SeasonStates.init(core:))
         )
     }
 }

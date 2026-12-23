@@ -159,6 +159,13 @@ class PublicScreenshots {
         DetailScene(entries = emptyList(), detail = SampleData.movieOnPlexDetail)
     }
 
+    // Série envoyée en partie, puis première saison arrivée : le détail par saison sous la pastille.
+    @Test
+    fun ficheEnvoyeeEnPartie() = Screenshots.capture(rule, "06i-fiche-envoyee-en-partie") { DetailScene(entries = SampleData.partlySent) }
+
+    @Test
+    fun ficheEnPartieSurPlex() = Screenshots.capture(rule, "06j-fiche-en-partie-sur-plex") { DetailScene(entries = SampleData.partlyOnPlex) }
+
     // Compte libre : « Où regarder » sous le synopsis.
     @Test
     fun ficheOuRegarder() = Screenshots.capture(rule, "06g-fiche-ou-regarder", act = { scrollDown() }) {
@@ -212,6 +219,11 @@ class PublicScreenshots {
     fun watchlistSombre() = Screenshots.capture(rule, "08-watchlist-sombre", dark = true) { Tabs(Tab.Watchlist) { WatchlistScene() } }
 
     @Test
+    fun watchlistEnPartie() = Screenshots.capture(rule, "08b-watchlist-en-partie") {
+        Tabs(Tab.Watchlist) { WatchlistScene(SampleData.partlySent) }
+    }
+
+    @Test
     fun reglages() = Screenshots.capture(rule, "09-reglages") {
         Tabs(Tab.Settings) {
             SettingsContent(
@@ -238,8 +250,8 @@ class PublicScreenshots {
     )
 
     @Composable
-    private fun WatchlistScene() = WatchlistContent(
-        state = WatchlistUiState(entries = SampleData.watchlist, loaded = true, plexMode = true),
+    private fun WatchlistScene(entries: List<WatchlistEntry> = SampleData.watchlist) = WatchlistContent(
+        state = WatchlistUiState(entries = entries, loaded = true, plexMode = true),
         onRefresh = {},
         onOpenTitle = {},
     )

@@ -9,6 +9,7 @@ import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
+import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.AudioLanguage
 import uniffi.heywatchlist_core.DownloadState
 import uniffi.heywatchlist_core.ReleaseInfo
@@ -47,7 +48,18 @@ fun RequestStatus.icon(): ImageVector = when (this) {
 
 /** Pastille de l'état d'une demande. */
 @Composable
-fun RequestStatusPill(status: RequestStatus, modifier: Modifier = Modifier) {
+fun RequestStatusPill(request: AdminRequest, modifier: Modifier = Modifier) {
+    val status = request.status
+    if (status == RequestStatus.IN_PROGRESS && request.seasonProgress?.partlyOnPlex == true) {
+        // Rien ne se télécharge : « En cours » tromperait.
+        StatusPill(
+            text = stringResource(R.string.watchlist_state_partly_on_plex),
+            tone = StatusTone.Success,
+            icon = HeyIcons.Play,
+            modifier = modifier,
+        )
+        return
+    }
     StatusPill(text = stringResource(status.labelRes()), tone = status.tone(), icon = status.icon(), modifier = modifier)
 }
 

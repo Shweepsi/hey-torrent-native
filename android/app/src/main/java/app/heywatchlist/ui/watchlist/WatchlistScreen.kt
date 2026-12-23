@@ -250,7 +250,7 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
     val shape = HeyTheme.shapes.card
     val press = rememberPress()
     val kind = stringResource(if (entry.kind == MediaKind.Movie) R.string.kind_movie else R.string.kind_series)
-    val meta = listOfNotNull(kind, entry.year?.toString(), seasonsLabel(entry)).joinToString(META_SEPARATOR)
+    val meta = listOfNotNull(kind, entry.year?.toString(), entry.seasonProgress?.let { seasonProgressLabel(it) } ?: seasonsLabel(entry)).joinToString(META_SEPARATOR)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -282,7 +282,7 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
                 text = meta,
                 style = HeyTheme.typography.caption,
                 color = colors.onBackgroundMuted,
-                maxLines = 2,
+                maxLines = if (entry.seasonProgress == null) 2 else 4,
                 overflow = TextOverflow.Ellipsis,
             )
             StatePill(entry)

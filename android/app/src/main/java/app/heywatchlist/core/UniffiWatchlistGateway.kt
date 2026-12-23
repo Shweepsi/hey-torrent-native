@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uniffi.heywatchlist_core.InternalException
 import uniffi.heywatchlist_core.RequestStatus
+import uniffi.heywatchlist_core.SeasonProgress as CoreSeasonProgress
 import uniffi.heywatchlist_core.Watchlist
 import uniffi.heywatchlist_core.WatchlistException
 import uniffi.heywatchlist_core.WatchlistItem
@@ -73,6 +74,15 @@ internal fun RequestStatus.toState(): RequestState = when (this) {
     RequestStatus.REFUSED -> RequestState.Refused
 }
 
+internal fun CoreSeasonProgress.toProgress() = SeasonProgress(
+    onPlex = onPlex.map { it.toInt() },
+    downloading = downloading.map { it.toInt() },
+    waiting = waiting.map { it.toInt() },
+    airing = airing.map { it.toInt() },
+    announced = announced.map { it.toInt() },
+    partlyOnPlex = partlyOnPlex,
+)
+
 internal fun WatchlistItem.toEntry() = WatchlistEntry(
     kind = mediaType.toKind(),
     id = tmdbId.toLong(),
@@ -85,6 +95,7 @@ internal fun WatchlistItem.toEntry() = WatchlistEntry(
     refusalReason = refusalReason,
     pending = pending,
     watchedAt = watchedAt,
+    seasonProgress = seasonProgress?.toProgress(),
 )
 
 internal fun CoreWatchlistSnapshot.toSnapshot() = WatchlistSnapshot(

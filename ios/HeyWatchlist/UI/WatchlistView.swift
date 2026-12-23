@@ -157,7 +157,7 @@ private struct WatchlistRow: View {
                 Text(verbatim: entry.title.caption)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if let seasons = entry.seasonsText {
+                if let seasons = entry.seasonStates?.text ?? entry.seasonsText {
                     seasons.font(.footnote).foregroundStyle(.secondary)
                 }
                 StatePill(entry: entry)

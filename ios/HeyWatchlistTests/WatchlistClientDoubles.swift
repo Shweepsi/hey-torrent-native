@@ -10,7 +10,8 @@ extension WatchlistEntry {
         seasons: [Int]? = nil,
         pending: Bool = false,
         refusalReason: String? = nil,
-        watchedAt: Date? = nil
+        watchedAt: Date? = nil,
+        seasonStates: SeasonStates? = nil
     ) -> WatchlistEntry {
         WatchlistEntry(
             ref: TitleRef(kind: kind, id: id),
@@ -22,7 +23,8 @@ extension WatchlistEntry {
             state: state,
             refusalReason: refusalReason,
             pending: pending,
-            watchedAt: watchedAt
+            watchedAt: watchedAt,
+            seasonStates: seasonStates
         )
     }
 }

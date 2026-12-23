@@ -1,7 +1,7 @@
 import Foundation
 
 // Types de domaine de la watchlist. Ceux du cœur (WatchlistItem,
-// RequestStatus…) ne sont connus que de `LiveWatchlistClient`.
+// RequestStatus, SeasonProgress…) ne sont connus que de `LiveWatchlistClient`.
 
 /// État d'une demande, partagé par toutes les personnes qui l'attendent.
 enum RequestState: Equatable, Sendable {
@@ -9,6 +9,21 @@ enum RequestState: Equatable, Sendable {
     case inProgress
     case available
     case refused
+}
+
+/// Où en est chaque saison voulue d'une série, quand elles n'en sont pas toutes au même point.
+struct SeasonStates: Equatable, Sendable {
+    var onPlex: [Int] = []
+    /// Envoyées, pas encore sur Plex.
+    var downloading: [Int] = []
+    /// Sorties en entier, pas encore envoyées.
+    var waiting: [Int] = []
+    /// Diffusion pas finie.
+    var airing: [Int] = []
+    /// Aucun épisode diffusé.
+    var announced: [Int] = []
+    /// Une partie est sur Plex et rien ne se télécharge.
+    var partlyOnPlex = false
 }
 
 /// Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
@@ -29,6 +44,8 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     var pending: Bool
     /// Compte libre : marqué « Vu » à cette date ; `nil` : à voir.
     var watchedAt: Date? = nil
+    /// Série demandée : détail par saison ; `nil` : l'état suffit.
+    var seasonStates: SeasonStates? = nil
 
     var id: TitleRef { ref }
     /// Dans les « Déjà vus ».

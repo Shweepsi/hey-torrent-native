@@ -141,6 +141,11 @@ lancés avec les captures d'écran de la CI Android.
   saison sur iPhone (20 − 12 = 8) et, dans le Suivi admin, l'affiche de la
   première et de la dernière ligne d'un groupe (22 − 10 = 12 du côté du coin).
   Les pastilles et capsules ne suivent pas cette règle.
+- **Séries envoyées en partie (v0.36.0)**, demandé par le propriétaire : le
+  détail par saison (« Saison 1 en téléchargement · Saison 2 en cours de
+  diffusion ») remplace « Saisons 1, 2 » dans la watchlist et l'espace admin,
+  et s'écrit en légende sous la pastille de la fiche. Pastille « En partie sur
+  Plex » (verte, icône lecture) quand rien ne se télécharge plus.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

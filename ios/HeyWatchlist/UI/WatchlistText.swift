@@ -3,13 +3,16 @@ import SwiftUI
 // Textes de la watchlist, construits à partir des clés de Localizable.xcstrings.
 
 extension WatchlistEntry {
+    /// Des saisons sont sur Plex, et rien d'autre ne se télécharge.
+    private var partlyOnPlex: Bool { seasonStates?.partlyOnPlex == true }
+
     /// Nom court de l'état de la demande ; `nil` sans demande ni envoi en attente (compte libre).
     var stateText: Text? {
         if pending { return Text("watchlist.state.pending") }
         switch state {
         case nil: return nil
         case .requested: return Text("watchlist.state.requested")
-        case .inProgress: return Text("watchlist.state.inProgress")
+        case .inProgress: return Text(partlyOnPlex ? "watchlist.state.partlyOnPlex" : "watchlist.state.inProgress")
         case .available: return Text("watchlist.state.available")
         case .refused:
             if let refusalReason { return Text("watchlist.state.refused.reason \(refusalReason)") }
@@ -24,7 +27,7 @@ extension WatchlistEntry {
         switch state {
         case nil: return .secondary
         case .requested: return HeyTheme.primary
-        case .inProgress: return HeyTheme.warning
+        case .inProgress: return partlyOnPlex ? HeyTheme.success : HeyTheme.warning
         case .available: return HeyTheme.success
         case .refused: return HeyTheme.error
         }
@@ -40,7 +43,7 @@ extension WatchlistEntry {
         switch state {
         case nil: return "checkmark"
         case .requested: return "clock"
-        case .inProgress: return "arrow.down"
+        case .inProgress: return partlyOnPlex ? "play.fill" : "arrow.down"
         case .available: return "play.fill"
         case .refused: return "xmark"
         }
@@ -50,7 +53,14 @@ extension WatchlistEntry {
     /// ou une série pas encore figée par le serveur.
     var seasonsText: Text? {
         guard ref.kind == .series else { return nil }
-        guard let seasons else { return nil }
+        return seasons?.seasonsText
+    }
+}
+
+private extension [Int] {
+    /// Ces saisons, nommées : « Saison 2 », « Épisodes spéciaux ».
+    var seasonsText: Text {
+        let seasons = self
         let numbered = seasons.filter { $0 > 0 }
         let list = numbered.map(String.init).joined(separator: ", ")
         if numbered.isEmpty { return Text("watchlist.specials") }
@@ -61,6 +71,20 @@ extension WatchlistEntry {
         case (true, true): return Text("watchlist.season.one.specials \(list)")
         case (false, true): return Text("watchlist.seasons.many.specials \(list)")
         }
+    }
+}
+
+extension SeasonStates {
+    /// « Saison 1 en téléchargement · Saison 2 en cours de diffusion ».
+    var text: Text? {
+        var parts: [Text] = []
+        if !onPlex.isEmpty { parts.append(Text("watchlist.progress.onPlex \(onPlex.seasonsText)")) }
+        if !downloading.isEmpty { parts.append(Text("watchlist.progress.downloading \(downloading.seasonsText)")) }
+        if !waiting.isEmpty { parts.append(Text("watchlist.progress.waiting \(waiting.seasonsText)")) }
+        if !airing.isEmpty { parts.append(Text("watchlist.progress.airing \(airing.seasonsText)")) }
+        if !announced.isEmpty { parts.append(Text("watchlist.progress.announced \(announced.seasonsText)")) }
+        guard let first = parts.first else { return nil }
+        return parts.dropFirst().reduce(first) { Text("watchlist.progress.join \($0) \($1)") }
     }
 }
 
@@ -78,7 +102,8 @@ struct StatePill: View {
 }
 
 /// État du titre sous son nom, sur la fiche (comme `DetailStatePill` d’Android) :
-/// l'envoi en attente ou l'état de la demande, sinon « Vu le … », sinon « Sur
+/// l'envoi en attente ou l'état de la demande (et, dessous, le détail d'une
+/// série dont les saisons n'en sont pas au même point), sinon « Vu le … », sinon « Sur
 /// Plex ». Rien pour un titre simplement dans la watchlist d'un compte libre :
 /// la bascule allumée le dit déjà.
 struct DetailStatePill: View {
@@ -87,7 +112,14 @@ struct DetailStatePill: View {
 
     var body: some View {
         if let entry, entry.stateText != nil {
-            StatePill(entry: entry)
+            VStack(alignment: .leading, spacing: 6) {
+                StatePill(entry: entry)
+                if let detail = entry.seasonStates?.text {
+                    detail
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
         } else if let watchedAt = entry?.watchedAt {
             StateBadge(text: Text("watchlist.watchedOn \(Formatting.day(watchedAt))"), symbol: "eye.fill", tint: HeyTheme.success)
         } else if onPlex {

@@ -83,6 +83,14 @@ final class StoreScreenshotTests: XCTestCase {
         }
     }
 
+    func testRevue7FichePartielle() async throws {
+        let catalog = await StoreData.catalog()
+        let states = SeasonStates(onPlex: [1], airing: [2], partlyOnPlex: true)
+        try await capture("revue-7-fiche-serie-en-partie") {
+            DetailScene(catalog: catalog, id: 3, entry: StoreData.entry(3, state: .inProgress, seasonStates: states), plexMode: true)
+        }
+    }
+
     func testRevue6RechercheIA() async throws {
         let catalog = await StoreData.catalog()
         let search = SearchModel(client: catalog, debounce: .zero)
@@ -243,12 +251,12 @@ private enum StoreData {
     }
 
     /// Ligne de watchlist du titre `id` (captures de revue).
-    static func entry(_ id: Int, state: RequestState? = nil, watchedAt: Date? = nil) -> WatchlistEntry {
+    static func entry(_ id: Int, state: RequestState? = nil, watchedAt: Date? = nil, seasonStates: SeasonStates? = nil) -> WatchlistEntry {
         let shown = title(id)
         return WatchlistEntry(
             ref: shown.ref, name: shown.name, year: shown.year, posterURL: shown.posterURL,
             seasons: nil, addedAt: Date(timeIntervalSince1970: 1_795_000_000),
-            state: state, refusalReason: nil, pending: false, watchedAt: watchedAt
+            state: state, refusalReason: nil, pending: false, watchedAt: watchedAt, seasonStates: seasonStates
         )
     }
 

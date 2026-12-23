@@ -746,6 +746,25 @@ si elle y était.
   plus. Les séries déjà passées en « Vu » ou « Sur Plex » à tort ne sont pas
   corrigées d'elles-mêmes : il faut redemander la saison.
 
+## Décidé le 2026-12-23 : séries envoyées en partie
+
+Demande du propriétaire : « En cours » laissait croire que toute la série se
+téléchargeait.
+
+- **État par saison** (`season_progress`, calculé par le Worker à la lecture) :
+  sur Plex, en téléchargement, en attente (sortie, pas envoyée), en cours de
+  diffusion, à venir. Absent quand tout se télécharge, ou si TMDB ne répond
+  pas : l'app montre alors l'état seul, comme avant.
+- **La demande est partagée, l'état est personnel** : chacun voit celui des
+  saisons qu'il a choisies. Toutes sur Plex : « Sur Plex » ; aucune envoyée :
+  « Demandé ». L'état de la demande elle-même ne change pas.
+- **Saisons parties** (`sentSeasons`) : notées à chaque envoi, du Worker ou du
+  téléphone (d'après le nom de la release) ; un nom sans saison vaut pour toute
+  la demande, un épisode seul pour aucune saison. Remplace « un envoi depuis le
+  téléphone vaut pour toute la demande » (2026-12-16).
+- **Recherche** : une série « en cours » est cherchée pour ce qui manque, quel
+  que soit l'envoi (avec l'envoi automatique allumé, comme avant).
+
 ## Relance de l'accord IA (2026-12-23)
 
 - **Une seule relance, dans l'app, sans push** : la migration 0018 oublie la

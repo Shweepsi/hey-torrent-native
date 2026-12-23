@@ -6,6 +6,21 @@ import app.heywatchlist.R
 /** État d'une demande, partagé par toutes les personnes qui l'attendent. */
 enum class RequestState { Requested, InProgress, Available, Refused }
 
+/** Où en est chaque saison voulue d'une série, quand elles n'en sont pas toutes au même point. */
+data class SeasonProgress(
+    val onPlex: List<Int> = emptyList(),
+    /** Envoyées, pas encore sur Plex. */
+    val downloading: List<Int> = emptyList(),
+    /** Sorties en entier, pas encore envoyées. */
+    val waiting: List<Int> = emptyList(),
+    /** Diffusion pas finie. */
+    val airing: List<Int> = emptyList(),
+    /** Aucun épisode diffusé. */
+    val announced: List<Int> = emptyList(),
+    /** Une partie est sur Plex et rien ne se télécharge. */
+    val partlyOnPlex: Boolean = false,
+)
+
 /**
  * Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
  * Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
@@ -28,6 +43,8 @@ data class WatchlistEntry(
     val pending: Boolean,
     /** Compte libre : marqué « Vu » à cette date (secondes Unix) ; `null` : à voir. */
     val watchedAt: Long? = null,
+    /** Série demandée : détail par saison ; `null` : l'état suffit. */
+    val seasonProgress: SeasonProgress? = null,
 ) {
     val key: String get() = "${kind.name}-$id"
 

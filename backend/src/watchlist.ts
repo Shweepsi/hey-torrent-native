@@ -20,7 +20,7 @@ import type { Env } from "./env";
 import { ApiError, json, noContent, readJson } from "./http";
 import { authenticate } from "./sessions";
 import { RESET_CANDIDATE, RESET_SEARCH } from "./autosearch";
-import { airedEpisodes, airedEpisodesOf, missingSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
+import { airedEpisodes, airedEpisodesOf, missingSeasons, seasonProgress, wantedSeasons, type AiredEpisodes, type SeasonProgress, type SentColumns } from "./seasons";
 import { cachedTmdb } from "./tmdb";
 
 export const WATCHLIST_PATH = "/v1/watchlist";
@@ -49,6 +49,8 @@ export interface WatchlistItem {
   refusal_reason: string | null;
   /** Compte libre : marqué « Vu » à cette date ; `null` : à voir. */
   watched_at: number | null;
+  /** Série demandée dont les saisons voulues n'en sont pas toutes au même point ; `null` : rien à préciser. */
+  season_progress: SeasonProgress | null;
 }
 
 /** `/v1/watchlist/{movie|tv}/{id}` → type et identifiant ; `null` si le chemin n'est pas de cette forme. */
@@ -235,7 +237,36 @@ function seasonsOf(raw: string | null): number[] | null {
 }
 
 function item(row: ItemRow): WatchlistItem {
-  return { ...row, seasons: seasonsOf(row.seasons) };
+  return { ...row, seasons: seasonsOf(row.seasons), season_progress: null };
+}
+
+/**
+ * Précise les séries « en cours » : la demande est partagée, mais chacun ne
+ * voit que l'état des saisons qu'il a choisies. Toutes sur Plex : disponible ;
+ * aucune envoyée ni arrivée : demandée. Les noms des releases, lus pour savoir ce qui est
+ * parti, ne sortent pas d'ici.
+ */
+async function withProgress(env: Env, fetcher: FetchLike, items: WatchlistItem[], now: number): Promise<WatchlistItem[]> {
+  const series = items.filter((i) => i.media_type === "tv" && i.status === "in_progress" && i.seasons !== null);
+  if (series.length === 0) return items;
+  const { results } = await env.DB.prepare(
+    `SELECT tmdb_id, status, release_title, sent_seasons FROM requests
+     WHERE media_type = 'tv' AND status = 'in_progress' AND tmdb_id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(series.map((i) => i.tmdb_id)))
+    .all<SentColumns & { tmdb_id: number }>();
+  const requests = new Map(results.map((r) => [r.tmdb_id, r]));
+  return Promise.all(
+    items.map(async (entry) => {
+      const request = entry.media_type === "tv" && entry.status === "in_progress" ? requests.get(entry.tmdb_id) : undefined;
+      if (!request || entry.seasons === null) return entry;
+      const progress = await seasonProgress(env, fetcher, entry.tmdb_id, request, entry.seasons, now);
+      if (!progress || progress.downloading.length === entry.seasons.length) return entry;
+      if (progress.on_plex.length === entry.seasons.length) return { ...entry, status: "available" as const };
+      const status = progress.downloading.length + progress.on_plex.length > 0 ? entry.status : ("requested" as const);
+      return { ...entry, status, season_progress: progress };
+    }),
+  );
 }
 
 /**
@@ -243,7 +274,7 @@ function item(row: ItemRow): WatchlistItem {
  * titres marqués « Vu » seulement avec `?watched=1` : les apps antérieures,
  * qui ne les connaissent pas, ne les montrent pas comme « à voir ».
  */
-async function list(request: Request, env: Env, now: number): Promise<Response> {
+async function list(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
   const claims = await authenticate(request, env, now);
   const plexMode = await inPlexMode(env, claims.userId);
   const withWatched = new URL(request.url).searchParams.get(WATCHED_PARAM) === "1";
@@ -251,7 +282,7 @@ async function list(request: Request, env: Env, now: number): Promise<Response> 
   const rows = await env.DB.prepare(`${itemSelect(plexMode)} ${filter} ORDER BY w.added_at DESC, w.tmdb_id LIMIT ${MAX_ITEMS}`)
     .bind(claims.userId)
     .all<ItemRow>();
-  return json({ items: rows.results.map(item) });
+  return json({ items: await withProgress(env, fetcher, rows.results.map(item), now) });
 }
 
 /**
@@ -407,14 +438,14 @@ async function put(
     // serait restée sans demande, donc invisible. Elle rejoint les autres,
     // rattachées à leur demande ; un titre « Vu » reste tel quel.
     if (!(await inPlexMode(env, claims.userId))) {
-      return json({ item: await oneItem(env, claims.userId, false, mediaType, tmdbId) });
+      return json({ item: await oneItem(env, fetcher, now, claims.userId, false, mediaType, tmdbId) });
     }
-    if (watched === true) return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    if (watched === true) return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
     await env.DB.prepare("UPDATE watchlist_items SET watched_at = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?")
       .bind(claims.userId, mediaType, tmdbId)
       .run();
     await attachWatchlist(env, fetcher, claims.userId, now);
-    return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
   }
 
   if (mediaType === "movie" && watched !== true) {
@@ -427,7 +458,7 @@ async function put(
           tmdbId,
         ),
       ]);
-      return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+      return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
     }
   }
 
@@ -444,7 +475,7 @@ async function put(
       orphanRequestsDelete(env, mediaType, tmdbId),
     ]);
     if (mediaType === "tv") await researchIfScopeChanged(env, tmdbId, scopeBefore);
-    return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
   }
   // Un seul lot, donc une transaction : la demande existe forcément quand
   // l'entrée la désigne, même si quelqu'un retire le titre au même moment.
@@ -459,15 +490,16 @@ async function put(
     await researchIfScopeChanged(env, tmdbId, scopeBefore);
   }
 
-  return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+  return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
 }
 
-async function oneItem(env: Env, userId: string, plexMode: boolean, mediaType: MediaType, tmdbId: number): Promise<WatchlistItem> {
+async function oneItem(env: Env, fetcher: FetchLike, now: number, userId: string, plexMode: boolean, mediaType: MediaType, tmdbId: number): Promise<WatchlistItem> {
   const row = await env.DB.prepare(`${itemSelect(plexMode)} AND w.media_type = ? AND w.tmdb_id = ?`)
     .bind(userId, mediaType, tmdbId)
     .first<ItemRow>();
   if (!row) throw new ApiError("internal");
-  return item(row);
+  const [detailed] = await withProgress(env, fetcher, [item(row)], now);
+  return detailed ?? item(row);
 }
 
 /** Saisons cherchées pour une série (JSON ; `"null"` : la série entière) ; `null` sans demande. */
@@ -479,13 +511,14 @@ async function seriesScope(env: Env, tmdbId: number): Promise<string | null> {
 }
 
 /**
- * Les saisons voulues d'une série en attente ont changé (quelqu'un en ajoute
- * ou en retire) : la release trouvée ne vaut plus, la recherche automatique
- * reprend. Sans effet sur une demande nouvelle ou déjà traitée.
+ * Les saisons voulues d'une série ont changé (quelqu'un en ajoute ou en
+ * retire) : la release trouvée ne vaut plus, la recherche automatique reprend
+ * au prochain passage, pour ce qui manque si la demande est « en cours ».
+ * Sans effet sur une demande nouvelle, disponible ou refusée.
  */
 async function researchIfScopeChanged(env: Env, tmdbId: number, before: string | null): Promise<void> {
   if (before === null || before === (await seriesScope(env, tmdbId))) return;
-  await env.DB.prepare(`UPDATE requests SET ${RESET_CANDIDATE} WHERE media_type = 'tv' AND tmdb_id = ? AND status = 'requested'`)
+  await env.DB.prepare(`UPDATE requests SET ${RESET_CANDIDATE} WHERE media_type = 'tv' AND tmdb_id = ? AND status IN ('requested', 'in_progress')`)
     .bind(tmdbId)
     .run();
 }
@@ -642,7 +675,7 @@ export function watchlistHandler(
   pathname: string,
 ): ((request: Request, env: Env, fetcher: FetchLike, now: number) => Promise<Response>) | undefined {
   if (pathname === WATCHLIST_PATH) {
-    return method === "GET" ? (request, env, _fetcher, now) => list(request, env, now) : undefined;
+    return method === "GET" ? list : undefined;
   }
   const target = parseItemPath(pathname);
   if (!target) return undefined;

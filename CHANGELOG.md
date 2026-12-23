@@ -5,6 +5,26 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.36.0] - 2026-12-23
+
+### Ajouté
+
+- **Séries envoyées en partie** : la watchlist, la fiche et l'espace admin
+  disent où en est chaque saison (« Saison 1 en téléchargement · Saison 2 en
+  cours de diffusion »). Quand une partie est sur Plex et que rien ne se
+  télécharge, l'état devient « En partie sur Plex » au lieu d'« En cours ».
+- Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
+  attendent davantage.
+
+### Corrigé
+
+- **Envoi depuis le téléphone** : le serveur lit les saisons dans le nom de la
+  release et continue de chercher celles qui manquent. Avant, il considérait
+  toute la demande comme servie.
+- **Recherche automatique d'une série** : seules les saisons sorties et
+  absentes de Plex sont cherchées ; une saison à venir ne bloque plus les
+  autres.
+
 ## [0.35.3] - 2026-12-23
 
 ### Modifié

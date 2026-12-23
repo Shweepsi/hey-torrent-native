@@ -13,7 +13,7 @@ use super::settings::PlexSettings;
 use crate::account::{AccessStatus, Account, AccountError, IdentityProvider};
 use crate::catalog::MediaType;
 use crate::push::PushPlatform;
-use crate::watchlist::RequestStatus;
+use crate::watchlist::{RequestStatus, SeasonProgress};
 
 /// État lu du serveur ; `None` pour un état inconnu (la demande est ignorée).
 pub(crate) fn parse_status(raw: &str) -> Option<RequestStatus> {
@@ -75,6 +75,10 @@ pub struct AdminRequest {
     /// Dernière recherche automatique, en secondes Unix.
     #[uniffi(default = None)]
     pub auto_checked_at: Option<i64>,
+    /// Série « en cours » : détail par saison ; `None` : tout est en
+    /// téléchargement.
+    #[uniffi(default = None)]
+    pub season_progress: Option<SeasonProgress>,
 }
 
 /// Un compte, vu par l'administrateur.
@@ -171,6 +175,8 @@ struct WireRequest {
     candidate_found_at: Option<i64>,
     #[serde(default)]
     auto_checked_at: Option<i64>,
+    #[serde(default)]
+    season_progress: Option<serde_json::Value>,
 }
 
 impl WireRequest {
@@ -207,6 +213,7 @@ impl WireRequest {
             candidate_reason: self.candidate_reason.filter(|r| !r.trim().is_empty()),
             candidate_found_at: self.candidate_found_at,
             auto_checked_at: self.auto_checked_at,
+            season_progress: self.season_progress.and_then(SeasonProgress::from_wire),
         })
     }
 }

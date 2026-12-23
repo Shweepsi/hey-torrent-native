@@ -40,7 +40,9 @@ pub use catalog::{
 pub use error::CoreError;
 pub use google::{GoogleAuthorization, begin_google_sign_in, complete_google_sign_in};
 pub use push::PushPlatform;
-pub use watchlist::{RequestStatus, Watchlist, WatchlistError, WatchlistItem, WatchlistSnapshot};
+pub use watchlist::{
+    RequestStatus, SeasonProgress, Watchlist, WatchlistError, WatchlistItem, WatchlistSnapshot,
+};
 #[cfg(feature = "admin")]
 pub use webhook::{WebhookStatus, WebhookUrls};
 
