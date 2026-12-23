@@ -724,6 +724,26 @@ détail »). Choix du propriétaire, proposition B « Deux bascules » :
   un refus de qBittorrent, les saisons non envoyées sont recherchées au
   passage suivant.
 
+## Décidé le 2026-12-23 : « Vu » et « Sur Plex » saison par saison
+
+Accord du propriétaire, après une saison 2 absente de Plex mais marquée comme
+si elle y était.
+
+- **Import des « Vu »** : une série de la watchlist avec des saisons voulues ne
+  passe en « Vu » que si la personne a aussi lu tous les épisodes déjà diffusés
+  de **ces saisons** (d'après TMDB ; une saison pas encore diffusée n'est
+  jamais vue). Une série absente de la watchlist suit la règle du 2026-12-02.
+  Une série laissée de côté est revue après une nouvelle lecture, sinon au
+  bout de 24 h.
+- **Série annoncée sans saison** (Plex le fait quand plusieurs épisodes
+  arrivent d'un coup ; Tautulli aussi) : le Worker lit ses saisons complètes sur
+  Plex et ne traite que celles-là. Plex ou TMDB injoignable : rien n'est
+  deviné, la bibliothèque est relue au passage horaire suivant. Sans connexion
+  Plex, l'annonce reste sans effet (bouton « Déjà sur Plex »).
+- Les anciennes annonces de ce type (`tv:<id>` dans `notified`) ne comptent
+  plus. Les séries déjà passées en « Vu » ou « Sur Plex » à tort ne sont pas
+  corrigées d'elles-mêmes : il faut redemander la saison.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

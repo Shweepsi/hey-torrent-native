@@ -5,6 +5,17 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.35.1] - 2026-12-23
+
+### Corrigé
+
+- **« Vu » par erreur** : une série dont vous attendez une nouvelle saison ne
+  passe plus en « Vu » (et sa demande ne disparaît plus) parce que les saisons
+  déjà sur Plex sont vues. Elle le devient quand les saisons voulues sont vues.
+- **« Sur Plex » par erreur** : quand Plex annonce une série sans dire quelle
+  saison est arrivée, le serveur vérifie sur Plex les saisons complètes au lieu
+  de les croire toutes là. Serveur uniquement.
+
 ## [0.35.0] - 2026-12-16
 
 ### Ajouté

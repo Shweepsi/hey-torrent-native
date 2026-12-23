@@ -313,8 +313,10 @@ export async function importSeen(
   tmdbId: number,
   viewedAt: number,
   now: number,
-): Promise<void> {
-  const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
+): Promise<boolean> {
+  const body = await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now);
+  const tmdb = readTmdbTitle(body, mediaType);
+  if (mediaType === "tv" && !(await wantedSeasonsSeen(env, userId, tmdbId, airedEpisodes(JSON.parse(body) as Record<string, unknown>)))) return false;
   const scopeBefore = mediaType === "tv" ? await seriesScope(env, tmdbId) : null;
   await env.DB.batch([
     env.DB.prepare(
@@ -330,6 +332,31 @@ export async function importSeen(
     orphanRequestsDelete(env, mediaType, tmdbId),
   ]);
   if (mediaType === "tv") await researchIfScopeChanged(env, tmdbId, scopeBefore);
+  return true;
+}
+
+/**
+ * Vrai si la personne a lu sur Plex tous les épisodes déjà diffusés de chaque
+ * saison qu'elle veut encore voir : une saison 2 demandée n'est pas « vue »
+ * parce que la saison 1, seule sur Plex, l'est. Vrai aussi sans saison voulue
+ * (série absente de la watchlist, ou entrée sans saisons).
+ */
+async function wantedSeasonsSeen(env: Env, userId: string, tmdbId: number, aired: AiredEpisodes): Promise<boolean> {
+  const entry = await env.DB.prepare(
+    `SELECT seasons FROM watchlist_items
+     WHERE user_id = ? AND media_type = 'tv' AND tmdb_id = ? AND deleted_at IS NULL AND watched_at IS NULL`,
+  )
+    .bind(userId, tmdbId)
+    .first<{ seasons: string | null }>();
+  const wanted = seasonsOf(entry?.seasons ?? null);
+  if (wanted === null) return true;
+  const { results } = await env.DB.prepare("SELECT episode_key FROM plex_episode_views WHERE user_id = ? AND tmdb_id = ?")
+    .bind(userId, tmdbId)
+    .all<{ episode_key: string }>();
+  return wanted.every((season) => {
+    const count = aired.get(season) ?? 0;
+    return count > 0 && results.filter((row) => row.episode_key.startsWith(`s${season}e`)).length >= count;
+  });
 }
 
 /** Crée la demande du titre s'il n'y en a pas (sinon rafraîchit son titre, son affiche et son année). */

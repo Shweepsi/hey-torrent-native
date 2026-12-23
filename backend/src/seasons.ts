@@ -52,28 +52,23 @@ export async function airedEpisodesOf(env: Env, fetcher: FetchLike, tmdbId: numb
 
 /** Ce que les webhooks ont vu arriver d'une série. */
 interface Arrived {
-  /** La série entière a été annoncée d'un coup. */
-  whole: boolean;
   /** Saisons annoncées en entier. */
   seasons: Set<number>;
   /** Épisodes vus, par saison. */
   episodes: Map<number, Set<number>>;
 }
 
-const EVENT = /^tv:[0-9]+(?::s([0-9]+)(?:e([0-9]+))?)?$/;
+/** `tv:<id>` seul (ancienne annonce de la série, sans saison) ne dit rien des saisons : ignoré. */
+const EVENT = /^tv:[0-9]+:s([0-9]+)(?:e([0-9]+))?$/;
 
 async function arrivedOf(env: Env, tmdbId: number): Promise<Arrived> {
   const { results } = await env.DB.prepare("SELECT event_key FROM notified WHERE media_type = 'tv' AND tmdb_id = ?")
     .bind(tmdbId)
     .all<{ event_key: string }>();
-  const arrived: Arrived = { whole: false, seasons: new Set(), episodes: new Map() };
+  const arrived: Arrived = { seasons: new Set(), episodes: new Map() };
   for (const { event_key: key } of results) {
     const match = EVENT.exec(key);
     if (!match) continue;
-    if (match[1] === undefined) {
-      arrived.whole = true;
-      continue;
-    }
     const season = Number(match[1]);
     if (match[2] === undefined) {
       arrived.seasons.add(season);
@@ -98,7 +93,6 @@ export async function missingSeasons(
   aired: AiredEpisodes,
 ): Promise<number[]> {
   const arrived = await arrivedOf(env, tmdbId);
-  if (arrived.whole) return [];
   const seasons =
     wanted ??
     [...aired.entries()].filter(([season, count]) => season > 0 && count > 0).map(([season]) => season);
