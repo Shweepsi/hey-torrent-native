@@ -18,7 +18,7 @@ import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
+export const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 const UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const TRACKS = new Set(["internal", "alpha", "beta", "production"]);
@@ -68,7 +68,7 @@ async function googleMessage(response) {
   }
 }
 
-async function expectOk(response, step) {
+export async function expectOk(response, step) {
   if (response.ok) return response.status === 204 ? {} : response.json();
   const message = await googleMessage(response);
   if (/draft app/i.test(message)) throw new DraftOnly(message);

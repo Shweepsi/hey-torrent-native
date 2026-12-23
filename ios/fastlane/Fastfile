@@ -1,4 +1,4 @@
-# Fastfile de HeyWatchlist (iPhone) : envoi TestFlight, signature. Les tests
+# Fastfile de HeyWatchlist (iPhone) : envoi TestFlight, publication, signature. Les tests
 # sur simulateur passent par xcodebuild directement (.github/scripts/ios-tests.sh).
 #
 # Lancé uniquement par la CI GitHub Actions (voir docs/CI.md) : le propriétaire
@@ -13,6 +13,7 @@
 #                                           dépôt privé des certificats (match)
 #   GITHUB_RUN_NUMBER, GITHUB_REPOSITORY_OWNER
 #                                           fournies par GitHub Actions
+#   APP_VERSION, STORE_DIR                  lane publish : version à publier, dossier store/
 #
 # Aucune de ces valeurs ne doit jamais être affichée dans le journal.
 
@@ -161,6 +162,62 @@ platform :ios do
       api_key: api_key,
       app_identifier: bundle_id,
       skip_waiting_for_build_processing: true
+    )
+  end
+
+  # Aucune compilation : le build est déjà sur TestFlight. Les notes de revue,
+  # les captures et la confidentialité restent celles d'App Store Connect (la
+  # confidentialité n'est pas accessible par l'API).
+  desc "Envoie en revue la version déjà sur TestFlight ; elle sort dès qu'Apple l'accepte. Option : verifier:true ne change rien"
+  lane :publish do |options|
+    version = required_env("APP_VERSION")
+    store = required_env("STORE_DIR")
+    notes_file = File.join(store, "nouveautes", "#{version}.txt")
+    UI.user_error!("Nouveautés absentes : store/nouveautes/#{version}.txt.") unless File.exist?(notes_file)
+    notes = File.read(notes_file, encoding: "UTF-8").strip
+    description = File.read(File.join(store, "description.txt"), encoding: "UTF-8").strip
+
+    api_key = asc_api_key
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    platform = Spaceship::ConnectAPI::Platform::IOS
+    app = Spaceship::ConnectAPI::App.find(ios_bundle_id)
+    UI.user_error!("App introuvable dans App Store Connect.") if app.nil?
+
+    live = app.get_live_app_store_version(platform: platform)
+    UI.important("App Store : version en ligne #{live ? live.version_string : 'aucune'}.")
+    if live && live.version_string == version
+      UI.success("La #{version} est déjà en ligne : rien à faire.")
+      next
+    end
+    if app.get_in_progress_review_submission(platform: platform)
+      UI.user_error!("Une version est déjà en revue chez Apple : attendre sa réponse.")
+    end
+
+    build = Spaceship::ConnectAPI::Build.all(
+      app_id: app.id, version: version, platform: platform, processing_states: "VALID", sort: "-uploadedDate"
+    ).first
+    UI.user_error!("Aucun build #{version} prêt sur TestFlight.") if build.nil?
+    UI.important("App Store : build choisi #{version} (#{build.version}).")
+    if options[:verifier].to_s == "true"
+      UI.success("Contrôle réussi : rien n'a été envoyé.")
+      next
+    end
+
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: ios_bundle_id,
+      platform: "ios",
+      app_version: version,
+      build_number: build.version,
+      release_notes: { "fr-FR" => notes },
+      description: { "fr-FR" => description },
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: true,
+      # Ce contrôle, en cas de doute, renonce à l'envoi sans faire échouer la CI.
+      run_precheck_before_submit: false,
+      force: true
     )
   end
 

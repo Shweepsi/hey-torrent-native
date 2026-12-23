@@ -30,7 +30,7 @@ on:
       - .github/actions/setup-android/**
       - .github/actions/setup-rust/**
       - .github/scripts/check-secrets.sh
-      - .github/scripts/play-upload*.mjs
+      - .github/scripts/play-*.mjs
   push:
     branches: [main]
     tags: ["v*"]
@@ -48,7 +48,7 @@ on:
       - .github/actions/setup-android/**
       - .github/actions/setup-rust/**
       - .github/scripts/check-secrets.sh
-      - .github/scripts/play-upload*.mjs
+      - .github/scripts/play-*.mjs
   workflow_dispatch:
     inputs:
       release:
@@ -95,8 +95,8 @@ jobs:
 
       - uses: ./.github/actions/setup-android
 
-      - name: Tests du script d'envoi Google Play
-        run: node --test .github/scripts/play-upload.test.mjs
+      - name: Tests des scripts Google Play
+        run: node --test .github/scripts/play-*.test.mjs
 
       - name: Tests des deux éditions et APK admin de debug
         working-directory: android
