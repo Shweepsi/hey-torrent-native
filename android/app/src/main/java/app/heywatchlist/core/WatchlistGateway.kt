@@ -6,6 +6,21 @@ import app.heywatchlist.R
 /** État d'une demande, partagé par toutes les personnes qui l'attendent. */
 enum class RequestState { Requested, InProgress, Available, Refused }
 
+/** Où en est chaque saison voulue d'une série, quand elles n'en sont pas toutes au même point. */
+data class SeasonProgress(
+    val onPlex: List<Int> = emptyList(),
+    /** Parmi [onPlex] : déjà vues par cette personne. */
+    val seen: List<Int> = emptyList(),
+    /** Envoyées, pas encore sur Plex. */
+    val downloading: List<Int> = emptyList(),
+    /** Sorties en entier, pas encore envoyées. */
+    val waiting: List<Int> = emptyList(),
+    /** Diffusion pas finie. */
+    val airing: List<Int> = emptyList(),
+    /** Aucun épisode diffusé. */
+    val announced: List<Int> = emptyList(),
+)
+
 /**
  * Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
  * Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
@@ -28,6 +43,8 @@ data class WatchlistEntry(
     val pending: Boolean,
     /** Compte libre : marqué « Vu » à cette date (secondes Unix) ; `null` : à voir. */
     val watchedAt: Long? = null,
+    /** Série demandée : détail par saison ; `null` : l'état suffit. */
+    val seasonProgress: SeasonProgress? = null,
 ) {
     val key: String get() = "${kind.name}-$id"
 
@@ -87,7 +104,7 @@ interface WatchlistGateway {
     suspend fun refresh(): WatchlistSnapshot
 
     /**
-     * Les trois changements suivants s'écrivent dans la copie locale et rendent
+     * Les changements suivants s'écrivent dans la copie locale et rendent
      * la liste aussitôt (sans réseau) ; [refresh] les envoie.
      *
      * [seasons] : `null` pour un film ou une série entière.
@@ -98,4 +115,7 @@ interface WatchlistGateway {
 
     /** Compte libre : marque le titre « Vu » (ajouté s'il n'y était pas), ou le remet à voir. */
     suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot
+
+    /** Marque vues les saisons de cette série qui sont sur Plex ; la suite reste demandée. */
+    suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot
 }

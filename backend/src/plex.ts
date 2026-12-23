@@ -15,7 +15,7 @@ import { processArrival, type ArrivalOutcome } from "./availability";
 import type { Env } from "./env";
 import { ApiError } from "./http";
 import type { PushSender } from "./push";
-import { airedEpisodesOf } from "./seasons";
+import { airedEpisodesOf, unfinishedSeries } from "./seasons";
 import { plexTmdbId } from "./webhooks";
 import type { MediaType } from "./watchlist";
 
@@ -425,6 +425,8 @@ export async function syncPlex(
   const { results: open } = await env.DB.prepare(
     "SELECT media_type, tmdb_id FROM requests WHERE status IN ('requested', 'in_progress')",
   ).all<{ media_type: MediaType; tmdb_id: number }>();
+  // Séries « disponibles » dont la saison vient de finir : peut-être déjà complètes sur Plex.
+  for (const { tmdb_id } of await unfinishedSeries(env, fetcher, now)) open.push({ media_type: "tv", tmdb_id });
   const wanted = new Set(open.map((r) => `${r.media_type}:${r.tmdb_id}`));
   for (const item of items) {
     if (!wanted.has(`${item.mediaType}:${item.tmdbId}`)) continue;

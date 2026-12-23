@@ -6,7 +6,7 @@
 import type { FetchLike } from "./apple";
 import type { Env } from "./env";
 import type { PushMessage, PushSender, Platform } from "./push";
-import { airedEpisodesOf, missingSeasons, wantedSeasons } from "./seasons";
+import { airedEpisodesOf, airedSoFar, missingSeasons, wantedSeasons } from "./seasons";
 import type { MediaType, RequestStatus } from "./watchlist";
 
 /** Fenêtre pendant laquelle les arrivées d'une même saison ne font qu'une push. */
@@ -129,6 +129,28 @@ async function markAvailable(
 }
 
 /**
+ * Saison annoncée : note combien d'épisodes étaient diffusés si la diffusion
+ * continue. Rend vrai quand une saison notée ainsi est maintenant complète :
+ * c'est une nouvelle arrivée.
+ */
+async function noteAiredSoFar(env: Env, fetcher: FetchLike, arrival: Arrival, key: string, now: number): Promise<boolean> {
+  if (arrival.mediaType !== "tv" || arrival.season === undefined || arrival.episode !== undefined) return false;
+  const soFar = await airedSoFar(env, fetcher, arrival.tmdbId, arrival.season, now);
+  if (soFar === undefined) return false;
+  if (soFar !== null) {
+    // Une annonce toute neuve, ou déjà notée : une saison finie ne redevient pas incomplète.
+    await env.DB.prepare("UPDATE notified SET episodes = ?1 WHERE event_key = ?2 AND (episodes IS NOT NULL OR created_at = ?3)")
+      .bind(soFar, key, now)
+      .run();
+    return false;
+  }
+  const result = await env.DB.prepare("UPDATE notified SET episodes = NULL, created_at = ?1 WHERE event_key = ?2 AND episodes IS NOT NULL")
+    .bind(now, key)
+    .run();
+  return result.meta.changes === 1;
+}
+
+/**
  * `origin` : `"hook"` pour une arrivée annoncée par un webhook, `"library"`
  * pour un titre lu dans la bibliothèque Plex. Une arrivée déjà notée ne
  * prévient personne une seconde fois, mais l'état de la demande est quand
@@ -154,7 +176,8 @@ export async function processArrival(
       "INSERT OR IGNORE INTO notified (event_key, media_type, tmdb_id, season, created_at) VALUES (?, ?, ?, ?, ?)",
     ).bind(key, arrival.mediaType, arrival.tmdbId, seasonOf(arrival), now),
   ]);
-  const duplicate = !inserted || inserted.meta.changes !== 1;
+  const completed = await noteAiredSoFar(env, fetcher, arrival, key, now);
+  const duplicate = (!inserted || inserted.meta.changes !== 1) && !completed;
 
   const request = await env.DB.prepare("SELECT id, title, status, reopened_at FROM requests WHERE media_type = ? AND tmdb_id = ?")
     .bind(arrival.mediaType, arrival.tmdbId)

@@ -141,6 +141,17 @@ lancés avec les captures d'écran de la CI Android.
   saison sur iPhone (20 − 12 = 8) et, dans le Suivi admin, l'affiche de la
   première et de la dernière ligne d'un groupe (22 − 10 = 12 du côté du coin).
   Les pastilles et capsules ne suivent pas cette règle.
+- **États d'une demande (v0.36.0)**, simplifiés à la demande du propriétaire :
+  une pastille, sans phrase ni détail. « Demandé », « Bientôt sur Plex »
+  (ambre), « Sur Plex » (vert), « Refusé ». Série envoyée en partie : la
+  pastille nomme la saison (« Saison 1 bientôt sur Plex »). Dès qu'une saison
+  se regarde, deux pastilles l'une sous l'autre, jamais plus : « Saisons 1, 2
+  sur Plex » (vert), puis la suite, « Saison 3 demandée » (bleu) ou « Saison 3
+  bientôt sur Plex » (ambre). La première ne cite que les saisons pas encore
+  vues ; toutes vues, elle le dit : « Saisons 1, 2 vues » (vert, œil).
+  L'espace admin, où « Vu » n'apparaît pas, a les mêmes mots, plus « À vérifier » (rouge)
+  quand un envoi a un problème ; la raison et le détail par saison ne sont que
+  dans la fiche de la demande.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

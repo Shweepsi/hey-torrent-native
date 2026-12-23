@@ -18,6 +18,34 @@ struct TitleTextTests {
         #expect(!WatchlistEntry.sample(1, state: nil).requestPending)
     }
 
+    /// Ce qui se regarde d'abord, puis la suite : deux pastilles au plus.
+    @Test func aPartlyAvailableSeriesSaysWhatCanBeWatched() {
+        func symbols(_ state: RequestState, _ states: SeasonStates?) -> [String] {
+            WatchlistEntry.sample(1, kind: .series, state: state, seasonStates: states).pills.map(\.symbol)
+        }
+        #expect(symbols(.inProgress, nil) == ["arrow.down"])
+        #expect(symbols(.inProgress, SeasonStates(downloading: [1], airing: [2])) == ["arrow.down"])
+        #expect(symbols(.inProgress, SeasonStates(onPlex: [1], airing: [2])) == ["play.fill", "clock"])
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], waiting: [3])) == ["play.fill", "clock"])
+        #expect(symbols(.inProgress, SeasonStates(onPlex: [1], downloading: [2], announced: [3])) == ["play.fill", "arrow.down"])
+        #expect(symbols(.requested, SeasonStates(airing: [2])) == ["clock"])
+        // Ce qui est vu s'efface devant ce qui reste à voir ; tout est vu : elle le dit.
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], seen: [1], waiting: [3])) == ["play.fill", "clock"])
+        #expect(symbols(.requested, SeasonStates(onPlex: [1, 2], seen: [1, 2], waiting: [3])) == ["eye.fill", "clock"])
+        #expect(symbols(.available, SeasonStates(onPlex: [1, 2, 3], seen: [1, 2])) == ["play.fill"])
+    }
+
+    /// « Vu » ne vaut que pour les saisons sur Plex tant que la suite est attendue.
+    @Test func onlySeasonsLeftToSeeKeepTheRequest() {
+        func toSee(_ state: RequestState, _ states: SeasonStates) -> Bool {
+            WatchlistEntry.sample(1, kind: .series, state: state, seasonStates: states).hasSeasonsToSee
+        }
+        #expect(toSee(.requested, SeasonStates(onPlex: [1, 2], waiting: [3])))
+        #expect(!toSee(.requested, SeasonStates(onPlex: [1, 2], seen: [1, 2], waiting: [3])))
+        #expect(!toSee(.available, SeasonStates(onPlex: [1, 2, 3], seen: [1, 2])))
+        #expect(!toSee(.requested, SeasonStates(announced: [3])))
+    }
+
     @Test func aTitleNobodyVotedForHasNoRating() {
         let unrated = Title(
             ref: TitleRef(kind: .movie, id: 1), name: "Nouveau", year: nil, overview: "",

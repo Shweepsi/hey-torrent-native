@@ -10,7 +10,8 @@ extension WatchlistEntry {
         seasons: [Int]? = nil,
         pending: Bool = false,
         refusalReason: String? = nil,
-        watchedAt: Date? = nil
+        watchedAt: Date? = nil,
+        seasonStates: SeasonStates? = nil
     ) -> WatchlistEntry {
         WatchlistEntry(
             ref: TitleRef(kind: kind, id: id),
@@ -22,7 +23,8 @@ extension WatchlistEntry {
             state: state,
             refusalReason: refusalReason,
             pending: pending,
-            watchedAt: watchedAt
+            watchedAt: watchedAt,
+            seasonStates: seasonStates
         )
     }
 }
@@ -98,6 +100,15 @@ actor FakeWatchlistClient: WatchlistClient {
         entry.watchedAt = watched ? Date(timeIntervalSince1970: 1_800_000_100) : nil
         entry.pending = true
         stored.append(entry)
+        return sync()
+    }
+
+    func markSeasonsSeen(_ ref: TitleRef) async throws -> WatchlistSync {
+        calls.append("seen \(ref.id)")
+        try failIfAsked()
+        for index in stored.indices where stored[index].ref == ref {
+            stored[index].seasonStates?.seen = stored[index].seasonStates?.onPlex ?? []
+        }
         return sync()
     }
 }

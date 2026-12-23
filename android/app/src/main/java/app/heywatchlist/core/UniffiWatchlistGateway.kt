@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uniffi.heywatchlist_core.InternalException
 import uniffi.heywatchlist_core.RequestStatus
+import uniffi.heywatchlist_core.SeasonProgress as CoreSeasonProgress
 import uniffi.heywatchlist_core.Watchlist
 import uniffi.heywatchlist_core.WatchlistException
 import uniffi.heywatchlist_core.WatchlistItem
@@ -47,6 +48,10 @@ class UniffiWatchlistGateway(
         core.setWatched(title.toCore(), watched).toSnapshot()
     }
 
+    override suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot = call { core ->
+        core.markSeasonsSeen(id.coerceAtLeast(0L).toULong()).toSnapshot()
+    }
+
     private suspend fun <T> call(block: suspend (Watchlist) -> T): T = withContext(dispatcher) {
         try {
             block(watchlist())
@@ -73,6 +78,15 @@ internal fun RequestStatus.toState(): RequestState = when (this) {
     RequestStatus.REFUSED -> RequestState.Refused
 }
 
+internal fun CoreSeasonProgress.toProgress() = SeasonProgress(
+    onPlex = onPlex.map { it.toInt() },
+    seen = seen.map { it.toInt() },
+    downloading = downloading.map { it.toInt() },
+    waiting = waiting.map { it.toInt() },
+    airing = airing.map { it.toInt() },
+    announced = announced.map { it.toInt() },
+)
+
 internal fun WatchlistItem.toEntry() = WatchlistEntry(
     kind = mediaType.toKind(),
     id = tmdbId.toLong(),
@@ -85,6 +99,7 @@ internal fun WatchlistItem.toEntry() = WatchlistEntry(
     refusalReason = refusalReason,
     pending = pending,
     watchedAt = watchedAt,
+    seasonProgress = seasonProgress?.toProgress(),
 )
 
 internal fun CoreWatchlistSnapshot.toSnapshot() = WatchlistSnapshot(

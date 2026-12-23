@@ -5,6 +5,39 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.36.0] - 2026-12-23
+
+### Ajouté
+
+- **États plus simples** : « En cours de téléchargement » devient « Bientôt sur
+  Plex ». Pour une série envoyée en partie, la pastille nomme la saison
+  (« Saison 1 bientôt sur Plex »). Quand des saisons sont déjà là, une
+  seconde pastille dit la suite (« Saisons 1, 2 sur Plex », « Saison 3
+  demandée »). L'espace admin
+  dit la même chose, plus « À vérifier » quand un envoi a un problème.
+- Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
+  attendent davantage.
+- **Saisons et « Vu » reliés** : la première pastille dit ce qu'il reste à
+  regarder (« Saison 2 sur Plex »), ou « Saisons 1, 2 vues ». « Vu » sur une
+  série dont la suite est attendue ne marque que les saisons sur Plex : la
+  suite reste demandée. « Watchlist » sur une série vue qui a d'autres saisons
+  ouvre leur choix, et les saisons déjà vues le restent.
+- **Suivi des envois** : le serveur relit chaque heure dans qBittorrent les
+  téléchargements des demandes en cours. Bloqué depuis 24 h, supprimé, ou fini
+  depuis 12 h sans arriver sur Plex : l'administrateur est prévenu une fois.
+
+### Corrigé
+
+- **Envoi depuis le téléphone** : le serveur lit les saisons dans le nom de la
+  release et continue de chercher celles qui manquent. Avant, il considérait
+  toute la demande comme servie.
+- **Recherche automatique d'une série** : seules les saisons sorties et
+  absentes de Plex sont cherchées ; une saison à venir ne bloque plus les
+  autres.
+- **Saison arrivée avant la fin de sa diffusion** : à la fin de la saison, si
+  des épisodes manquent sur Plex, la demande repart en recherche. Avant, elle
+  restait « Disponible » pour toujours.
+
 ## [0.35.3] - 2026-12-23
 
 ### Modifié

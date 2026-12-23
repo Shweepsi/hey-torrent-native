@@ -34,6 +34,16 @@ extension WatchlistEntry {
     /// d'où une confirmation avant de le marquer.
     var requestPending: Bool { state == .requested || state == .inProgress }
 
+    /// Des saisons se regardent et la suite est attendue : « Vu » ne vaut que
+    /// pour elles, la demande reste.
+    var hasSeasonsToSee: Bool { requestPending && !pending && seasonStates?.toSee.isEmpty == false }
+
+    /// La fiche a une saison que cette série n'a pas dans la watchlist.
+    func lacksSeason(of choices: [SeasonEntry]) -> Bool {
+        guard let seasons else { return false }
+        return choices.contains { !seasons.contains($0.number) }
+    }
+
     /// Icône de l'état, comme Android.
     var stateSymbol: String {
         if pending { return "clock" }
@@ -46,11 +56,26 @@ extension WatchlistEntry {
         }
     }
 
+    /// Les pastilles de l'état : une, ou deux pour une série arrivée en partie.
+    /// Vide sans demande (compte libre).
+    var pills: [StatePillContent] {
+        guard let stateText else { return [] }
+        let detailed = !pending && state != .refused ? seasonStates?.pills ?? [] : []
+        return detailed.isEmpty ? [StatePillContent(text: stateText, symbol: stateSymbol, tint: stateColor)] : detailed
+    }
+
     /// « Saison 2 », « Saisons 1, 3 et épisodes spéciaux » ; `nil` pour un film,
     /// ou une série pas encore figée par le serveur.
     var seasonsText: Text? {
         guard ref.kind == .series else { return nil }
-        guard let seasons else { return nil }
+        return seasons?.seasonsText
+    }
+}
+
+private extension [Int] {
+    /// Ces saisons, nommées : « Saison 2 », « Épisodes spéciaux ».
+    var seasonsText: Text {
+        let seasons = self
         let numbered = seasons.filter { $0 > 0 }
         let list = numbered.map(String.init).joined(separator: ", ")
         if numbered.isEmpty { return Text("watchlist.specials") }
@@ -64,15 +89,75 @@ extension WatchlistEntry {
     }
 }
 
-/// Pastille de l'état d'une demande (comme `StatePill` d'Android) : icône,
-/// texte et teinte. Fond uni, pas de verre : elle se répète dans une liste.
-/// Rien pour une entrée sans demande (compte libre).
+/// Une pastille : texte, icône, teinte.
+struct StatePillContent {
+    let text: Text
+    let symbol: String
+    let tint: Color
+}
+
+extension SeasonStates {
+    /// Saisons sur Plex pas encore vues.
+    var toSee: [Int] { onPlex.filter { !seen.contains($0) } }
+
+    /// Deux pastilles au plus, comme Android (`progressPills`) : ce qu'il reste
+    /// à regarder (tout est vu : elle le dit), puis la suite, envoyée ou seulement demandée. Vide :
+    /// l'état de la demande suffit.
+    var pills: [StatePillContent] {
+        var pills: [StatePillContent] = []
+        if !toSee.isEmpty {
+            pills.append(StatePillContent(text: Text("watchlist.seasons.onPlex \(toSee.seasonsText)"), symbol: "play.fill", tint: HeyTheme.success))
+        } else if !onPlex.isEmpty {
+            pills.append(StatePillContent(text: onPlex.seenText, symbol: "eye.fill", tint: HeyTheme.success))
+        }
+        let requested = (waiting + airing + announced).sorted()
+        if !downloading.isEmpty {
+            pills.append(StatePillContent(text: Text("watchlist.seasons.soon \(downloading.seasonsText)"), symbol: "arrow.down", tint: HeyTheme.warning))
+        } else if !pills.isEmpty, !requested.isEmpty {
+            pills.append(StatePillContent(text: requested.requestedText, symbol: "clock", tint: HeyTheme.primary))
+        }
+        return pills
+    }
+}
+
+private extension [Int] {
+    /// « Saisons 1, 2 vues ».
+    var seenText: Text {
+        let numbered = filter { $0 > 0 }
+        let list = numbered.map(String.init).joined(separator: ", ")
+        switch numbered.count {
+        case 0: return Text("watchlist.specials.seen")
+        case 1: return Text("watchlist.season.one.seen \(list)")
+        default: return Text("watchlist.seasons.many.seen \(list)")
+        }
+    }
+
+    /// « Saison 3 demandée ».
+    var requestedText: Text {
+        let numbered = filter { $0 > 0 }
+        let list = numbered.map(String.init).joined(separator: ", ")
+        switch numbered.count {
+        case 0: return Text("watchlist.specials.requested")
+        case 1: return Text("watchlist.season.one.requested \(list)")
+        default: return Text("watchlist.seasons.many.requested \(list)")
+        }
+    }
+}
+
+/// Pastilles de l'état d'une demande, l'une sous l'autre (comme `StatePill`
+/// d'Android) : icône, texte et teinte. Fond uni, pas de verre : elles se
+/// répètent dans une liste. Rien pour une entrée sans demande (compte libre).
 struct StatePill: View {
     let entry: WatchlistEntry
 
     var body: some View {
-        if let text = entry.stateText {
-            StateBadge(text: text, symbol: entry.stateSymbol, tint: entry.stateColor)
+        let pills = entry.pills
+        if !pills.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(pills.indices, id: \.self) { index in
+                    StateBadge(text: pills[index].text, symbol: pills[index].symbol, tint: pills[index].tint)
+                }
+            }
         }
     }
 }

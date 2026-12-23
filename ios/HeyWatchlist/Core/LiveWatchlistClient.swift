@@ -82,6 +82,10 @@ actor LiveWatchlistClient: WatchlistClient {
         let summary = TitleSummary(title: title)
         return try await call { try await WatchlistSync(core: $0.setWatched(title: summary, watched: watched)) }
     }
+
+    func markSeasonsSeen(_ ref: TitleRef) async throws -> WatchlistSync {
+        try await call { try await WatchlistSync(core: $0.markSeasonsSeen(tmdbId: UInt64(clamping: ref.id))) }
+    }
 }
 
 // MARK: Traduction entre le cœur et le domaine
@@ -118,6 +122,19 @@ extension RequestState {
     }
 }
 
+extension SeasonStates {
+    init(core: SeasonProgress) {
+        self.init(
+            onPlex: core.onPlex.map { Int($0) },
+            seen: core.seen.map { Int($0) },
+            downloading: core.downloading.map { Int($0) },
+            waiting: core.waiting.map { Int($0) },
+            airing: core.airing.map { Int($0) },
+            announced: core.announced.map { Int($0) }
+        )
+    }
+}
+
 extension WatchlistEntry {
     init(core: WatchlistItem) {
         self.init(
@@ -130,7 +147,8 @@ extension WatchlistEntry {
             state: core.status.map(RequestState.init(core:)),
             refusalReason: core.refusalReason,
             pending: core.pending,
-            watchedAt: core.watchedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            watchedAt: core.watchedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            seasonStates: core.seasonProgress.map(SeasonStates.init(core:))
         )
     }
 }

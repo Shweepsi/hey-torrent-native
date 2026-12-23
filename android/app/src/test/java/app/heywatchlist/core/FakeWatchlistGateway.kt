@@ -70,6 +70,16 @@ class FakeWatchlistGateway : WatchlistGateway {
         stored.add(entry.copy(watchedAt = if (watched) 1_800_000_100L else null, pending = true))
         return snapshot()
     }
+
+    override suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot {
+        calls += "seen Tv-$id"
+        failIfAsked()
+        stored.replaceAll { entry ->
+            val progress = entry.seasonProgress
+            if (entry.kind != MediaKind.Tv || entry.id != id || progress == null) entry else entry.copy(seasonProgress = progress.copy(seen = progress.onPlex))
+        }
+        return snapshot()
+    }
 }
 
 fun entryOf(

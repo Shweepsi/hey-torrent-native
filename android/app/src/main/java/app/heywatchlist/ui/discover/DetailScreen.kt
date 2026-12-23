@@ -157,6 +157,7 @@ fun DetailScreen(
         onAddToWatchlist = { seasons -> watchlist.add(state.preview, seasons) },
         onRemoveFromWatchlist = { watchlist.remove(state.preview.kind, state.preview.id) },
         onSetWatched = { watched -> watchlist.setWatched(state.preview, watched) },
+        onMarkSeasonsSeen = { watchlist.markSeasonsSeen(state.preview.id) },
     )
 }
 
@@ -172,6 +173,7 @@ internal fun DetailContent(
     onAddToWatchlist: (seasons: List<Int>?) -> Unit,
     onRemoveFromWatchlist: () -> Unit,
     onSetWatched: (watched: Boolean) -> Unit = {},
+    onMarkSeasonsSeen: () -> Unit = {},
 ) {
     // Fond opaque : pas de décor à flouter derrière, le verre devient une surface sans flou.
     CompositionLocalProvider(LocalHazeState provides null) {
@@ -200,6 +202,7 @@ internal fun DetailContent(
                     onAddToWatchlist = onAddToWatchlist,
                     onRemoveFromWatchlist = onRemoveFromWatchlist,
                     onSetWatched = onSetWatched,
+                    onMarkSeasonsSeen = onMarkSeasonsSeen,
                 )
                 // Le verre n'apparaît qu'une fois le fond du titre passé sous la barre.
                 val revealed = {
@@ -271,6 +274,7 @@ private fun DetailList(
     onAddToWatchlist: (seasons: List<Int>?) -> Unit,
     onRemoveFromWatchlist: () -> Unit,
     onSetWatched: (watched: Boolean) -> Unit,
+    onMarkSeasonsSeen: () -> Unit,
 ) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
@@ -306,6 +310,7 @@ private fun DetailList(
                 onRemove = onRemoveFromWatchlist,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
                 onSetWatched = onSetWatched,
+                onMarkSeasonsSeen = onMarkSeasonsSeen,
             )
         }
         when (state) {

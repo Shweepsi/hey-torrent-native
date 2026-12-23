@@ -20,6 +20,8 @@ class SessionAwareWatchlistGateway(
     override suspend fun setWatched(title: Title, watched: Boolean): WatchlistSnapshot =
         watched { delegate.setWatched(title, watched) }
 
+    override suspend fun markSeasonsSeen(id: Long): WatchlistSnapshot = watched { delegate.markSeasonsSeen(id) }
+
     private suspend fun <T> watched(operation: suspend () -> T): T = try {
         operation()
     } catch (error: WatchlistFailureException) {

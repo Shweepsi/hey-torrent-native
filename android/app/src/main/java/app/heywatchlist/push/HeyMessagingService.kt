@@ -62,6 +62,7 @@ class HeyMessagingService : FirebaseMessagingService() {
             "push_streaming" -> R.string.push_streaming
             "push_new_season" -> R.string.push_new_season
             "push_requests_stale" -> R.string.push_requests_stale
+            "push_downloads_stuck" -> R.string.push_downloads_stuck
             "push_service_plex_down" -> R.string.push_service_plex_down
             "push_service_sources_down" -> R.string.push_service_sources_down
             "push_service_assistant_down" -> R.string.push_service_assistant_down

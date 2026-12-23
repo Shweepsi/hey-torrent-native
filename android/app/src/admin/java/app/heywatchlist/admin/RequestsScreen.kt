@@ -113,7 +113,7 @@ private fun RequestRow(request: AdminRequest, onClick: () -> Unit) {
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RequestStatusPill(request.status)
+                    RequestStatusPill(request)
                     AutoSearchHint(request)
                 }
             }
@@ -154,7 +154,7 @@ private fun FollowerAvatars(request: AdminRequest) {
     }
 }
 
-/** « Film · 2001 » ou « Série · 2008 · saisons 1, 2 ». */
+/** « Film · 2001 », « Série · 2008 · saisons 1, 2 ». */
 @Composable
 fun requestSubtitle(request: AdminRequest): String {
     val parts = mutableListOf(

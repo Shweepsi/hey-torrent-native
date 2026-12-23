@@ -18,10 +18,13 @@ import { DEMO_USER_ID } from "./demo";
 import { forgetHistory, linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
 import { testPlex } from "./plex";
 import { decryptText, encryptText } from "./crypto";
+import type { DownloadState } from "./downloads";
 import type { Env } from "./env";
 import { ApiError, json, noContent, optionalString, readJson, requiredString } from "./http";
 import type { PushSender } from "./push";
 import { attachWatchlist, detachWatchlist } from "./watchlist";
+import { TITLE_SEPARATOR, releaseSeasons } from "./releaseseasons";
+import { arrivedShows, seasonProgress, sentSeasons, wantedSeasons, type SeasonProgress } from "./seasons";
 import { authenticate } from "./sessions";
 import type { MediaType, RequestStatus } from "./watchlist";
 
@@ -72,6 +75,13 @@ interface RequestRow {
   candidate_found_at: number | null;
   /** Dernière recherche automatique ; `null` : pas encore cherchée. */
   auto_checked_at: number | null;
+  /** Saisons parties dans qBittorrent (JSON) ; voir `sentSeasons`. */
+  sent_seasons: string | null;
+}
+
+interface DownloadRow extends RequestRow {
+  download_state: DownloadState | null;
+  download_alerted_at: number | null;
 }
 
 interface FollowerRow {
@@ -88,15 +98,23 @@ export interface AdminFollower {
   added_at: number;
 }
 
-export interface AdminRequest extends RequestRow {
+/** Téléchargement bloqué, supprimé avant la fin, ou fini sans arriver sur Plex. */
+export type RequestProblem = "stuck" | "gone" | "absent";
+
+export interface AdminRequest extends Omit<RequestRow, "sent_seasons"> {
   followers: AdminFollower[];
   /** Saisons à chercher : `null` si quelqu'un veut toute la série (ou un film). */
   seasons: number[] | null;
+  /** Série dont les saisons voulues n'en sont pas toutes au même point ; sinon `null`. */
+  season_progress: SeasonProgress | null;
+  /** Envoi à vérifier (l'administrateur en a été prévenu) ; `null` : tout va bien. */
+  problem: RequestProblem | null;
 }
 
 const REQUEST_COLUMNS = `id, media_type, tmdb_id, title, poster_path, year, status, refusal_reason,
   release_title, torrent_hash, created_at, updated_at, handled_at,
-  candidate_title, candidate_reason, candidate_found_at, auto_checked_at`;
+  candidate_title, candidate_reason, candidate_found_at, auto_checked_at, sent_seasons,
+  download_state, download_alerted_at`;
 
 function seasonsOf(raw: string | null): number[] | null {
   if (raw === null) return null;
@@ -121,8 +139,23 @@ function scope(row: RequestRow, followers: AdminFollower[]): number[] | null {
   return [...union].sort((a, b) => a - b);
 }
 
-/** Les demandes données, avec leurs suiveurs vivants (watchlists non retirées). */
-async function withFollowers(env: Env, rows: RequestRow[]): Promise<AdminRequest[]> {
+/** État des saisons d'une série, quand elles n'en sont pas toutes au même point que la demande. */
+async function progressOf(env: Env, fetcher: FetchLike, row: RequestRow, seasons: number[] | null, now: number): Promise<SeasonProgress | null> {
+  if (!seasons) return null;
+  const progress = await seasonProgress(env, fetcher, row.tmdb_id, row, seasons, now);
+  if (!progress) return null;
+  if (row.status === "in_progress") return progress.downloading.length < seasons.length ? progress : null;
+  // En attente : rien d'arrivé, ou tout (remise en attente à la main), « Demandé » suffit.
+  return progress.on_plex.length > 0 && progress.on_plex.length < seasons.length ? progress : null;
+}
+
+function problemOf(row: DownloadRow): RequestProblem | null {
+  if (row.status !== "in_progress" || row.download_alerted_at === null) return null;
+  return row.download_state === "stuck" || row.download_state === "gone" ? row.download_state : "absent";
+}
+
+/** Les demandes données, avec leurs suiveurs vivants (watchlists non retirées) et l'état de leurs saisons. */
+async function withFollowers(env: Env, fetcher: FetchLike, rows: DownloadRow[], now: number): Promise<AdminRequest[]> {
   if (rows.length === 0) return [];
   const followers = new Map<string, AdminFollower[]>();
   // Par paquets : D1 limite le nombre de paramètres d'une requête.
@@ -142,10 +175,17 @@ async function withFollowers(env: Env, rows: RequestRow[]): Promise<AdminRequest
       followers.set(follower.request_id, list);
     }
   }
-  return rows.map((row) => {
-    const list = followers.get(row.id) ?? [];
-    return { ...row, followers: list, seasons: scope(row, list) };
-  });
+  const waiting = rows.filter((row) => row.media_type === "tv" && row.status === "requested").map((row) => row.tmdb_id);
+  const arrived = await arrivedShows(env, waiting);
+  return Promise.all(
+    rows.map(async (row) => {
+      const detailed = row.media_type === "tv" && (row.status === "in_progress" || (row.status === "requested" && arrived.has(row.tmdb_id)));
+      const list = followers.get(row.id) ?? [];
+      const seasons = scope(row, list);
+      const { sent_seasons: _sent, download_state: _state, download_alerted_at: _alerted, ...shown } = row;
+      return { ...shown, followers: list, seasons, season_progress: detailed ? await progressOf(env, fetcher, row, seasons, now) : null, problem: problemOf(row) };
+    }),
+  );
 }
 
 /**
@@ -156,7 +196,7 @@ async function withFollowers(env: Env, rows: RequestRow[]): Promise<AdminRequest
  * release convenable a été trouvée, ou quand sa recherche n'a pas pu se faire
  * (Claude ou toutes les sources en échec).
  */
-async function listRequests(request: Request, env: Env, now: number): Promise<Response> {
+async function listRequests(request: Request, env: Env, now: number, _push: PushSender, fetcher: FetchLike): Promise<Response> {
   const admin = await requireAdmin(request, env, now);
   const filter = new URL(request.url).searchParams.get("status");
   let statement: D1PreparedStatement;
@@ -180,14 +220,14 @@ async function listRequests(request: Request, env: Env, now: number): Promise<Re
   } else {
     throw new ApiError("invalid_request");
   }
-  const rows = await statement.all<RequestRow>();
-  return json({ requests: await withFollowers(env, rows.results) });
+  const rows = await statement.all<DownloadRow>();
+  return json({ requests: await withFollowers(env, fetcher, rows.results, now) });
 }
 
-async function oneRequest(env: Env, id: string): Promise<AdminRequest> {
-  const row = await env.DB.prepare(`SELECT ${REQUEST_COLUMNS} FROM requests WHERE id = ?`).bind(id).first<RequestRow>();
+async function oneRequest(env: Env, fetcher: FetchLike, id: string, now: number): Promise<AdminRequest> {
+  const row = await env.DB.prepare(`SELECT ${REQUEST_COLUMNS} FROM requests WHERE id = ?`).bind(id).first<DownloadRow>();
   if (!row) throw new ApiError("not_found");
-  const [withList] = await withFollowers(env, [row]);
+  const [withList] = await withFollowers(env, fetcher, [row], now);
   if (!withList) throw new ApiError("internal");
   return withList;
 }
@@ -199,26 +239,48 @@ async function oneRequest(env: Env, id: string): Promise<AdminRequest> {
  */
 async function transition(
   env: Env,
+  fetcher: FetchLike,
   id: string,
   from: readonly RequestStatus[],
-  set: { status: RequestStatus; refusal_reason: string | null; release_title: string | null; torrent_hash: string | null },
+  set: { status: RequestStatus; refusal_reason: string | null; release_title: string | null; torrent_hash: string | null; sent_seasons: string | null },
   now: number,
 ): Promise<Response> {
   const result = await env.DB.prepare(
-    `UPDATE requests SET status = ?, refusal_reason = ?, release_title = ?, torrent_hash = ?, handled_at = ?, updated_at = ?
+    `UPDATE requests SET status = ?, refusal_reason = ?, release_title = ?, torrent_hash = ?, sent_seasons = ?, handled_at = ?, updated_at = ?,
+       download_state = NULL, download_progress = NULL, download_since = NULL, download_alerted_at = NULL
      WHERE id = ? AND status IN (${from.map(() => "?").join(", ")})`,
   )
-    .bind(set.status, set.refusal_reason, set.release_title, set.torrent_hash, now, now, id, ...from)
+    .bind(set.status, set.refusal_reason, set.release_title, set.torrent_hash, set.sent_seasons, now, now, id, ...from)
     .run();
   if (result.meta.changes !== 1) {
     const exists = await env.DB.prepare("SELECT 1 FROM requests WHERE id = ?").bind(id).first();
     throw new ApiError(exists ? "conflict" : "not_found");
   }
-  return json({ request: await oneRequest(env, id) });
+  return json({ request: await oneRequest(env, fetcher, id, now) });
+}
+
+/**
+ * Ce qui est parti, après l'envoi de `releaseTitle` : les saisons de son nom
+ * (toutes celles de la demande si le nom ne dit rien), en plus de celles déjà
+ * parties. Le nom s'ajoute aux précédents s'il ne les remplace pas.
+ */
+async function sentWith(env: Env, id: string, releaseTitle: string): Promise<{ release_title: string; sent_seasons: string | null }> {
+  const row = await env.DB.prepare("SELECT media_type, status, release_title, sent_seasons FROM requests WHERE id = ?")
+    .bind(id)
+    .first<Pick<RequestRow, "media_type" | "status" | "release_title" | "sent_seasons">>();
+  const wanted = row?.media_type === "tv" ? await wantedSeasons(env, id) : null;
+  if (!row || !wanted) return { release_title: releaseTitle, sent_seasons: null };
+  const before = sentSeasons(row, wanted);
+  const added = releaseSeasons(releaseTitle) ?? wanted;
+  const replaces = [...before].every((season) => added.includes(season));
+  return {
+    release_title: replaces || !row.release_title ? releaseTitle : `${row.release_title}${TITLE_SEPARATOR}${releaseTitle}`,
+    sent_seasons: JSON.stringify([...new Set([...before, ...added])].sort((a, b) => a - b)),
+  };
 }
 
 /** `POST …/start` `{release_title, torrent_hash?}` : envoyée à qBittorrent, donc « en cours ». */
-async function start(request: Request, env: Env, now: number, id: string): Promise<Response> {
+async function start(request: Request, env: Env, fetcher: FetchLike, now: number, id: string): Promise<Response> {
   await requireAdmin(request, env, now);
   const body = await readJson(request);
   const releaseTitle = requiredString(body, "release_title", MAX_RELEASE_TITLE);
@@ -228,22 +290,24 @@ async function start(request: Request, env: Env, now: number, id: string): Promi
   // première ne venait pas, par exemple).
   return transition(
     env,
+    fetcher,
     id,
     ["requested", "in_progress", "refused"],
-    { status: "in_progress", refusal_reason: null, release_title: releaseTitle, torrent_hash: hash ?? null },
+    { status: "in_progress", refusal_reason: null, torrent_hash: hash ?? null, ...(await sentWith(env, id, releaseTitle)) },
     now,
   );
 }
 
 /** `POST …/refuse` `{reason?}` : refusée, avec un motif court facultatif, montré aux suiveurs. */
-async function refuse(request: Request, env: Env, now: number, id: string): Promise<Response> {
+async function refuse(request: Request, env: Env, fetcher: FetchLike, now: number, id: string): Promise<Response> {
   await requireAdmin(request, env, now);
   const reason = optionalString(await readJson(request), "reason", MAX_REASON) ?? null;
   return transition(
     env,
+    fetcher,
     id,
     ["requested", "in_progress"],
-    { status: "refused", refusal_reason: reason, release_title: null, torrent_hash: null },
+    { status: "refused", refusal_reason: reason, release_title: null, torrent_hash: null, sent_seasons: null },
     now,
   );
 }
@@ -253,7 +317,7 @@ async function refuse(request: Request, env: Env, now: number, id: string): Prom
  * les webhooks n'ont pas vue). Personne n'est prévenu ; la release envoyée,
  * s'il y en a une, est gardée.
  */
-async function available(request: Request, env: Env, now: number, id: string): Promise<Response> {
+async function available(request: Request, env: Env, fetcher: FetchLike, now: number, id: string): Promise<Response> {
   await requireAdmin(request, env, now);
   const result = await env.DB.prepare(
     `UPDATE requests SET status = 'available', refusal_reason = NULL, reopened_at = NULL, handled_at = ?1, updated_at = ?1, available_at = ?1
@@ -265,7 +329,7 @@ async function available(request: Request, env: Env, now: number, id: string): P
     const exists = await env.DB.prepare("SELECT 1 FROM requests WHERE id = ?").bind(id).first();
     throw new ApiError(exists ? "conflict" : "not_found");
   }
-  return json({ request: await oneRequest(env, id) });
+  return json({ request: await oneRequest(env, fetcher, id, now) });
 }
 
 /** Entrées de watchlist qui font des demandes (les titres « Vu » n'en font pas). */
@@ -298,7 +362,7 @@ async function clearRequests(request: Request, env: Env, now: number): Promise<R
  * `POST …/reopen` : retour à « demandée » (annuler un refus, un envoi ou un
  * « disponible » posé par erreur). Personne n'est prévenu.
  */
-async function reopen(request: Request, env: Env, now: number, id: string): Promise<Response> {
+async function reopen(request: Request, env: Env, fetcher: FetchLike, now: number, id: string): Promise<Response> {
   await requireAdmin(request, env, now);
   // La recherche automatique repart de zéro. Depuis « disponible », la lecture
   // de la bibliothèque Plex ne repasse pas la demande « disponible » d'elle-même.
@@ -314,7 +378,7 @@ async function reopen(request: Request, env: Env, now: number, id: string): Prom
     const exists = await env.DB.prepare("SELECT 1 FROM requests WHERE id = ?").bind(id).first();
     throw new ApiError(exists ? "conflict" : "not_found");
   }
-  return json({ request: await oneRequest(env, id) });
+  return json({ request: await oneRequest(env, fetcher, id, now) });
 }
 
 // ── Réglages des serveurs ────────────────────────────────────────
@@ -768,7 +832,7 @@ export function adminHandler(method: string, pathname: string): AdminHandler | u
     const id = action[1];
     const handlers = { start, refuse, reopen, available } as const;
     const handler = handlers[action[2] as keyof typeof handlers];
-    return (request, env, now) => handler(request, env, now, id);
+    return (request, env, now, _push, fetcher) => handler(request, env, fetcher, now, id);
   }
   const member = MEMBER_ACTION.exec(pathname);
   if (member?.[1] && member[2] && method === "POST") {

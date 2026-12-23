@@ -293,6 +293,20 @@ describe("séries avec des saisons voulues", () => {
     expect(await requests()).toEqual(["requested"]);
   });
 
+  it("saison lue sur Plex, l'autre marquée vue dans l'app : elle se dit vue, puis la série passe en « Vu »", async () => {
+    seasons = [{ index: 1, leafCount: 2 }, { index: 2, leafCount: 1 }];
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [1, 2] }, member.access_token);
+    history = [episode(2, 1, NOW - 100)];
+    await run();
+    await env.DB.prepare("UPDATE requests SET status = 'available'").run();
+    expect((await items(member))[0]).toMatchObject({ status: "available", season_progress: { on_plex: [1, 2], seen: [2] } });
+    expect(await seenIds(member)).toEqual([]);
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [1, 2], watched: false, seen_seasons: [1] }, member.access_token);
+    history = [episode(2, 1, NOW + 3_000), ...history];
+    await runAgain(NOW + 4_000);
+    expect(await seenIds(member)).toEqual(["tv:4242"]);
+  });
+
   it("saison voulue vue en entier : « Vu »", async () => {
     seasons = [{ index: 1, leafCount: 2 }];
     history = [episode(1, 2, NOW - 100), episode(1, 1, NOW - 200)];

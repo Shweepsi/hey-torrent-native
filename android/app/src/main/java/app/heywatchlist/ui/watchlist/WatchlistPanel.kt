@@ -80,6 +80,7 @@ fun WatchlistPanel(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     onSetWatched: (watched: Boolean) -> Unit = {},
+    onMarkSeasonsSeen: () -> Unit = {},
 ) {
     WatchlistHaptics(inList = entry != null)
     var picking by rememberSaveable(title.key) { mutableStateOf(false) }
@@ -120,6 +121,8 @@ fun WatchlistPanel(
                                 busy -> Unit
                                 // Le titre n'était plus « à voir » : il quitte la watchlist.
                                 watched -> onRemove()
+                                // Des saisons à voir, la suite attendue : elle reste demandée.
+                                entry?.hasSeasonsToSee == true -> onMarkSeasonsSeen()
                                 entry?.requestPending == true -> confirming = Confirm.WatchPending
                                 else -> onSetWatched(true)
                             }
@@ -133,6 +136,8 @@ fun WatchlistPanel(
                             when {
                                 busy -> Unit
                                 inList -> confirming = Confirm.Remove
+                                // Vu, mais d'autres saisons existent : on choisit la suite.
+                                watched && entry.lacksSeasonOf(choices) -> picking = true
                                 // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
                                 watched -> onSetWatched(false)
                                 // Une série sans saison connue s'ajoute sans choix : le serveur prend toutes ses saisons.

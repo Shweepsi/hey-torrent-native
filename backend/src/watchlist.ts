@@ -20,7 +20,7 @@ import type { Env } from "./env";
 import { ApiError, json, noContent, readJson } from "./http";
 import { authenticate } from "./sessions";
 import { RESET_CANDIDATE, RESET_SEARCH } from "./autosearch";
-import { airedEpisodes, airedEpisodesOf, missingSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
+import { airedEpisodes, airedEpisodesOf, arrivedShows, missingSeasons, seasonProgress, wantedSeasons, type AiredEpisodes, type SeasonProgress, type SentColumns } from "./seasons";
 import { cachedTmdb } from "./tmdb";
 
 export const WATCHLIST_PATH = "/v1/watchlist";
@@ -49,6 +49,14 @@ export interface WatchlistItem {
   refusal_reason: string | null;
   /** Compte libre : marqué « Vu » à cette date ; `null` : à voir. */
   watched_at: number | null;
+  /** Série demandée dont les saisons voulues n'en sont pas toutes au même point ; `null` : rien à préciser. */
+  season_progress: PersonalProgress | null;
+}
+
+/** Le détail par saison, avec ce que cette personne a vu. */
+export interface PersonalProgress extends SeasonProgress {
+  /** Parmi `on_plex` : les saisons vues (marquées dans l'app, ou lues en entier sur Plex). */
+  seen: number[];
 }
 
 /** `/v1/watchlist/{movie|tv}/{id}` → type et identifiant ; `null` si le chemin n'est pas de cette forme. */
@@ -60,10 +68,8 @@ export function parseItemPath(pathname: string): { mediaType: MediaType; tmdbId:
   return { mediaType: match[1] as MediaType, tmdbId };
 }
 
-/** Saisons du corps : absent ou `null` → toutes les saisons de la fiche ([allSeasons]) ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
-function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): number[] | null {
-  const value = body.seasons;
-  if (value === undefined || value === null) return null;
+/** Une liste de saisons du corps : non vide, entiers de 0 à 99, triée, sans doublon. */
+function seasonList(value: unknown, mediaType: MediaType): number[] {
   if (mediaType === "movie" || !Array.isArray(value) || value.length === 0 || value.length > MAX_SEASON + 1) {
     throw new ApiError("invalid_request");
   }
@@ -73,6 +79,19 @@ function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): numb
     }
   }
   return [...new Set(value as number[])].sort((a, b) => a - b);
+}
+
+/** Saisons du corps : absent ou `null` → toutes les saisons de la fiche ([allSeasons]) ; sinon liste non vide d'entiers 0 à 99, triée, sans doublon. */
+function parseSeasons(body: Record<string, unknown>, mediaType: MediaType): number[] | null {
+  const value = body.seasons;
+  if (value === undefined || value === null) return null;
+  return seasonList(value, mediaType);
+}
+
+/** Saisons que la personne vient de voir (`seen_seasons`) ; absent : aucune de plus. */
+function parseSeen(body: Record<string, unknown>, mediaType: MediaType): number[] {
+  const value = body.seen_seasons;
+  return value === undefined || value === null ? [] : seasonList(value, mediaType);
 }
 
 /** « Vu » du corps : absent → inchangé (apps antérieures) ; sinon un booléen. */
@@ -188,6 +207,7 @@ interface ItemRow {
   status: RequestStatus | "saved";
   refusal_reason: string | null;
   watched_at: number | null;
+  seen_seasons: string | null;
 }
 
 /**
@@ -207,7 +227,7 @@ function keptAside(id: string): string {
  */
 const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, COALESCE(r.title, w.title) AS title,
     COALESCE(r.poster_path, w.poster_path) AS poster_path, COALESCE(r.year, w.year) AS year, w.seasons, w.added_at,
-    COALESCE(r.status, 'saved') AS status, r.refusal_reason, w.watched_at
+    COALESCE(r.status, 'saved') AS status, r.refusal_reason, w.watched_at, w.seen_seasons
   FROM watchlist_items w LEFT JOIN requests r ON r.id = w.request_id
   WHERE w.user_id = ? AND w.deleted_at IS NULL
     AND (r.id IS NOT NULL OR (w.title IS NOT NULL AND (w.watched_at IS NOT NULL
@@ -215,7 +235,7 @@ const REQUEST_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, COALESCE(r.title, w
 
 /** Compte libre : les entrées seules, sans demande. */
 const SAVED_ITEM_SELECT = `SELECT w.media_type, w.tmdb_id, w.title, w.poster_path, w.year, w.seasons, w.added_at,
-    'saved' AS status, NULL AS refusal_reason, w.watched_at
+    'saved' AS status, NULL AS refusal_reason, w.watched_at, w.seen_seasons
   FROM watchlist_items w
   WHERE w.user_id = ? AND w.deleted_at IS NULL AND w.title IS NOT NULL`;
 
@@ -235,7 +255,90 @@ function seasonsOf(raw: string | null): number[] | null {
 }
 
 function item(row: ItemRow): WatchlistItem {
-  return { ...row, seasons: seasonsOf(row.seasons) };
+  const { seen_seasons: _seen, ...entry } = row;
+  return { ...entry, seasons: seasonsOf(row.seasons), season_progress: null };
+}
+
+/** Épisodes lus sur Plex par cette personne, par série puis par saison. */
+async function episodesSeen(env: Env, userId: string, tmdbIds: number[]): Promise<Map<number, Map<number, number>>> {
+  const { results } = await env.DB.prepare(
+    "SELECT tmdb_id, episode_key FROM plex_episode_views WHERE user_id = ? AND tmdb_id IN (SELECT value FROM json_each(?))",
+  )
+    .bind(userId, JSON.stringify(tmdbIds))
+    .all<{ tmdb_id: number; episode_key: string }>();
+  const shows = new Map<number, Map<number, number>>();
+  for (const { tmdb_id: tmdbId, episode_key: key } of results) {
+    const season = Number(/^s([0-9]+)e/.exec(key)?.[1] ?? Number.NaN);
+    if (Number.isNaN(season)) continue;
+    const seasons = shows.get(tmdbId) ?? new Map<number, number>();
+    seasons.set(season, (seasons.get(season) ?? 0) + 1);
+    shows.set(tmdbId, seasons);
+  }
+  return shows;
+}
+
+/** Vue : marquée dans l'app, ou tous ses épisodes déjà diffusés lus sur Plex. */
+function isSeen(season: number, marked: number[], read: Map<number, number> | undefined, aired: AiredEpisodes | null): boolean {
+  if (marked.includes(season)) return true;
+  const count = aired?.get(season) ?? 0;
+  return count > 0 && (read?.get(season) ?? 0) >= count;
+}
+
+/**
+ * Précise les séries demandées ou « en cours » : la demande est partagée, mais
+ * chacun ne voit que l'état des saisons qu'il a choisies, et ce qu'il en a vu.
+ * Toutes sur Plex : disponible, avec un détail seulement si une saison est
+ * déjà vue ; aucune envoyée ni arrivée : demandée. Les noms des releases, lus
+ * pour savoir ce qui est parti, ne sortent pas d'ici.
+ */
+async function withProgress(env: Env, fetcher: FetchLike, userId: string, rows: ItemRow[], now: number): Promise<WatchlistItem[]> {
+  const items = rows.map(item);
+  const wanted = items.filter((i) => i.media_type === "tv" && i.seasons !== null && i.status !== "saved" && i.status !== "refused");
+  if (wanted.length === 0) return items;
+  const marked = new Map(rows.filter((r) => r.media_type === "tv").map((r) => [r.tmdb_id, seasonsOf(r.seen_seasons) ?? []]));
+  const read = await episodesSeen(env, userId, wanted.map((i) => i.tmdb_id));
+  const seenAmong = async (tmdbId: number, seasons: number[]): Promise<number[]> => {
+    const mine = marked.get(tmdbId) ?? [];
+    const views = read.get(tmdbId);
+    if (mine.length === 0 && !views) return [];
+    // La fiche TMDB (en cache) ne sert qu'à juger les lectures sur Plex.
+    const aired = views ? await airedEpisodesOf(env, fetcher, tmdbId, now) : null;
+    return seasons.filter((season) => isSeen(season, mine, views, aired));
+  };
+  /** Tout est sur Plex : l'état suffit, sauf si une saison est déjà vue. */
+  const available = async (entry: WatchlistItem, seasons: number[]): Promise<WatchlistItem> => {
+    const seen = await seenAmong(entry.tmdb_id, seasons);
+    const progress = { on_plex: seasons, seen, downloading: [], waiting: [], airing: [], announced: [] };
+    return { ...entry, status: "available", season_progress: seen.length > 0 ? progress : null };
+  };
+  const open = (i: WatchlistItem) => i.media_type === "tv" && i.seasons !== null && (i.status === "in_progress" || i.status === "requested");
+  const series = items.filter(open).map((i) => i.tmdb_id);
+  const { results } = await env.DB.prepare(
+    `SELECT tmdb_id, status, release_title, sent_seasons, reopened_at FROM requests
+     WHERE media_type = 'tv' AND status IN ('requested', 'in_progress') AND tmdb_id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(series))
+    .all<SentColumns & { tmdb_id: number; reopened_at: number | null }>();
+  const arrived = await arrivedShows(env, series);
+  // Demandée et rien d'arrivé : rien à préciser.
+  const requests = new Map(results.filter((r) => r.status === "in_progress" || arrived.has(r.tmdb_id)).map((r) => [r.tmdb_id, r]));
+  return Promise.all(
+    items.map(async (entry) => {
+      if (entry.media_type === "tv" && entry.status === "available" && entry.seasons !== null) return available(entry, entry.seasons);
+      const request = open(entry) ? requests.get(entry.tmdb_id) : undefined;
+      if (!request || entry.seasons === null) return entry;
+      const progress = await seasonProgress(env, fetcher, entry.tmdb_id, request, entry.seasons, now);
+      if (!progress || progress.downloading.length === entry.seasons.length) return entry;
+      if (progress.on_plex.length === entry.seasons.length) {
+        // Remise en attente à la main par l'administrateur : elle le reste.
+        return request.reopened_at === null ? available(entry, entry.seasons) : entry;
+      }
+      if (progress.downloading.length + progress.on_plex.length > 0) {
+        return { ...entry, season_progress: { ...progress, seen: await seenAmong(entry.tmdb_id, progress.on_plex) } };
+      }
+      return { ...entry, status: "requested" as const, season_progress: entry.status === "in_progress" ? { ...progress, seen: [] } : null };
+    }),
+  );
 }
 
 /**
@@ -243,7 +346,7 @@ function item(row: ItemRow): WatchlistItem {
  * titres marqués « Vu » seulement avec `?watched=1` : les apps antérieures,
  * qui ne les connaissent pas, ne les montrent pas comme « à voir ».
  */
-async function list(request: Request, env: Env, now: number): Promise<Response> {
+async function list(request: Request, env: Env, fetcher: FetchLike, now: number): Promise<Response> {
   const claims = await authenticate(request, env, now);
   const plexMode = await inPlexMode(env, claims.userId);
   const withWatched = new URL(request.url).searchParams.get(WATCHED_PARAM) === "1";
@@ -251,13 +354,14 @@ async function list(request: Request, env: Env, now: number): Promise<Response> 
   const rows = await env.DB.prepare(`${itemSelect(plexMode)} ${filter} ORDER BY w.added_at DESC, w.tmdb_id LIMIT ${MAX_ITEMS}`)
     .bind(claims.userId)
     .all<ItemRow>();
-  return json({ items: rows.results.map(item) });
+  return json({ items: await withProgress(env, fetcher, claims.userId, rows.results, now) });
 }
 
 /**
  * Écrit l'entrée (ajout, saisons, « Vu », titre relu chez TMDB) ; `request_id`
  * est posé à part. `watched` absent : « Vu » inchangé (remis à zéro si
- * l'entrée avait été retirée) ; une entrée déjà vue garde sa date.
+ * l'entrée avait été retirée) ; une entrée déjà vue garde sa date. `seen` :
+ * saisons vues d'une série dont la personne attend la suite ([seenAfter]).
  */
 function itemUpsert(
   env: Env,
@@ -266,14 +370,15 @@ function itemUpsert(
   tmdbId: number,
   seasons: number[] | null,
   watched: boolean | undefined,
+  seen: number[] | null,
   tmdb: TmdbTitle,
   now: number,
 ): D1PreparedStatement {
   return env.DB.prepare(
-    `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at, deleted_at, watched_at)
-     VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?8, NULL, CASE WHEN ?9 = 1 THEN ?8 END)
+    `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, title, poster_path, year, added_at, updated_at, deleted_at, watched_at, seen_seasons)
+     VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?8, NULL, CASE WHEN ?9 = 1 THEN ?8 END, ?10)
      ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET
-       seasons = excluded.seasons,
+       seasons = excluded.seasons, seen_seasons = excluded.seen_seasons,
        title = excluded.title, poster_path = excluded.poster_path, year = excluded.year,
        added_at = CASE WHEN watchlist_items.deleted_at IS NULL THEN watchlist_items.added_at ELSE excluded.added_at END,
        watched_at = CASE
@@ -293,7 +398,39 @@ function itemUpsert(
     tmdb.year,
     now,
     watched === undefined ? null : watched ? 1 : 0,
+    seen && seen.length > 0 ? JSON.stringify(seen) : null,
   );
+}
+
+/**
+ * Saisons vues à garder après un changement, `added` comprises. Rien si le
+ * titre passe en « Vu » (tout l'est) ou revient après un retrait. Un titre
+ * « Vu » à qui l'on ajoute une saison garde les précédentes comme vues ; remis
+ * à voir tel quel, il se revoit depuis le début. Un « Vu » importé de Plex ne
+ * dit rien ici : ses lectures le disent.
+ */
+async function seenAfter(
+  env: Env,
+  userId: string,
+  mediaType: MediaType,
+  tmdbId: number,
+  seasons: number[] | null,
+  watched: boolean | undefined,
+  added: number[],
+): Promise<number[] | null> {
+  if (mediaType === "movie" || watched === true) return null;
+  const known = await env.DB.prepare(
+    `SELECT seasons, seen_seasons, watched_at, watched_source FROM watchlist_items
+     WHERE user_id = ? AND media_type = 'tv' AND tmdb_id = ? AND deleted_at IS NULL`,
+  )
+    .bind(userId, tmdbId)
+    .first<{ seasons: string | null; seen_seasons: string | null; watched_at: number | null; watched_source: string | null }>();
+  let before = seasonsOf(known?.seen_seasons ?? null) ?? [];
+  if (known && known.watched_at !== null) {
+    const last = known.watched_source === null ? (seasonsOf(known.seasons) ?? []) : [];
+    before = watched === false && last.length > 0 && seasons?.some((season) => !last.includes(season)) ? last : [];
+  }
+  return [...new Set([...before, ...added])].sort((a, b) => a - b);
 }
 
 /**
@@ -325,7 +462,7 @@ export async function importSeen(
        ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET
          request_id = NULL,
          title = excluded.title, poster_path = excluded.poster_path, year = excluded.year,
-         watched_at = excluded.watched_at,
+         watched_at = excluded.watched_at, seen_seasons = NULL,
          updated_at = excluded.updated_at
        WHERE watchlist_items.deleted_at IS NULL AND watchlist_items.watched_at IS NULL`,
     ).bind(userId, mediaType, tmdbId, tmdb.title, tmdb.posterPath, tmdb.year, viewedAt, now),
@@ -336,27 +473,22 @@ export async function importSeen(
 }
 
 /**
- * Vrai si la personne a lu sur Plex tous les épisodes déjà diffusés de chaque
- * saison qu'elle veut encore voir : une saison 2 demandée n'est pas « vue »
+ * Vrai si la personne a vu ([isSeen]) chaque saison qu'elle veut encore voir : une saison 2 demandée n'est pas « vue »
  * parce que la saison 1, seule sur Plex, l'est. Vrai aussi sans saison voulue
  * (série absente de la watchlist, ou entrée sans saisons).
  */
 async function wantedSeasonsSeen(env: Env, userId: string, tmdbId: number, aired: AiredEpisodes): Promise<boolean> {
   const entry = await env.DB.prepare(
-    `SELECT seasons FROM watchlist_items
+    `SELECT seasons, seen_seasons FROM watchlist_items
      WHERE user_id = ? AND media_type = 'tv' AND tmdb_id = ? AND deleted_at IS NULL AND watched_at IS NULL`,
   )
     .bind(userId, tmdbId)
-    .first<{ seasons: string | null }>();
+    .first<{ seasons: string | null; seen_seasons: string | null }>();
   const wanted = seasonsOf(entry?.seasons ?? null);
   if (wanted === null) return true;
-  const { results } = await env.DB.prepare("SELECT episode_key FROM plex_episode_views WHERE user_id = ? AND tmdb_id = ?")
-    .bind(userId, tmdbId)
-    .all<{ episode_key: string }>();
-  return wanted.every((season) => {
-    const count = aired.get(season) ?? 0;
-    return count > 0 && results.filter((row) => row.episode_key.startsWith(`s${season}e`)).length >= count;
-  });
+  const marked = seasonsOf(entry?.seen_seasons ?? null) ?? [];
+  const read = (await episodesSeen(env, userId, [tmdbId])).get(tmdbId);
+  return wanted.every((season) => isSeen(season, marked, read, aired));
 }
 
 /** Crée la demande du titre s'il n'y en a pas (sinon rafraîchit son titre, son affiche et son année). */
@@ -378,8 +510,9 @@ function itemAttach(env: Env, userId: string, mediaType: MediaType, tmdbId: numb
 }
 
 /**
- * `PUT /v1/watchlist/{type}/{id}` `{seasons?, watched?}` : ajoute le titre (ou
- * change ses saisons, ou le marque « Vu »). En mode Plex, l'entrée est
+ * `PUT /v1/watchlist/{type}/{id}` `{seasons?, watched?, seen_seasons?}` :
+ * ajoute le titre (ou change ses saisons, ou le marque « Vu », en entier ou
+ * pour ces saisons seulement : la suite reste alors demandée). En mode Plex, l'entrée est
  * rattachée à sa demande, créée s'il n'y en a pas ; « Vu » la détache (et
  * supprime la demande que plus personne n'attend), « à voir » la rattache de
  * nouveau. Un film déjà sur Plex que personne n'a demandé est gardé de côté,
@@ -397,37 +530,39 @@ async function put(
   const body = await readJson(request);
   const chosen = parseSeasons(body, mediaType);
   const watched = parseWatched(body);
+  const justSeen = parseSeen(body, mediaType);
   const tmdb = readTmdbTitle(await cachedTmdb(env, fetcher, `${mediaType}/${tmdbId}`, new URLSearchParams(), now), mediaType);
   if (chosen && chosen.some((season) => !tmdb.seasons.has(season))) throw new ApiError("invalid_request");
   const seasons = mediaType === "tv" ? (chosen ?? allSeasons(tmdb.seasons)) : null;
+  const seen = await seenAfter(env, claims.userId, mediaType, tmdbId, seasons, watched, justSeen);
 
   if (!(await inPlexMode(env, claims.userId))) {
-    await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now).run();
+    await itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, seen, tmdb, now).run();
     // Associé entre la lecture du mode et l'écriture : une entrée « à voir »
     // serait restée sans demande, donc invisible. Elle rejoint les autres,
     // rattachées à leur demande ; un titre « Vu » reste tel quel.
     if (!(await inPlexMode(env, claims.userId))) {
-      return json({ item: await oneItem(env, claims.userId, false, mediaType, tmdbId) });
+      return json({ item: await oneItem(env, fetcher, now, claims.userId, false, mediaType, tmdbId) });
     }
-    if (watched === true) return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    if (watched === true) return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
     await env.DB.prepare("UPDATE watchlist_items SET watched_at = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?")
       .bind(claims.userId, mediaType, tmdbId)
       .run();
     await attachWatchlist(env, fetcher, claims.userId, now);
-    return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
   }
 
   if (mediaType === "movie" && watched !== true) {
     const aside = await env.DB.prepare(`SELECT ${keptAside("?1")} AS aside`).bind(tmdbId).first<{ aside: number }>();
     if (aside?.aside) {
       await env.DB.batch([
-        itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, tmdb, now),
+        itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, watched, seen, tmdb, now),
         env.DB.prepare("UPDATE watchlist_items SET request_id = NULL WHERE user_id = ? AND media_type = 'movie' AND tmdb_id = ?").bind(
           claims.userId,
           tmdbId,
         ),
       ]);
-      return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+      return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
     }
   }
 
@@ -435,7 +570,7 @@ async function put(
   if (watched === true) {
     // Vu : le titre quitte la file (sa demande disparaît si personne d'autre ne l'attend).
     await env.DB.batch([
-      itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, true, tmdb, now),
+      itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, true, null, tmdb, now),
       env.DB.prepare("UPDATE watchlist_items SET request_id = NULL WHERE user_id = ? AND media_type = ? AND tmdb_id = ?").bind(
         claims.userId,
         mediaType,
@@ -444,13 +579,13 @@ async function put(
       orphanRequestsDelete(env, mediaType, tmdbId),
     ]);
     if (mediaType === "tv") await researchIfScopeChanged(env, tmdbId, scopeBefore);
-    return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+    return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
   }
   // Un seul lot, donc une transaction : la demande existe forcément quand
   // l'entrée la désigne, même si quelqu'un retire le titre au même moment.
   await env.DB.batch([
     requestUpsert(env, mediaType, tmdbId, tmdb.title, tmdb.posterPath, tmdb.year, now),
-    itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, false, tmdb, now),
+    itemUpsert(env, claims.userId, mediaType, tmdbId, seasons, false, seen, tmdb, now),
     itemAttach(env, claims.userId, mediaType, tmdbId),
   ]);
 
@@ -459,15 +594,16 @@ async function put(
     await researchIfScopeChanged(env, tmdbId, scopeBefore);
   }
 
-  return json({ item: await oneItem(env, claims.userId, true, mediaType, tmdbId) });
+  return json({ item: await oneItem(env, fetcher, now, claims.userId, true, mediaType, tmdbId) });
 }
 
-async function oneItem(env: Env, userId: string, plexMode: boolean, mediaType: MediaType, tmdbId: number): Promise<WatchlistItem> {
+async function oneItem(env: Env, fetcher: FetchLike, now: number, userId: string, plexMode: boolean, mediaType: MediaType, tmdbId: number): Promise<WatchlistItem> {
   const row = await env.DB.prepare(`${itemSelect(plexMode)} AND w.media_type = ? AND w.tmdb_id = ?`)
     .bind(userId, mediaType, tmdbId)
     .first<ItemRow>();
   if (!row) throw new ApiError("internal");
-  return item(row);
+  const [detailed] = await withProgress(env, fetcher, userId, [row], now);
+  return detailed ?? item(row);
 }
 
 /** Saisons cherchées pour une série (JSON ; `"null"` : la série entière) ; `null` sans demande. */
@@ -479,13 +615,14 @@ async function seriesScope(env: Env, tmdbId: number): Promise<string | null> {
 }
 
 /**
- * Les saisons voulues d'une série en attente ont changé (quelqu'un en ajoute
- * ou en retire) : la release trouvée ne vaut plus, la recherche automatique
- * reprend. Sans effet sur une demande nouvelle ou déjà traitée.
+ * Les saisons voulues d'une série ont changé (quelqu'un en ajoute ou en
+ * retire) : la release trouvée ne vaut plus, la recherche automatique reprend
+ * au prochain passage, pour ce qui manque si la demande est « en cours ».
+ * Sans effet sur une demande nouvelle, disponible ou refusée.
  */
 async function researchIfScopeChanged(env: Env, tmdbId: number, before: string | null): Promise<void> {
   if (before === null || before === (await seriesScope(env, tmdbId))) return;
-  await env.DB.prepare(`UPDATE requests SET ${RESET_CANDIDATE} WHERE media_type = 'tv' AND tmdb_id = ? AND status = 'requested'`)
+  await env.DB.prepare(`UPDATE requests SET ${RESET_CANDIDATE} WHERE media_type = 'tv' AND tmdb_id = ? AND status IN ('requested', 'in_progress')`)
     .bind(tmdbId)
     .run();
 }
@@ -642,7 +779,7 @@ export function watchlistHandler(
   pathname: string,
 ): ((request: Request, env: Env, fetcher: FetchLike, now: number) => Promise<Response>) | undefined {
   if (pathname === WATCHLIST_PATH) {
-    return method === "GET" ? (request, env, _fetcher, now) => list(request, env, now) : undefined;
+    return method === "GET" ? list : undefined;
   }
   const target = parseItemPath(pathname);
   if (!target) return undefined;

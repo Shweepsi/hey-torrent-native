@@ -34,7 +34,7 @@ pub use space::AdminSpace;
 pub use worker::{
     AdminRequest, AllowedEmail, AssistantStatus, AutoSourceReport, AutomationStatus,
     ClearedRequests, Member, PlexAccount, PlexStatus, Recommendation, RequestFilter,
-    RequestFollower,
+    RequestFollower, RequestProblem,
 };
 
 /// Erreur d'une opération d'administration. L'app traduit chaque cas en

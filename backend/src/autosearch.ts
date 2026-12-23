@@ -15,11 +15,16 @@
  *   chaque saison manquante déjà diffusée est cherchée seule (6 au plus),
  *   Claude choisit une release par saison en un appel, et tout part dans
  *   qBittorrent ; les saisons restantes sont cherchées aux passages suivants,
- *   même quand la demande est « en cours » (`sent_seasons`) ;
+ *   même quand la demande est « en cours », envoyée d'ici ou du téléphone
+ *   (`sentSeasons`) ;
  * - alerte : une demande sans release convenable depuis 3 semaines prévient
  *   l'administrateur, une fois ;
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
- *   puis l'historique des invités reliés à un compte Plex ;
+ *   puis l'historique des invités reliés à un compte Plex ; une série
+ *   « disponible » dont la saison a fini depuis, sans ses derniers épisodes,
+ *   repart en recherche ;
+ * - envois : les téléchargements des demandes « en cours » sont relus dans
+ *   qBittorrent, et un problème prévient l'administrateur (`downloads.ts`) ;
  * - choix de Claude : chaque jour, pour les invités qui ont donné leur
  *   accord, deux au plus par passage (`history.ts`) ;
  * - comptes libres : arrivée en streaming et nouvelle saison des titres de
@@ -36,13 +41,15 @@ import type { FetchLike } from "./apple";
 import { devicesOfUsers, pushTo } from "./availability";
 import { MAX_CANDIDATES, recommend, recommendSeasons, type Candidate, type SeasonCandidates, type Wanted } from "./claude";
 import { sha256Hex } from "./crypto";
+import { trackDownloads } from "./downloads";
 import type { Env } from "./env";
 import { ApiError } from "./http";
 import { picksDue, syncHistory } from "./history";
 import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
 import { QbitSession, magnetHash, type QbitResult } from "./qbittorrent";
-import { airedEpisodesOf, missingSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
+import { TITLE_SEPARATOR } from "./releaseseasons";
+import { airedEpisodesOf, missingSeasons, sentSeasons, unfinishedSeries, wantedSeasons, type AiredEpisodes } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
 import { containsWord, searchSource, type FeedItem, type Mode, type SourceFailure } from "./torznab";
@@ -72,7 +79,8 @@ export const MAX_SEASON_SEARCHES = 6;
  */
 export const RESET_SEARCH = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
   auto_checked_at = NULL, auto_fingerprint = NULL, auto_attempts = 0, auto_failed = 0,
-  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL`;
+  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL,
+  download_state = NULL, download_progress = NULL, download_since = NULL, download_alerted_at = NULL`;
 
 /** Colonnes remises à zéro quand ce qui est cherché change (saisons voulues) : l'attente continue. */
 export const RESET_CANDIDATE = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
@@ -88,17 +96,6 @@ interface DueRequest {
   auto_fingerprint: string | null;
   release_title: string | null;
   sent_seasons: string | null;
-}
-
-/** Saisons de `sent_seasons` ; une valeur illisible vaut « aucune ». */
-function sentOf(raw: string | null): Set<number> {
-  if (raw === null) return new Set();
-  try {
-    const value: unknown = JSON.parse(raw);
-    return new Set(Array.isArray(value) ? value.filter((v): v is number => typeof v === "number" && Number.isInteger(v)) : []);
-  } catch {
-    return new Set();
-  }
 }
 
 /**
@@ -227,18 +224,14 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     await checked({ fingerprint: request.auto_fingerprint, attempt: false });
     return true;
   }
-  // Série : saisons voulues (`null` quand personne ne précise), moins celles
-  // déjà parties saison par saison ; et ce qui manque encore sur Plex.
-  const sent = sentOf(request.sent_seasons);
-  const series = request.media_type === "tv" ? await seriesState(env, fetcher, request, sent, now) : null;
-  // Après un envoi saison par saison, seules les saisons manquantes déjà
-  // diffusées sont cherchées ; une saison à venir attend sa sortie.
-  const remaining = series && sent.size > 0 ? series.missing.filter((n) => !series.aired || (series.aired.get(n) ?? 0) > 0) : null;
-  if (remaining?.length === 0) {
+  // Série : seules les saisons qui manquent encore et déjà diffusées sont
+  // cherchées ; une saison à venir attend sa sortie.
+  const series = request.media_type === "tv" ? await seriesState(env, fetcher, request, now) : null;
+  if (series?.toSearch?.length === 0) {
     await checked({ fingerprint: request.auto_fingerprint, attempt: false });
     return true;
   }
-  const seasons = series ? (remaining ?? series.wanted) : undefined;
+  const seasons = series ? series.toSearch : undefined;
   const season = seasons?.length === 1 ? seasons[0] : undefined;
   const mode: Mode = request.media_type === "movie" ? { kind: "movie" } : { kind: "tv", season };
   const texts = [request.title];
@@ -286,7 +279,7 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
       )
         .bind(chosen.title, choice.reason, now, fingerprint, request.id)
         .run();
-      await autoSend(env, fetcher, settings, request, chosen, categoryFor(settings, request.media_type, choice.category), run, now);
+      await autoSend(env, fetcher, settings, request, chosen, seasons ?? null, categoryFor(settings, request.media_type, choice.category), run, now);
       return true;
     }
     if (chosen && seasons) {
@@ -296,7 +289,7 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
     }
   }
   // Aucun pack : saison par saison, si l'envoi automatique est possible.
-  if (series && series.aired && canAutoSend(settings, run)) {
+  if (series?.aired && canAutoSend(settings, run)) {
     const aired = series.aired;
     const targets = series.missing.filter((n) => (aired.get(n) ?? 0) > 0).slice(0, MAX_SEASON_SEARCHES);
     if (targets.length >= 2) return searchSeasons(env, fetcher, settings, request, facts, texts, targets, fingerprint, run, now, checked);
@@ -305,18 +298,27 @@ async function searchOne(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   return true;
 }
 
-/** Saisons voulues d'une série, celles qui manquent encore (ni sur Plex, ni parties) et la fiche TMDB. */
+/**
+ * Ce qui reste à chercher d'une série. `missing` : saisons voulues ni sur Plex,
+ * ni parties. `toSearch` : celles déjà diffusées ; vide, il n'y a rien à
+ * chercher pour l'instant ; `null`, la série entière.
+ */
 async function seriesState(
   env: Env,
   fetcher: FetchLike,
   request: DueRequest,
-  sent: Set<number>,
   now: number,
-): Promise<{ wanted: number[] | null; missing: number[]; aired: AiredEpisodes | null }> {
+): Promise<{ toSearch: number[] | null; missing: number[]; aired: AiredEpisodes | null }> {
   const wanted = await wantedSeasons(env, request.id);
   const aired = await airedEpisodesOf(env, fetcher, request.tmdb_id, now);
-  const missing = aired ? await missingSeasons(env, request.tmdb_id, wanted, aired) : (wanted ?? []);
-  return { wanted, missing: missing.filter((n) => !sent.has(n)), aired };
+  const sent = sentSeasons(request, wanted ?? []);
+  const absent = aired ? await missingSeasons(env, request.tmdb_id, wanted, aired) : (wanted ?? []);
+  const missing = absent.filter((n) => !sent.has(n));
+  // Rien ne manque mais la demande attend : l'administrateur l'a remise en
+  // attente pour une autre release, tout est cherché de nouveau.
+  if (request.status === "requested" && missing.length === 0) return { toSearch: wanted, missing, aired };
+  if (wanted === null && sent.size === 0) return { toSearch: request.status === "requested" ? null : [], missing, aired };
+  return { toSearch: missing.filter((n) => aired?.get(n) !== 0), missing, aired };
 }
 
 /** Interroge chaque source active ; note les échecs du passage. */
@@ -454,7 +456,7 @@ async function sendSeasons(
       .run();
     return;
   }
-  const seasons = new Set(sentOf(request.sent_seasons));
+  const seasons = sentSeasons(request, []);
   for (const release of sentNow) for (const n of release.seasons) seasons.add(n);
   const titles = [...(request.status === "in_progress" && request.release_title ? [request.release_title] : []), ...sentNow.map((r) => r.item.title)];
   const first = sentNow[0]?.item;
@@ -465,13 +467,13 @@ async function sendSeasons(
        auto_checked_at = ?5, auto_fingerprint = ?6, auto_attempts = auto_attempts + 1, auto_failed = 0
      WHERE id = ?7 AND status IN ('requested', 'in_progress')`,
   )
-    .bind(JSON.stringify([...seasons].sort((a, b) => a - b)), titles.join(" + "), hash, reason, now, fingerprint, request.id)
+    .bind(JSON.stringify([...seasons].sort((a, b) => a - b)), titles.join(TITLE_SEPARATOR), hash, reason, now, fingerprint, request.id)
     .run();
 }
 
 /**
  * Envoi automatique de la release choisie, puis « en cours », comme l'envoi
- * depuis le téléphone (`POST …/start`). Un échec laisse la demande « à
+ * depuis le téléphone (`POST …/start`). `seasons` : saisons qu'elle couvre. Un échec laisse la demande « à
  * traiter » avec le choix de Claude.
  */
 async function autoSend(
@@ -480,6 +482,7 @@ async function autoSend(
   settings: WorkerSettings,
   request: DueRequest,
   chosen: FeedItem,
+  seasons: number[] | null,
   category: string,
   run: SearchRun,
   now: number,
@@ -493,10 +496,10 @@ async function autoSend(
   }
   await env.DB.prepare(
     `UPDATE requests SET status = 'in_progress', refusal_reason = NULL, release_title = ?1, torrent_hash = ?2,
-       handled_at = ?3, updated_at = ?3
-     WHERE id = ?4 AND status = 'requested'`,
+       handled_at = ?3, updated_at = ?3, sent_seasons = ?4
+     WHERE id = ?5 AND status = 'requested'`,
   )
-    .bind(chosen.title, chosen.infohash ?? magnetHash(chosen.link) ?? null, now, request.id)
+    .bind(chosen.title, chosen.infohash ?? magnetHash(chosen.link) ?? null, now, seasons ? JSON.stringify(seasons) : null, request.id)
     .run();
 }
 
@@ -508,7 +511,7 @@ async function searchDue(env: Env, fetcher: FetchLike, settings: WorkerSettings,
   const { results } = await env.DB.prepare(
     `SELECT id, media_type, tmdb_id, title, year, status, auto_fingerprint, release_title, sent_seasons FROM requests
      WHERE ((status = 'requested' AND candidate_title IS NULL)
-         OR (?2 = 1 AND status = 'in_progress' AND media_type = 'tv' AND sent_seasons IS NOT NULL))
+         OR (?2 = 1 AND status = 'in_progress' AND media_type = 'tv'))
        AND (auto_checked_at IS NULL OR auto_checked_at <= ?1 - CASE
          WHEN auto_attempts < ${QUICK_ATTEMPTS} THEN ${SEARCH_INTERVAL}
          WHEN auto_attempts < ${DAILY_ATTEMPTS} THEN ${DAILY_INTERVAL}
@@ -566,7 +569,21 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
     .bind(now, sync.status, sync.items)
     .run();
   // L'historique se ramène à TMDB par `library` : lu juste après elle.
-  if (sync.status === "ok") await syncHistory(env, fetcher, settings.plex, now);
+  if (sync.status !== "ok") return;
+  await reopenUnfinished(env, fetcher, now);
+  await syncHistory(env, fetcher, settings.plex, now);
+}
+
+/** Saison finie depuis son arrivée sur Plex, derniers épisodes absents : la demande repart en recherche. */
+async function reopenUnfinished(env: Env, fetcher: FetchLike, now: number): Promise<void> {
+  for (const { id } of await unfinishedSeries(env, fetcher, now)) {
+    await env.DB.prepare(
+      `UPDATE requests SET status = 'requested', release_title = NULL, torrent_hash = NULL, updated_at = ?1, ${RESET_SEARCH}
+       WHERE id = ?2 AND status = 'available'`,
+    )
+      .bind(now, id)
+      .run();
+  }
 }
 
 /** Un passage planifié. Chaque partie est indépendante : l'échec de l'une n'arrête pas les autres. */
@@ -591,6 +608,7 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
   if (!settings) return;
   const parts: [string, () => Promise<void>][] = [
     ["plex", () => plexDue(env, fetcher, sender, settings, now)],
+    ["downloads", () => trackDownloads(env, fetcher, sender, settings, now)],
     ["seen", () => seenImportDue(env, fetcher, now)],
     ["picks", () => picksDue(env, fetcher, settings, now)],
   ];

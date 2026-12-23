@@ -36,13 +36,18 @@ interface Candidate {
 
 /**
  * Titres vus à importer : sans entrée « Vu » dans la watchlist et jamais
- * retirés par la personne. Les plus récents d'abord.
+ * retirés par la personne. Une série dont elle a marqué des saisons vues est
+ * candidate aussi : le reste a pu être lu sur Plex. Les plus récents d'abord.
  */
 const CANDIDATES = `
   SELECT h.user_id, h.media_type, h.tmdb_id, h.viewed_at
   FROM plex_history h
   JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.plex_account_id IS NOT NULL
-  WHERE h.seen_all = 1
+  WHERE (h.seen_all = 1 OR EXISTS (
+      SELECT 1 FROM watchlist_items s
+      WHERE s.user_id = h.user_id AND s.media_type = 'tv' AND h.media_type = 'tv' AND s.tmdb_id = h.tmdb_id
+        AND s.seasons IS NOT NULL AND s.seen_seasons IS NOT NULL AND s.deleted_at IS NULL
+    ))
     AND (h.import_tried_at IS NULL OR h.import_tried_at <= ?1)
     AND NOT EXISTS (
       SELECT 1 FROM watchlist_items w

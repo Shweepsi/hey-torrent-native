@@ -1021,6 +1021,18 @@
         }
       }
     },
+    "push_downloads_stuck" : {
+      "comment" : "Corps d’une notification pour l’administrateur : nombre de téléchargements bloqués, supprimés ou finis sans arriver sur Plex ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargements à vérifier : %@. Bloqués, supprimés ou absents de Plex."
+          }
+        }
+      }
+    },
     "push_new_season" : {
       "comment" : "Corps d’une notification d’un compte libre, clé envoyée par le serveur (loc-key) : ne pas renommer. Le titre est celui de la série. Argument : numéro de saison.",
       "extractionState" : "manual",
@@ -1957,6 +1969,102 @@
         }
       }
     },
+    "watchlist.seasons.onPlex %@" : {
+      "comment" : "Saisons déjà sur Plex d’une série envoyée en partie ; %@ : « Saison 2 », « Saisons 1, 3 »…",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sur Plex"
+          }
+        }
+      }
+    },
+    "watchlist.seasons.soon %@" : {
+      "comment" : "Saisons envoyées d’une série envoyée en partie ; %@ : « Saison 2 », « Saisons 1, 3 »…",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bientôt sur Plex"
+          }
+        }
+      }
+    },
+    "watchlist.season.one.seen %@" : {
+      "comment" : "Saison vue, la suite étant attendue ; %@ : numéro de la saison.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %@ vue"
+          }
+        }
+      }
+    },
+    "watchlist.seasons.many.seen %@" : {
+      "comment" : "Saisons vues, la suite étant attendue ; %@ : numéros des saisons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisons %@ vues"
+          }
+        }
+      }
+    },
+    "watchlist.specials.seen" : {
+      "comment" : "Épisodes spéciaux vus, la suite étant attendue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épisodes spéciaux vus"
+          }
+        }
+      }
+    },
+    "watchlist.season.one.requested %@" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex ; %@ : numéro de la saison.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %@ demandée"
+          }
+        }
+      }
+    },
+    "watchlist.seasons.many.requested %@" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex ; %@ : numéros des saisons.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisons %@ demandées"
+          }
+        }
+      }
+    },
+    "watchlist.specials.requested" : {
+      "comment" : "Suite d’une série dont des saisons sont déjà sur Plex : épisodes spéciaux.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épisodes spéciaux demandés"
+          }
+        }
+      }
+    },
     "watchlist.state.available" : {
       "comment" : "État d’une demande disponible sur le serveur.",
       "extractionState" : "manual",
@@ -1976,7 +2084,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En cours de téléchargement"
+            "value" : "Bientôt sur Plex"
           }
         }
       }

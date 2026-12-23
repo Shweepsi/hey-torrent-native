@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 use heywatchlist_core::{
     AccessStatus, Account, AdminError, AdminSpace, AssistantStatus, AudioLanguage, DownloadState,
     DynamicRange, IdentityProvider, MediaType, PlexAccount, PlexSettings, PlexStatus, PushPlatform,
-    QbitAuth, QbitSettings, Release, RequestFilter, RequestStatus, Resolution, SearchObserver,
-    SearchQuery, ServerSettings, SessionStore, SignInRequest, SourceFailure, SourceReport,
-    TorznabSource,
+    QbitAuth, QbitSettings, Release, RequestFilter, RequestProblem, RequestStatus, Resolution,
+    SearchObserver, SearchQuery, ServerSettings, SessionStore, SignInRequest, SourceFailure,
+    SourceReport, TorznabSource,
 };
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
@@ -1503,6 +1503,35 @@ async fn a_release_found_automatically_comes_with_the_request() {
     );
     assert_eq!(requests[0].candidate_found_at, Some(50));
     assert_eq!(requests[1].candidate_title, None);
+}
+
+#[tokio::test]
+async fn a_problem_with_a_download_comes_with_the_request() {
+    let worker = MockServer::start().await;
+    let with = |problem: &str| {
+        let mut request = worker_request("in_progress");
+        request["problem"] = json!(problem);
+        request
+    };
+    let list = json!({ "requests": [with("stuck"), with("gone"), with("absent"), with("inconnu"), worker_request("in_progress")] });
+    Mock::given(method("GET"))
+        .and(path("/v1/admin/requests"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(list))
+        .mount(&worker)
+        .await;
+    let (space, _) = space(admin_account(&worker).await, &ServerSettings::default());
+    let requests = space.requests(RequestFilter::Open).await.unwrap();
+    let problems: Vec<_> = requests.iter().map(|r| r.problem).collect();
+    assert_eq!(
+        problems,
+        [
+            Some(RequestProblem::Stuck),
+            Some(RequestProblem::Gone),
+            Some(RequestProblem::Absent),
+            None,
+            None
+        ]
+    );
 }
 
 #[tokio::test]

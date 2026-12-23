@@ -28,9 +28,9 @@ pub use admin::{
     AdminError, AdminRequest, AdminSpace, AllowedEmail, AssistantStatus, AudioLanguage,
     AutoSourceReport, AutomationStatus, ClearedRequests, Download, DownloadState, DynamicRange,
     Member, PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release,
-    ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, Resolution, SearchObserver,
-    SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport, TorznabSource,
-    VideoCodec,
+    ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, RequestProblem, Resolution,
+    SearchObserver, SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport,
+    TorznabSource, VideoCodec,
 };
 pub use catalog::{
     AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, PlexLink,
@@ -40,7 +40,9 @@ pub use catalog::{
 pub use error::CoreError;
 pub use google::{GoogleAuthorization, begin_google_sign_in, complete_google_sign_in};
 pub use push::PushPlatform;
-pub use watchlist::{RequestStatus, Watchlist, WatchlistError, WatchlistItem, WatchlistSnapshot};
+pub use watchlist::{
+    RequestStatus, SeasonProgress, Watchlist, WatchlistError, WatchlistItem, WatchlistSnapshot,
+};
 #[cfg(feature = "admin")]
 pub use webhook::{WebhookStatus, WebhookUrls};
 

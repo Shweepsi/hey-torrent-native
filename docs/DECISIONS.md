@@ -746,6 +746,50 @@ si elle y était.
   plus. Les séries déjà passées en « Vu » ou « Sur Plex » à tort ne sont pas
   corrigées d'elles-mêmes : il faut redemander la saison.
 
+## Décidé le 2026-12-23 : séries envoyées en partie
+
+Demande du propriétaire : « En cours » laissait croire que toute la série se
+téléchargeait.
+
+- **État par saison** (`season_progress`, calculé par le Worker à la lecture) :
+  sur Plex, en téléchargement, en attente (sortie, pas envoyée), en cours de
+  diffusion, à venir. Absent quand tout se télécharge, ou si TMDB ne répond
+  pas : l'app montre alors l'état seul, comme avant.
+- **Affichage simplifié** (« Simplifier pour ne pas perturber l'utilisateur ») :
+  une pastille, deux quand une partie de la série est déjà là, aucune phrase. Le détail par saison et les problèmes d'envoi ne
+  se lisent que dans l'espace admin (`docs/DESIGN.md`).
+- **La demande est partagée, l'état est personnel** : chacun voit celui des
+  saisons qu'il a choisies. Toutes sur Plex : « Sur Plex » ; aucune envoyée :
+  « Demandé ». L'état de la demande elle-même ne change pas.
+- **Lien avec « Vu »** (« Corréler avec Vus », migration 0020) : une saison est
+  vue si la personne l'a marquée (`watchlist_items.seen_seasons`) ou si elle en
+  a lu sur Plex tous les épisodes déjà diffusés. « Vu » sur une série dont des
+  saisons sont à voir et la suite attendue ne marque que les saisons sur Plex ;
+  la demande reste (choix du propriétaire). Si tout ce qui est sur Plex est
+  déjà vu, « Vu » vaut pour toute la série et retire la demande, après
+  confirmation. Une app d'avant la v0.36.0 garde l'ancien effet, que son
+  message annonce.
+- **Série « Vu », nouvelle saison** : « Watchlist » ouvre le choix des saisons
+  si la fiche en a une de plus. Une saison ajoutée : les précédentes restent
+  vues. Les mêmes saisons : la série est à revoir depuis le début. Retirer le
+  titre oublie ce qui était marqué.
+- **Saisons parties** (`sentSeasons`) : notées à chaque envoi, du Worker ou du
+  téléphone (d'après le nom de la release) ; un nom sans saison vaut pour toute
+  la demande, un épisode seul pour aucune saison. Remplace « un envoi depuis le
+  téléphone vaut pour toute la demande » (2026-12-16).
+- **Recherche** : une série « en cours » est cherchée pour ce qui manque, quel
+  que soit l'envoi (avec l'envoi automatique allumé, comme avant).
+- **Suivi des envois** (`src/downloads.ts`, migration 0019) : chaque heure, le
+  Worker relit dans qBittorrent les torrents étiquetés par l'app. Bloqué (24 h
+  sans avancer, ou en erreur), supprimé avant la fin, ou fini depuis 12 h sans
+  arriver sur Plex : une push à l'administrateur, une fois par problème. Un
+  torrent en pause n'est pas bloqué ; un torrent jamais vu ne déclenche rien.
+- **Saison arrivée pendant sa diffusion** : `notified.episodes` garde le nombre
+  d'épisodes alors diffusés. À la fin de la saison, Plex est relu ; s'il manque
+  des épisodes, la demande repart en recherche. Pendant la diffusion, elle
+  reste disponible (Claude ne retient que des saisons entières). Les saisons
+  annoncées avant cette version ne sont pas reprises.
+
 ## Relance de l'accord IA (2026-12-23)
 
 - **Une seule relance, dans l'app, sans push** : la migration 0018 oublie la

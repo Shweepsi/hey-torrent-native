@@ -362,6 +362,7 @@ describe("ajout", () => {
       seasons: null,
       added_at: NOW,
       status: "requested",
+      season_progress: null,
       refusal_reason: null,
       watched_at: null,
     });

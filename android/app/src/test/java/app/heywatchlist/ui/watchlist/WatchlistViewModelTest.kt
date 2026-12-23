@@ -4,6 +4,7 @@ import app.heywatchlist.MainDispatcherRule
 import app.heywatchlist.core.FakeWatchlistGateway
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.RequestState
+import app.heywatchlist.core.SeasonProgress
 import app.heywatchlist.core.WatchlistFailure
 import app.heywatchlist.core.entryOf
 import app.heywatchlist.core.titleOf
@@ -120,6 +121,23 @@ class WatchlistViewModelTest {
         advanceUntilIdle()
         assertEquals(false, viewModel.uiState.value.entryFor(MediaKind.Movie, 603)?.watched)
         assertTrue(viewModel.uiState.value.busy.isEmpty())
+    }
+
+    @Test
+    fun seasonsMarkedSeenKeepTheRequest() = runTest(main.dispatcher) {
+        val waiting = entryOf(95, MediaKind.Tv, seasons = listOf(1, 2, 3))
+            .copy(seasonProgress = SeasonProgress(onPlex = listOf(1, 2), seen = listOf(1), announced = listOf(3)))
+        assertTrue(waiting.hasSeasonsToSee)
+        gateway.stored += waiting
+        val viewModel = WatchlistViewModel(gateway)
+        viewModel.markSeasonsSeen(95)
+        advanceUntilIdle()
+        val entry = viewModel.uiState.value.entryFor(MediaKind.Tv, 95)
+        assertEquals(listOf("seen Tv-95", "refresh"), gateway.calls)
+        assertEquals(false, entry?.watched)
+        assertEquals(RequestState.Requested, entry?.state)
+        // Tout ce qui est sur Plex est vu : « Vu » vaudra pour toute la série, après confirmation.
+        assertEquals(false, entry?.hasSeasonsToSee)
     }
 
     @Test

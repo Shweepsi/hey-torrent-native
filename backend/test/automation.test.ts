@@ -712,7 +712,7 @@ describe("saison par saison", () => {
     expect(await row("r-pack")).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01-S02.MULTi" });
     expect(searchedSeasons()).toEqual([]);
     expect(added()).toHaveLength(2 - 1);
-    expect(await sentSeasons("r-pack")).toBeNull();
+    expect(await sentSeasons("r-pack")).toBe("[1,2]");
   });
 
   it("sans pack : une recherche et une release par saison, tout part", async () => {
@@ -832,6 +832,200 @@ describe("saison par saison", () => {
     expect(searchedSeasons()).toEqual([]);
     expect(callsTo("api.anthropic.com")).toHaveLength(1);
     expect(await row("r-coupe")).toMatchObject({ status: "requested", candidate_title: null });
+  });
+
+  /** Saison 2 en cours de diffusion (1 épisode sur 2), saison 3 annoncée. */
+  const AIRING = { ...SHOW, last_episode_to_air: { season_number: 2, episode_number: 1 } };
+  const PHONE_ID = "11111111-2222-4333-8444-555555555555";
+  const NO_SEASON = { on_plex: [], downloading: [], waiting: [], airing: [], announced: [] };
+  const sendFromPhone = async (title: string) => {
+    const response = await call("POST", `/v1/admin/requests/${PHONE_ID}/start`, { release_title: title }, admin.access_token);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { request: Record<string, unknown> }).request;
+  };
+  const arrive = (season: number) =>
+    env.DB.prepare("INSERT INTO notified (event_key, media_type, tmdb_id, season, created_at) VALUES (?, 'tv', 303, ?, ?)")
+      .bind(`tv:303:s${season}`, season, NOW)
+      .run();
+  const theirItem = async () => {
+    const response = await call("GET", "/v1/watchlist", undefined, member.access_token);
+    return ((await response.json()) as { items: Record<string, unknown>[] }).items.find((i) => i.tmdb_id === 303);
+  };
+  const plexMember = () => env.DB.prepare("UPDATE users SET plex_mode = 1 WHERE id = ?").bind(member.user.id).run();
+
+  it("envoi depuis le téléphone : seule la saison du nom est partie, l'autre est cherchée puis envoyée", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries(PHONE_ID, [1, 2]);
+    world({ tmdb: SHOW, feed: perSeason([2]), claude: () => claudeChoice("c0", "Saison 2."), qbit: () => new Response("Ok.") });
+    const sent = await sendFromPhone("La.Serie.S01.MULTi");
+    expect(sent).toMatchObject({ status: "in_progress", season_progress: { ...NO_SEASON, downloading: [1], waiting: [2] } });
+    expect(sent).not.toHaveProperty("sent_seasons");
+    await run();
+    expect(searchedSeasons()).toEqual([2]);
+    expect(await row(PHONE_ID)).toMatchObject({ status: "in_progress", release_title: "La.Serie.S01.MULTi + La.Serie.S02.MULTi" });
+    expect(await sentSeasons(PHONE_ID)).toBe("[1,2]");
+  });
+
+  it("envoi du téléphone d'avant la note des saisons : le nom de la release les dit", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-ancien", [1, 2]);
+    await env.DB.prepare("UPDATE requests SET status = 'in_progress', release_title = 'La.Serie.S01.MULTi' WHERE id = 'r-ancien'").run();
+    world({ tmdb: SHOW, feed: perSeason([2]), claude: () => claudeChoice("c0", "Saison 2."), qbit: () => new Response("Ok.") });
+    await run();
+    expect(searchedSeasons()).toEqual([2]);
+    expect(await sentSeasons("r-ancien")).toBe("[1,2]");
+  });
+
+  it("une intégrale envoyée du téléphone vaut pour toute la demande", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries(PHONE_ID, [1, 2]);
+    world({ tmdb: SHOW, feed: perSeason([1, 2]), qbit: () => new Response("Ok.") });
+    expect(await sendFromPhone("La.Serie.INTEGRALE.MULTi")).toMatchObject({ season_progress: null });
+    fetchCalls.length = 0;
+    await run();
+    expect(callsTo("source.test")).toHaveLength(0);
+  });
+
+  it("deux envois du téléphone s'ajoutent ; renvoyer une saison garde l'autre", async () => {
+    await wantSeries(PHONE_ID, [1, 2]);
+    world({ tmdb: SHOW });
+    await sendFromPhone("La.Serie.S01.MULTi");
+    expect(await sendFromPhone("La.Serie.S02.MULTi")).toMatchObject({ release_title: "La.Serie.S01.MULTi + La.Serie.S02.MULTi", season_progress: null });
+    expect(await sendFromPhone("La.Serie.S01-S02.VFF")).toMatchObject({ release_title: "La.Serie.S01-S02.VFF" });
+    expect(await sentSeasons(PHONE_ID)).toBe("[1,2]");
+  });
+
+  it("saison déjà sur Plex, saison annoncée : la seule qui manque et sortie est cherchée", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-reste", [1, 2, 3]);
+    await arrive(1);
+    world({ tmdb: SHOW, feed: perSeason([2]), claude: () => claudeChoice("c0", "Saison 2."), qbit: () => new Response("Ok.") });
+    await run();
+    expect(searchedSeasons()).toEqual([2]);
+    expect(await sentSeasons("r-reste")).toBe("[2]");
+  });
+
+  it("aucune saison voulue n'est sortie : rien n'est cherché", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-annonce", [3]);
+    world({ tmdb: SHOW });
+    await run();
+    expect(callsTo("source.test")).toHaveLength(0);
+    expect((await row("r-annonce"))?.status).toBe("requested");
+  });
+
+  it("demande remise en attente alors que tout est sur Plex : cherchée de nouveau en entier", async () => {
+    await saveSettings(AUTO_QBIT);
+    await wantSeries("r-refaire", [1]);
+    await arrive(1);
+    world({ tmdb: SHOW, feed: perSeason([1]), claude: () => claudeChoice("none", "Rien.") });
+    await run();
+    expect(searchedSeasons()).toEqual([1]);
+  });
+
+  it("chacun voit l'état de ses saisons, sans le nom des releases", async () => {
+    await plexMember();
+    await wantSeries(PHONE_ID, [1, 2, 3]);
+    world({ tmdb: AIRING });
+    await sendFromPhone("La.Serie.S01.MULTi");
+    const progress = { ...NO_SEASON, downloading: [1], airing: [2], announced: [3] };
+    const seen = await theirItem();
+    expect(seen).toMatchObject({ status: "in_progress", season_progress: progress });
+    expect(JSON.stringify(seen)).not.toContain("MULTi");
+
+    await arrive(1);
+    expect(await theirItem()).toMatchObject({ status: "in_progress", season_progress: { ...progress, on_plex: [1], downloading: [] } });
+
+    const want = (seasons: number[]) =>
+      env.DB.prepare("UPDATE watchlist_items SET seasons = ? WHERE user_id = ?").bind(JSON.stringify(seasons), member.user.id).run();
+    await want([1]);
+    expect(await theirItem()).toMatchObject({ status: "available", season_progress: null });
+    await want([2]);
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: { ...NO_SEASON, airing: [2] } });
+  });
+
+  it("deux saisons sur Plex, la suivante demandée : les deux se lisent, invité et administrateur", async () => {
+    await plexMember();
+    await wantSeries("r-suite", [1, 2, 3]);
+    world({ tmdb: SHOW });
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: null });
+    await arrive(1);
+    await arrive(2);
+    const progress = { ...NO_SEASON, on_plex: [1, 2], announced: [3] };
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: progress });
+    const response = await call("GET", "/v1/admin/requests?status=all", undefined, admin.access_token);
+    expect(((await response.json()) as { requests: unknown[] }).requests[0]).toMatchObject({ status: "requested", season_progress: progress });
+
+    // Quelqu'un d'autre a demandé la saison 3 : qui voulait les deux premières les a.
+    await env.DB.prepare("UPDATE watchlist_items SET seasons = '[1,2]' WHERE user_id = ?").bind(member.user.id).run();
+    expect(await theirItem()).toMatchObject({ status: "available", season_progress: null });
+    // Remise en attente à la main : elle le reste.
+    await env.DB.prepare("UPDATE requests SET reopened_at = ? WHERE id = 'r-suite'").bind(NOW).run();
+    expect(await theirItem()).toMatchObject({ status: "requested", season_progress: null });
+  });
+
+  const change = async (body: Record<string, unknown>) => {
+    const response = await call("PUT", "/v1/watchlist/tv/303", body, member.access_token);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { item: Record<string, unknown> }).item;
+  };
+
+  it("saisons marquées vues : la suite reste demandée, et la prochaine arrivée se distingue", async () => {
+    await plexMember();
+    await wantSeries("r-vues", [1, 2, 3]);
+    world({ tmdb: SHOW });
+    await arrive(1);
+    await arrive(2);
+    const progress = { ...NO_SEASON, on_plex: [1, 2], announced: [3] };
+    const body = { seasons: [1, 2, 3], watched: false, seen_seasons: [1, 2] };
+    expect(await change(body)).toMatchObject({ status: "requested", watched_at: null, season_progress: { ...progress, seen: [1, 2] } });
+    // Le même envoi deux fois ne change rien, et rien d'interne ne sort.
+    const again = await change(body);
+    expect(again).toMatchObject({ status: "requested", season_progress: { ...progress, seen: [1, 2] } });
+    expect(again).not.toHaveProperty("seen_seasons");
+    expect((await row("r-vues"))?.status).toBe("requested");
+    // Changer les saisons, sans rien dire de ce qui est vu, le garde.
+    await change({ seasons: [1, 2, 3] });
+    expect(await theirItem()).toMatchObject({ season_progress: { seen: [1, 2] } });
+
+    await env.DB.prepare("UPDATE requests SET status = 'available' WHERE id = 'r-vues'").run();
+    expect(await theirItem()).toMatchObject({ status: "available", season_progress: { ...NO_SEASON, on_plex: [1, 2, 3], seen: [1, 2] } });
+  });
+
+  it("série « Vu » à qui l'on ajoute une saison : les précédentes restent vues ; remise à voir telle quelle, non", async () => {
+    await plexMember();
+    await wantSeries("r-ajout", [1, 2]);
+    world({ tmdb: SHOW });
+    await arrive(1);
+    await arrive(2);
+    await change({ seasons: [1, 2], watched: true });
+    expect(await change({ seasons: [1, 2, 3], watched: false })).toMatchObject({
+      status: "requested",
+      season_progress: { on_plex: [1, 2], seen: [1, 2], announced: [3] },
+    });
+    await change({ seasons: [1, 2, 3], watched: true });
+    expect(await change({ seasons: [1, 2, 3], watched: false })).toMatchObject({ season_progress: { on_plex: [1, 2], seen: [] } });
+    // Retirée puis redemandée : on repart de rien.
+    await change({ seasons: [1, 2, 3], watched: false, seen_seasons: [1] });
+    await call("DELETE", "/v1/watchlist/tv/303", undefined, member.access_token);
+    expect(await change({ seasons: [1, 2, 3], watched: false })).toMatchObject({ season_progress: { seen: [] } });
+  });
+
+  it("saisons vues illisibles : refusées", async () => {
+    await plexMember();
+    world({ tmdb: SHOW });
+    for (const seen_seasons of [[], ["1"], [100], "1"]) {
+      const response = await call("PUT", "/v1/watchlist/tv/303", { seasons: [1], seen_seasons }, member.access_token);
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it("TMDB ne répond pas : l'état de la demande, sans détail", async () => {
+    await plexMember();
+    await wantSeries(PHONE_ID, [1, 2]);
+    replyToFetch(() => new Response("{}", { status: 500 }));
+    expect(await sendFromPhone("La.Serie.S01.MULTi")).toMatchObject({ season_progress: null });
+    expect(await theirItem()).toMatchObject({ status: "in_progress", season_progress: null });
   });
 
   it("rien de changé depuis le dernier passage : Claude n'est pas rappelé", async () => {

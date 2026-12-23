@@ -98,8 +98,11 @@ struct WatchlistView: View {
         .overlay(alignment: .trailing) {
             if markable {
                 Button {
-                    // Une demande qui attend serait retirée : on demande d'abord.
-                    if entry.requestPending {
+                    // Des saisons à voir, la suite attendue : elle reste demandée.
+                    // Sinon, une demande qui attend serait retirée : on demande d'abord.
+                    if entry.hasSeasonsToSee {
+                        Task { await watchlist.markSeasonsSeen(entry.ref) }
+                    } else if entry.requestPending {
                         pendingWatch = entry
                     } else {
                         Task { await watchlist.setWatched(entry.title, watched: true) }

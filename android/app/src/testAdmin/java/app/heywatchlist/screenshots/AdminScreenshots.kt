@@ -38,8 +38,10 @@ import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.QbitAuth
 import uniffi.heywatchlist_core.QbitSettings
 import uniffi.heywatchlist_core.RequestFollower
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.SearchOutcome
+import uniffi.heywatchlist_core.SeasonProgress
 import uniffi.heywatchlist_core.ServerSettings
 import uniffi.heywatchlist_core.TorznabSource
 
@@ -93,6 +95,48 @@ class AdminScreenshots {
         val model = RequestsViewModel(gateway)
         Screenshots.capture(rule, "20-admin-demandes") {
             AdminTabs(AdminTab.Requests) { RequestsScreen(viewModel = model, onOpen = {}) }
+        }
+    }
+
+    // Série envoyée en partie : une saison en téléchargement, l'autre encore en diffusion.
+    @Test
+    fun demandeEnPartie() {
+        val title = SampleData.title(2, offset = 3)
+        val request = request(id = "r2", status = RequestStatus.IN_PROGRESS, mediaType = MediaType.TV, seasons = listOf(1u, 2u)).copy(
+            title = title.title,
+            posterUrl = title.posterUrl,
+            releaseTitle = "Une.Serie.S01.MULTi.1080p",
+            seasonProgress = SeasonProgress(
+                onPlex = emptyList(),
+                downloading = listOf(1u),
+                waiting = emptyList(),
+                airing = listOf(2u),
+                announced = emptyList(),
+            ),
+        )
+        val model = RequestViewModel(gateway, request)
+        Screenshots.capture(rule, "20b-admin-demande-en-partie") {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
+            }
+        }
+    }
+
+    // Envoi bloqué : ce qu'il faut vérifier, et de quoi choisir une autre version.
+    @Test
+    fun demandeAVerifier() {
+        val title = SampleData.title(1, offset = 3)
+        val request = request(id = "r1", status = RequestStatus.IN_PROGRESS).copy(
+            title = title.title,
+            posterUrl = title.posterUrl,
+            releaseTitle = "Un.Film.MULTi.1080p",
+            problem = RequestProblem.STUCK,
+        )
+        val model = RequestViewModel(gateway, request)
+        Screenshots.capture(rule, "20c-admin-demande-a-verifier") {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
+            }
         }
     }
 

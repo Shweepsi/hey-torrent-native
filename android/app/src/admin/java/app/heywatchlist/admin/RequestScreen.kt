@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
+import app.heywatchlist.core.toProgress
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyPoster
@@ -194,7 +195,7 @@ private fun RequestSummary(request: AdminRequest) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             HeyPoster(url = request.posterUrl, modifier = Modifier.width(96.dp).aspectRatio(POSTER_ASPECT_RATIO))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                RequestStatusPill(request.status)
+                RequestStatusPill(request)
                 HeyText(text = requestSubtitle(request), color = HeyTheme.colors.onBackgroundMuted)
                 HeyText(text = followersLabel(request))
                 HeyText(
@@ -203,6 +204,12 @@ private fun RequestSummary(request: AdminRequest) {
                     color = HeyTheme.colors.onBackgroundMuted,
                 )
             }
+        }
+        request.problem?.let {
+            HeyText(text = stringResource(it.labelRes()), style = HeyTheme.typography.caption, color = HeyTheme.colors.error)
+        }
+        request.seasonProgress?.let {
+            HeyText(text = seasonDetail(it.toProgress()), style = HeyTheme.typography.caption)
         }
         request.candidateTitle?.takeIf { request.status == RequestStatus.REQUESTED }?.let {
             HeyText(text = stringResource(R.string.admin_candidate_found, softBreaks(it)), style = HeyTheme.typography.caption)

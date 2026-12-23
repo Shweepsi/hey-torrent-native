@@ -4,6 +4,7 @@ import app.heywatchlist.core.CastMember
 import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.RequestState
+import app.heywatchlist.core.SeasonProgress
 import app.heywatchlist.core.SeasonSummary
 import app.heywatchlist.core.Title
 import app.heywatchlist.core.TitleDetail
@@ -122,6 +123,39 @@ object SampleData {
     /** Watchlist d'un compte libre : aucune demande. */
     val freeWatchlist: List<WatchlistEntry>
         get() = watchlist.map { it.copy(state = null, refusalReason = null) }
+
+    /** Série (celle de la fiche) dont une saison est envoyée et l'autre encore en diffusion. */
+    val partlySent: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(downloading = listOf(1), airing = listOf(2)))
+
+    /** La même, une fois la première saison arrivée. */
+    val partlyOnPlex: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1), airing = listOf(2)))
+
+    /** Deux saisons sur Plex, la troisième tout juste demandée. */
+    val nextSeasonRequested: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1, 2), waiting = listOf(3)))
+            .mapIndexed { i, entry -> if (i == 0) entry.copy(state = RequestState.Requested, seasons = listOf(1, 2, 3)) else entry }
+
+    /** La même, une fois les deux premières saisons vues. */
+    val nextSeasonAfterSeen: List<WatchlistEntry>
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1, 2), seen = listOf(1, 2), waiting = listOf(3)))
+            .mapIndexed { i, entry -> if (i == 0) entry.copy(state = RequestState.Requested, seasons = listOf(1, 2, 3)) else entry }
+
+    private fun seriesInProgress(progress: SeasonProgress): List<WatchlistEntry> {
+        val summary = seriesDetail.summary
+        val entry = watchlist.first().copy(
+            kind = summary.kind,
+            id = summary.id,
+            title = summary.title,
+            year = summary.year,
+            posterUrl = summary.posterUrl,
+            seasons = listOf(1, 2),
+            state = RequestState.InProgress,
+            seasonProgress = progress,
+        )
+        return listOf(entry) + watchlist.filter { it.key != entry.key }
+    }
 
     /** Watchlist : un titre dans chaque état. */
     val watchlist: List<WatchlistEntry> = listOf(

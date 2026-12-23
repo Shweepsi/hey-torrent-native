@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{Mutex as AsyncMutex, OnceCell};
 
@@ -80,6 +80,76 @@ fn status_wire(status: Option<RequestStatus>) -> &'static str {
     status.map_or(SAVED, RequestStatus::wire)
 }
 
+/// Où en est chaque saison voulue d'une série, quand elles n'en sont pas
+/// toutes au même point que sa demande.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SeasonProgress {
+    /// Sur Plex, avec tous leurs épisodes déjà diffusés.
+    pub on_plex: Vec<u32>,
+    /// Parmi `on_plex` : celles que cette personne a déjà vues.
+    #[uniffi(default = [])]
+    pub seen: Vec<u32>,
+    /// Envoyées, pas encore sur Plex.
+    pub downloading: Vec<u32>,
+    /// Sorties en entier, pas encore envoyées.
+    pub waiting: Vec<u32>,
+    /// Pas envoyées : la diffusion n'est pas finie.
+    pub airing: Vec<u32>,
+    /// Pas envoyées : aucun épisode diffusé.
+    pub announced: Vec<u32>,
+}
+
+/// [`SeasonProgress`] sur le réseau et dans la copie locale.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct WireProgress {
+    on_plex: Vec<u32>,
+    seen: Vec<u32>,
+    downloading: Vec<u32>,
+    waiting: Vec<u32>,
+    airing: Vec<u32>,
+    announced: Vec<u32>,
+}
+
+impl SeasonProgress {
+    /// `None` si la valeur est absente, illisible ou ne dit rien.
+    pub(crate) fn from_wire(value: Value) -> Option<Self> {
+        let wire: WireProgress = serde_json::from_value(value).ok()?;
+        let progress = Self {
+            on_plex: wire.on_plex,
+            seen: wire.seen,
+            downloading: wire.downloading,
+            waiting: wire.waiting,
+            airing: wire.airing,
+            announced: wire.announced,
+        };
+        let known = [
+            &progress.on_plex,
+            &progress.downloading,
+            &progress.waiting,
+            &progress.airing,
+            &progress.announced,
+        ];
+        known
+            .iter()
+            .any(|seasons| !seasons.is_empty())
+            .then_some(progress)
+    }
+
+    /// Texte gardé dans la copie locale.
+    fn to_text(&self) -> Option<String> {
+        serde_json::to_string(&WireProgress {
+            on_plex: self.on_plex.clone(),
+            seen: self.seen.clone(),
+            downloading: self.downloading.clone(),
+            waiting: self.waiting.clone(),
+            airing: self.airing.clone(),
+            announced: self.announced.clone(),
+        })
+        .ok()
+    }
+}
+
 /// Un titre de la watchlist et l'état de sa demande.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct WatchlistItem {
@@ -102,6 +172,9 @@ pub struct WatchlistItem {
     pub pending: bool,
     /// Marqué « Vu » à cette date (secondes Unix) ; `None` : à voir.
     pub watched_at: Option<i64>,
+    /// Série demandée : détail par saison ; `None` : l'état suffit.
+    #[uniffi(default = None)]
+    pub season_progress: Option<SeasonProgress>,
 }
 
 /// La watchlist après un changement local ou une synchronisation.
@@ -229,6 +302,7 @@ impl Watchlist {
                 poster_url: title.poster_url,
                 seasons,
                 watched: false,
+                seen_seasons: None,
             }),
         })?;
         Ok(self.local_snapshot(store).await)
@@ -263,8 +337,42 @@ impl Watchlist {
                 poster_url: title.poster_url,
                 seasons,
                 watched,
+                seen_seasons: None,
             }),
         })?;
+        Ok(self.local_snapshot(store).await)
+    }
+
+    /// Marque vues les saisons de cette série qui sont sur Plex ; celles qui
+    /// n'y sont pas encore restent demandées. Sans effet si aucune saison n'est
+    /// connue sur Plex. Mis en file et rendu aussitôt, comme
+    /// [`Watchlist::add`].
+    pub async fn mark_seasons_seen(
+        &self,
+        tmdb_id: u64,
+    ) -> Result<WatchlistSnapshot, WatchlistError> {
+        let store = self.store_for_user().await?;
+        let known = store
+            .view(None)
+            .into_iter()
+            .find(|item| item.media_type == MediaType::Tv && item.tmdb_id == tmdb_id);
+        if let Some(item) = known {
+            let on_plex = item.season_progress.map(|p| p.on_plex).unwrap_or_default();
+            if !on_plex.is_empty() {
+                store.queue(&Change {
+                    media_type: MediaType::Tv,
+                    tmdb_id,
+                    action: Action::Put(Draft {
+                        title: item.title,
+                        year: item.year,
+                        poster_url: item.poster_url,
+                        seasons: item.seasons,
+                        watched: false,
+                        seen_seasons: Some(on_plex),
+                    }),
+                })?;
+            }
+        }
         Ok(self.local_snapshot(store).await)
     }
 
@@ -348,8 +456,12 @@ impl Watchlist {
             );
             let result = match &change.change.action {
                 Action::Put(draft) => {
-                    let body =
+                    let mut body =
                         serde_json::json!({ "seasons": draft.seasons, "watched": draft.watched });
+                    if let (Some(seen), Some(fields)) = (&draft.seen_seasons, body.as_object_mut())
+                    {
+                        fields.insert("seen_seasons".to_owned(), serde_json::json!(seen));
+                    }
                     self.account
                         .send_bytes(reqwest::Method::PUT, &target, Some(&body))
                         .await
@@ -434,6 +546,8 @@ struct WireItem {
     /// Absent d'un serveur antérieur : à voir.
     #[serde(default)]
     watched_at: Option<i64>,
+    #[serde(default)]
+    season_progress: Option<Value>,
 }
 
 impl WireItem {
@@ -457,6 +571,7 @@ impl WireItem {
                 .filter(|reason| !reason.is_empty()),
             pending: false,
             watched_at: self.watched_at,
+            season_progress: self.season_progress.and_then(SeasonProgress::from_wire),
         })
     }
 }
@@ -500,6 +615,8 @@ struct Draft {
     seasons: Option<Vec<u32>>,
     /// « Vu » ; faux : à voir.
     watched: bool,
+    /// Saisons que la personne vient de marquer vues ; la suite reste demandée.
+    seen_seasons: Option<Vec<u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -544,6 +661,7 @@ CREATE TABLE IF NOT EXISTS items (
     status TEXT NOT NULL,
     refusal_reason TEXT,
     watched_at INTEGER,
+    season_progress TEXT,
     PRIMARY KEY (media_type, tmdb_id)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pending (
@@ -557,14 +675,17 @@ CREATE TABLE IF NOT EXISTS pending (
     seasons TEXT,
     queued_at INTEGER NOT NULL,
     watched INTEGER NOT NULL DEFAULT 0,
+    seen_seasons TEXT,
     UNIQUE (media_type, tmdb_id)
 );";
 
-/// Colonnes ajoutées après la création des tables (« Vu », v0.24.0) : une
-/// copie plus ancienne les reçoit à l'ouverture.
-const ADDED_COLUMNS: [(&str, &str, &str); 2] = [
+/// Colonnes ajoutées après la création des tables (« Vu », v0.24.0 ; détail
+/// par saison et saisons vues, v0.36.0) : une copie plus ancienne les reçoit à l'ouverture.
+const ADDED_COLUMNS: [(&str, &str, &str); 4] = [
     ("items", "watched_at", "INTEGER"),
+    ("items", "season_progress", "TEXT"),
     ("pending", "watched", "INTEGER NOT NULL DEFAULT 0"),
+    ("pending", "seen_seasons", "TEXT"),
 ];
 
 /// Ajoute à une copie plus ancienne les colonnes qui lui manquent.
@@ -643,6 +764,8 @@ impl Store {
     }
 
     /// Met le changement en file ; il remplace celui qui attendait pour ce titre.
+    /// Des saisons marquées vues et pas encore envoyées suivent un autre
+    /// changement de la série, sauf si elle passe en « Vu » en entier.
     fn queue(&self, change: &Change) -> Result<(), WatchlistError> {
         let connection = self.lock()?;
         let (action, draft) = match &change.action {
@@ -652,8 +775,11 @@ impl Store {
         connection
             .execute(
                 "INSERT OR REPLACE INTO pending
-                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at, watched)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 (media_type, tmdb_id, action, title, year, poster_url, seasons, queued_at, watched,
+                  seen_seasons)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                  CASE WHEN ?3 = 'put' AND ?9 = 0 THEN COALESCE(?10,
+                    (SELECT seen_seasons FROM pending WHERE media_type = ?1 AND tmdb_id = ?2)) END)",
                 params![
                     change.media_type.wire(),
                     to_i64(change.tmdb_id),
@@ -664,6 +790,7 @@ impl Store {
                     seasons_text(draft.and_then(|d| d.seasons.as_ref())),
                     unix_now(),
                     draft.is_some_and(|d| d.watched),
+                    seasons_text(draft.and_then(|d| d.seen_seasons.as_ref())),
                 ],
             )
             .map(|_| ())
@@ -677,7 +804,8 @@ impl Store {
             return Vec::new();
         };
         let Ok(mut statement) = connection.prepare(
-            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons, watched
+            "SELECT seq, queued_at, media_type, tmdb_id, action, title, year, poster_url, seasons, watched,
+                seen_seasons
              FROM pending ORDER BY seq",
         ) else {
             return Vec::new();
@@ -694,6 +822,7 @@ impl Store {
                 row.get::<_, Option<String>>(7)?,
                 row.get::<_, Option<String>>(8)?,
                 row.get::<_, bool>(9)?,
+                row.get::<_, Option<String>>(10)?,
             ))
         });
         let Ok(rows) = rows else {
@@ -701,7 +830,19 @@ impl Store {
         };
         rows.filter_map(Result::ok)
             .filter_map(
-                |(seq, queued_at, media, id, action, title, year, poster_url, seasons, watched)| {
+                |(
+                    seq,
+                    queued_at,
+                    media,
+                    id,
+                    action,
+                    title,
+                    year,
+                    poster_url,
+                    seasons,
+                    watched,
+                    seen,
+                )| {
                     let action = match action.as_str() {
                         "put" => Action::Put(Draft {
                             title: title?,
@@ -709,6 +850,7 @@ impl Store {
                             poster_url,
                             seasons: seasons_of(seasons),
                             watched,
+                            seen_seasons: seasons_of(seen),
                         }),
                         "delete" => Action::Delete,
                         _ => return None,
@@ -807,7 +949,10 @@ impl Store {
                         refusal_reason: None,
                         pending: true,
                         watched_at: None,
+                        season_progress: None,
                     });
+                    // Le détail connu vaut pour les saisons d'avant le changement.
+                    item.season_progress = None;
                     item.seasons = draft.seasons;
                     item.pending = true;
                     // Déjà vu : la date connue reste ; sinon, celle du changement.
@@ -842,7 +987,7 @@ impl Store {
         };
         let Ok(mut statement) = connection.prepare(
             "SELECT media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason,
-                watched_at
+                watched_at, season_progress
              FROM items",
         ) else {
             return Vec::new();
@@ -859,6 +1004,7 @@ impl Store {
                 row.get::<_, String>(7)?,
                 row.get::<_, Option<String>>(8)?,
                 row.get::<_, Option<i64>>(9)?,
+                row.get::<_, Option<String>>(10)?,
             ))
         });
         let Ok(rows) = rows else {
@@ -877,6 +1023,7 @@ impl Store {
                     status,
                     reason,
                     watched_at,
+                    progress,
                 )| {
                     Some(WatchlistItem {
                         media_type: MediaType::from_wire(&media)?,
@@ -890,6 +1037,9 @@ impl Store {
                         refusal_reason: reason,
                         pending: false,
                         watched_at,
+                        season_progress: progress
+                            .and_then(|text| serde_json::from_str(&text).ok())
+                            .and_then(SeasonProgress::from_wire),
                     })
                 },
             )
@@ -900,8 +1050,9 @@ impl Store {
 fn insert_item(connection: &Connection, item: &WatchlistItem) {
     let _ = connection.execute(
         "INSERT OR REPLACE INTO items
-         (media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason, watched_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         (media_type, tmdb_id, title, year, poster_url, seasons, added_at, status, refusal_reason, watched_at,
+          season_progress)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             item.media_type.wire(),
             to_i64(item.tmdb_id),
@@ -913,6 +1064,7 @@ fn insert_item(connection: &Connection, item: &WatchlistItem) {
             status_wire(item.status),
             item.refusal_reason,
             item.watched_at,
+            item.season_progress.as_ref().and_then(SeasonProgress::to_text),
         ],
     );
 }
@@ -928,6 +1080,7 @@ mod tests {
             poster_url: None,
             seasons,
             watched: false,
+            seen_seasons: None,
         })
     }
 
@@ -952,6 +1105,7 @@ mod tests {
             refusal_reason: None,
             pending: false,
             watched_at: None,
+            season_progress: None,
         }
     }
 
@@ -959,6 +1113,43 @@ mod tests {
         let store = Store::open(":memory:").unwrap();
         store.bind_user("u1").unwrap();
         store
+    }
+
+    #[test]
+    fn season_progress_is_read_kept_and_dropped_with_a_local_change() {
+        let store = Store::open(":memory:").unwrap();
+        let items = decode_list(
+            r#"{"items":[
+            {"media_type":"tv","tmdb_id":1,"title":"Une","poster_path":null,"year":null,
+             "seasons":[1,2],"added_at":30,"status":"in_progress","refusal_reason":null,
+             "season_progress":{"on_plex":[],"downloading":[1],"waiting":[],"airing":[2],"announced":[]}},
+            {"media_type":"tv","tmdb_id":2,"title":"Deux","poster_path":null,"year":null,
+             "seasons":[1,2],"added_at":20,"status":"in_progress","refusal_reason":null,
+             "season_progress":{"on_plex":[1],"announced":[2]}},
+            {"media_type":"tv","tmdb_id":3,"title":"Trois","poster_path":null,"year":null,
+             "seasons":[1],"added_at":10,"status":"in_progress","refusal_reason":null,
+             "season_progress":"illisible"}
+        ]}"#
+            .as_bytes(),
+        )
+        .unwrap();
+        store.replace_items(&items);
+        let view = store.view(None);
+        let first = view[0].season_progress.as_ref().unwrap();
+        assert_eq!((&first.downloading, &first.airing), (&vec![1], &vec![2]));
+        let second = view[1].season_progress.as_ref().unwrap();
+        assert_eq!((&second.on_plex, &second.announced), (&vec![1], &vec![2]));
+        // Détail illisible : l'entrée reste, sans détail.
+        assert_eq!(view[2].season_progress, None);
+
+        store
+            .queue(&Change {
+                media_type: MediaType::Tv,
+                tmdb_id: 1,
+                action: draft("Une", Some(vec![1])),
+            })
+            .unwrap();
+        assert_eq!(store.view(None)[0].season_progress, None);
     }
 
     #[test]
@@ -1061,6 +1252,7 @@ mod tests {
                     poster_url: None,
                     seasons: None,
                     watched,
+                    seen_seasons: None,
                 }),
             )
         };
