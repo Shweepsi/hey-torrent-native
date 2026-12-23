@@ -79,6 +79,31 @@ pub struct AdminRequest {
     /// téléchargement.
     #[uniffi(default = None)]
     pub season_progress: Option<SeasonProgress>,
+    /// Envoi à vérifier ; `None` : tout va bien.
+    #[uniffi(default = None)]
+    pub problem: Option<RequestProblem>,
+}
+
+/// Ce qui empêche une demande envoyée d'arriver sur Plex, vu par le serveur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum RequestProblem {
+    /// Téléchargement en erreur, ou qui n'avance plus depuis un jour.
+    Stuck,
+    /// Torrent supprimé avant la fin.
+    Gone,
+    /// Téléchargé, mais toujours pas sur Plex.
+    Absent,
+}
+
+impl RequestProblem {
+    fn from_wire(value: &str) -> Option<Self> {
+        match value {
+            "stuck" => Some(Self::Stuck),
+            "gone" => Some(Self::Gone),
+            "absent" => Some(Self::Absent),
+            _ => None,
+        }
+    }
 }
 
 /// Un compte, vu par l'administrateur.
@@ -177,6 +202,8 @@ struct WireRequest {
     auto_checked_at: Option<i64>,
     #[serde(default)]
     season_progress: Option<serde_json::Value>,
+    #[serde(default)]
+    problem: Option<String>,
 }
 
 impl WireRequest {
@@ -214,6 +241,7 @@ impl WireRequest {
             candidate_found_at: self.candidate_found_at,
             auto_checked_at: self.auto_checked_at,
             season_progress: self.season_progress.and_then(SeasonProgress::from_wire),
+            problem: self.problem.as_deref().and_then(RequestProblem::from_wire),
         })
     }
 }

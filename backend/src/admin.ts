@@ -18,7 +18,7 @@ import { DEMO_USER_ID } from "./demo";
 import { forgetHistory, linkPlexAccount, listPlexAccounts, unlinkPlexAccount } from "./history";
 import { testPlex } from "./plex";
 import { decryptText, encryptText } from "./crypto";
-import type { DownloadColumns, DownloadState } from "./downloads";
+import type { DownloadState } from "./downloads";
 import type { Env } from "./env";
 import { ApiError, json, noContent, optionalString, readJson, requiredString } from "./http";
 import type { PushSender } from "./push";
@@ -79,7 +79,10 @@ interface RequestRow {
   sent_seasons: string | null;
 }
 
-interface DownloadRow extends RequestRow, DownloadColumns {}
+interface DownloadRow extends RequestRow {
+  download_state: DownloadState | null;
+  download_alerted_at: number | null;
+}
 
 interface FollowerRow {
   request_id: string;
@@ -95,20 +98,23 @@ export interface AdminFollower {
   added_at: number;
 }
 
+/** Téléchargement bloqué, supprimé avant la fin, ou fini sans arriver sur Plex. */
+export type RequestProblem = "stuck" | "gone" | "absent";
+
 export interface AdminRequest extends Omit<RequestRow, "sent_seasons"> {
   followers: AdminFollower[];
   /** Saisons à chercher : `null` si quelqu'un veut toute la série (ou un film). */
   seasons: number[] | null;
   /** Série « en cours » dont une saison voulue n'est pas partie, ou déjà arrivée ; sinon `null`. */
   season_progress: SeasonProgress | null;
-  /** Demande « en cours » : son téléchargement, au dernier passage horaire ; `null` : pas encore vu. */
-  download: { state: DownloadState; progress: number; since: number } | null;
+  /** Envoi à vérifier (l'administrateur en a été prévenu) ; `null` : tout va bien. */
+  problem: RequestProblem | null;
 }
 
 const REQUEST_COLUMNS = `id, media_type, tmdb_id, title, poster_path, year, status, refusal_reason,
   release_title, torrent_hash, created_at, updated_at, handled_at,
   candidate_title, candidate_reason, candidate_found_at, auto_checked_at, sent_seasons,
-  download_state, download_progress, download_since`;
+  download_state, download_alerted_at`;
 
 function seasonsOf(raw: string | null): number[] | null {
   if (raw === null) return null;
@@ -140,9 +146,9 @@ async function progressOf(env: Env, fetcher: FetchLike, row: RequestRow, seasons
   return progress && progress.downloading.length < seasons.length ? progress : null;
 }
 
-function downloadOf(row: DownloadRow): AdminRequest["download"] {
-  if (row.status !== "in_progress" || row.download_state === null) return null;
-  return { state: row.download_state, progress: row.download_progress ?? 0, since: row.download_since ?? row.updated_at };
+function problemOf(row: DownloadRow): RequestProblem | null {
+  if (row.status !== "in_progress" || row.download_alerted_at === null) return null;
+  return row.download_state === "stuck" || row.download_state === "gone" ? row.download_state : "absent";
 }
 
 /** Les demandes données, avec leurs suiveurs vivants (watchlists non retirées) et l'état de leurs saisons. */
@@ -170,8 +176,8 @@ async function withFollowers(env: Env, fetcher: FetchLike, rows: DownloadRow[], 
     rows.map(async (row) => {
       const list = followers.get(row.id) ?? [];
       const seasons = scope(row, list);
-      const { sent_seasons: _sent, download_state: _state, download_progress: _progress, download_since: _since, ...shown } = row;
-      return { ...shown, followers: list, seasons, season_progress: await progressOf(env, fetcher, row, seasons, now), download: downloadOf(row) };
+      const { sent_seasons: _sent, download_state: _state, download_alerted_at: _alerted, ...shown } = row;
+      return { ...shown, followers: list, seasons, season_progress: await progressOf(env, fetcher, row, seasons, now), problem: problemOf(row) };
     }),
   );
 }

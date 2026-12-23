@@ -85,7 +85,7 @@ final class StoreScreenshotTests: XCTestCase {
 
     func testRevue7FichePartielle() async throws {
         let catalog = await StoreData.catalog()
-        let states = SeasonStates(onPlex: [1], airing: [2], partlyOnPlex: true)
+        let states = SeasonStates(onPlex: [1], airing: [2])
         try await capture("revue-7-fiche-serie-en-partie") {
             DetailScene(catalog: catalog, id: 3, entry: StoreData.entry(3, state: .inProgress, seasonStates: states), plexMode: true)
         }

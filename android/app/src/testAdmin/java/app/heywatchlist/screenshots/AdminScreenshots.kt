@@ -38,6 +38,7 @@ import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.QbitAuth
 import uniffi.heywatchlist_core.QbitSettings
 import uniffi.heywatchlist_core.RequestFollower
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.SearchOutcome
 import uniffi.heywatchlist_core.SeasonProgress
@@ -111,11 +112,28 @@ class AdminScreenshots {
                 waiting = emptyList(),
                 airing = listOf(2u),
                 announced = emptyList(),
-                partlyOnPlex = false,
             ),
         )
         val model = RequestViewModel(gateway, request)
         Screenshots.capture(rule, "20b-admin-demande-en-partie") {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
+            }
+        }
+    }
+
+    // Envoi bloqué : ce qu'il faut vérifier, et de quoi choisir une autre version.
+    @Test
+    fun demandeAVerifier() {
+        val title = SampleData.title(1, offset = 3)
+        val request = request(id = "r1", status = RequestStatus.IN_PROGRESS).copy(
+            title = title.title,
+            posterUrl = title.posterUrl,
+            releaseTitle = "Un.Film.MULTi.1080p",
+            problem = RequestProblem.STUCK,
+        )
+        val model = RequestViewModel(gateway, request)
+        Screenshots.capture(rule, "20c-admin-demande-a-verifier") {
             Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 RequestScreen(viewModel = model, onBack = {}, onChanged = {})
             }

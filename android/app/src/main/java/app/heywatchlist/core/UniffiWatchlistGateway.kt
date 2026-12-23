@@ -80,7 +80,6 @@ internal fun CoreSeasonProgress.toProgress() = SeasonProgress(
     waiting = waiting.map { it.toInt() },
     airing = airing.map { it.toInt() },
     announced = announced.map { it.toInt() },
-    partlyOnPlex = partlyOnPlex,
 )
 
 internal fun WatchlistItem.toEntry() = WatchlistEntry(

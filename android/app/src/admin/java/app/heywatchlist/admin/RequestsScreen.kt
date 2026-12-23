@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
-import app.heywatchlist.core.toProgress
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyPullToRefresh
@@ -34,7 +33,6 @@ import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.theme.HeyTheme
-import app.heywatchlist.ui.watchlist.seasonProgressLabel
 import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.RequestStatus
@@ -101,7 +99,7 @@ private fun RequestRow(request: AdminRequest, onClick: () -> Unit) {
                     text = requestSubtitle(request),
                     style = HeyTheme.typography.caption,
                     color = HeyTheme.colors.onBackgroundMuted,
-                    maxLines = if (request.seasonProgress == null) 2 else 4,
+                    maxLines = 2,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FollowerAvatars(request)
@@ -156,7 +154,7 @@ private fun FollowerAvatars(request: AdminRequest) {
     }
 }
 
-/** « Film · 2001 », « Série · 2008 · saisons 1, 2 », ou le détail par saison d'une série envoyée en partie. */
+/** « Film · 2001 », « Série · 2008 · saisons 1, 2 ». */
 @Composable
 fun requestSubtitle(request: AdminRequest): String {
     val parts = mutableListOf(
@@ -165,10 +163,7 @@ fun requestSubtitle(request: AdminRequest): String {
     request.year?.let { parts += it.toString() }
     if (request.mediaType == MediaType.TV) {
         val seasons = request.seasons
-        val progress = request.seasonProgress
-        parts += if (progress != null) {
-            seasonProgressLabel(progress.toProgress())
-        } else if (seasons.isNullOrEmpty()) {
+        parts += if (seasons.isNullOrEmpty()) {
             stringResource(R.string.admin_seasons_all)
         } else {
             pluralStringResource(R.plurals.admin_seasons_some, seasons.size, seasons.sorted().joinToString(", "))

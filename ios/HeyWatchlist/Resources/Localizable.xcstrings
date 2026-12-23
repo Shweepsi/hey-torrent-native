@@ -1801,78 +1801,6 @@
         }
       }
     },
-    "watchlist.progress.airing %@" : {
-      "comment" : "Saisons dont la diffusion n’est pas finie.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ en cours de diffusion"
-          }
-        }
-      }
-    },
-    "watchlist.progress.announced %@" : {
-      "comment" : "Saisons dont aucun épisode n’est diffusé.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ à venir"
-          }
-        }
-      }
-    },
-    "watchlist.progress.downloading %@" : {
-      "comment" : "Saisons envoyées, pas encore sur Plex.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ en téléchargement"
-          }
-        }
-      }
-    },
-    "watchlist.progress.join %@ %@" : {
-      "comment" : "Sépare deux états de saisons.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        }
-      }
-    },
-    "watchlist.progress.onPlex %@" : {
-      "comment" : "Saisons déjà sur Plex ; %@ : « Saison 2 », « Saisons 1, 3 »…",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ sur Plex"
-          }
-        }
-      }
-    },
-    "watchlist.progress.waiting %@" : {
-      "comment" : "Saisons sorties, pas encore envoyées.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ en attente"
-          }
-        }
-      }
-    },
     "watchlist.remove" : {
       "comment" : "Bouton de la fiche.",
       "extractionState" : "manual",
@@ -2041,6 +1969,30 @@
         }
       }
     },
+    "watchlist.seasons.onPlex %@" : {
+      "comment" : "Saisons déjà sur Plex d’une série envoyée en partie ; %@ : « Saison 2 », « Saisons 1, 3 »…",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sur Plex"
+          }
+        }
+      }
+    },
+    "watchlist.seasons.soon %@" : {
+      "comment" : "Saisons envoyées d’une série envoyée en partie ; %@ : « Saison 2 », « Saisons 1, 3 »…",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bientôt sur Plex"
+          }
+        }
+      }
+    },
     "watchlist.state.available" : {
       "comment" : "État d’une demande disponible sur le serveur.",
       "extractionState" : "manual",
@@ -2060,19 +2012,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En cours de téléchargement"
-          }
-        }
-      }
-    },
-    "watchlist.state.partlyOnPlex" : {
-      "comment" : "État d’une série dont une partie des saisons est sur Plex, sans téléchargement en cours.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En partie sur Plex"
+            "value" : "Bientôt sur Plex"
           }
         }
       }

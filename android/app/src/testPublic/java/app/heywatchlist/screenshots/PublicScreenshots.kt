@@ -159,7 +159,7 @@ class PublicScreenshots {
         DetailScene(entries = emptyList(), detail = SampleData.movieOnPlexDetail)
     }
 
-    // Série envoyée en partie, puis première saison arrivée : le détail par saison sous la pastille.
+    // Série envoyée en partie, puis première saison arrivée : la pastille nomme la saison.
     @Test
     fun ficheEnvoyeeEnPartie() = Screenshots.capture(rule, "06i-fiche-envoyee-en-partie") { DetailScene(entries = SampleData.partlySent) }
 

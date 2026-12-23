@@ -130,7 +130,7 @@ object SampleData {
 
     /** La même, une fois la première saison arrivée. */
     val partlyOnPlex: List<WatchlistEntry>
-        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1), airing = listOf(2), partlyOnPlex = true))
+        get() = seriesInProgress(SeasonProgress(onPlex = listOf(1), airing = listOf(2)))
 
     private fun seriesInProgress(progress: SeasonProgress): List<WatchlistEntry> {
         val summary = seriesDetail.summary

@@ -9,10 +9,10 @@ récentes sont en tête.
 
 ### Ajouté
 
-- **Séries envoyées en partie** : la watchlist, la fiche et l'espace admin
-  disent où en est chaque saison (« Saison 1 en téléchargement · Saison 2 en
-  cours de diffusion »). Quand une partie est sur Plex et que rien ne se
-  télécharge, l'état devient « En partie sur Plex » au lieu d'« En cours ».
+- **États plus simples** : « En cours de téléchargement » devient « Bientôt sur
+  Plex ». Pour une série envoyée en partie, la pastille nomme la saison
+  (« Saison 1 bientôt sur Plex », puis « Saison 1 sur Plex »). L'espace admin
+  dit la même chose, plus « À vérifier » quand un envoi a un problème.
 - Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
   attendent davantage.
 - **Suivi des envois** : le serveur relit chaque heure dans qBittorrent les

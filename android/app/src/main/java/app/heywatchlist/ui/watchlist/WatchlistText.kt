@@ -1,30 +1,25 @@
 package app.heywatchlist.ui.watchlist
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.heywatchlist.R
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.RequestState
 import app.heywatchlist.core.SeasonProgress
 import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.components.HeyIcons
-import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.discover.pluralString
-import app.heywatchlist.ui.theme.HeyTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Des saisons sont sur Plex, et rien d'autre ne se télécharge. */
-private val WatchlistEntry.partlyOnPlex: Boolean get() = seasonProgress?.partlyOnPlex == true
+/** Une partie de la série se regarde déjà. */
+private val WatchlistEntry.partlyOnPlex: Boolean get() = !seasonProgress?.onPlex.isNullOrEmpty()
 
 /** Nom court de l'état d'une demande ; `null` sans demande ni envoi en attente (compte libre). */
 @Composable
@@ -33,13 +28,24 @@ internal fun stateLabel(entry: WatchlistEntry): String? = when {
     else -> when (entry.state) {
         null -> null
         RequestState.Requested -> stringResource(R.string.watchlist_state_requested)
-        RequestState.InProgress -> stringResource(
-            if (entry.partlyOnPlex) R.string.watchlist_state_partly_on_plex else R.string.watchlist_state_in_progress,
-        )
+        RequestState.InProgress -> inProgressLabel(entry.seasonProgress)
         RequestState.Available -> stringResource(R.string.watchlist_state_available)
         RequestState.Refused -> entry.refusalReason?.let { stringResource(R.string.watchlist_state_refused_reason, it) }
             ?: stringResource(R.string.watchlist_state_refused)
     }
+}
+
+/**
+ * « Bientôt sur Plex » ; pour une série envoyée en partie, les saisons
+ * concernées : « Saison 1 sur Plex » dès qu'une se regarde, sinon « Saison 1
+ * bientôt sur Plex ».
+ */
+@Composable
+internal fun inProgressLabel(progress: SeasonProgress?): String = when {
+    progress == null -> stringResource(R.string.watchlist_state_in_progress)
+    progress.onPlex.isNotEmpty() -> stringResource(R.string.watchlist_seasons_on_plex, seasonNumbersLabel(progress.onPlex))
+    progress.downloading.isNotEmpty() -> stringResource(R.string.watchlist_seasons_soon, seasonNumbersLabel(progress.downloading))
+    else -> stringResource(R.string.watchlist_state_in_progress)
 }
 
 /** Teinte de l'état : un repère en plus du texte et de l'icône, jamais seule. */
@@ -82,8 +88,7 @@ internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
 }
 
 /**
- * Pastille sous le titre de la fiche : l'état de la demande (et, dessous, le
- * détail d'une série dont les saisons n'en sont pas au même point), sinon « Vu le
+ * Pastille sous le titre de la fiche : l'état de la demande, sinon « Vu le
  * 2 déc. » pour un titre vu, sinon « Sur Plex » pour un titre présent sur
  * Plex ; rien d'autre.
  */
@@ -91,16 +96,7 @@ internal fun StatePill(entry: WatchlistEntry, modifier: Modifier = Modifier) {
 internal fun DetailStatePill(entry: WatchlistEntry?, onPlex: Boolean, modifier: Modifier = Modifier) {
     val watchedAt = entry?.watchedAt
     when {
-        entry != null && stateLabel(entry) != null -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatePill(entry)
-            entry.seasonProgress?.let {
-                HeyText(
-                    text = seasonProgressLabel(it),
-                    style = HeyTheme.typography.caption,
-                    color = HeyTheme.colors.onBackgroundMuted,
-                )
-            }
-        }
+        entry != null && stateLabel(entry) != null -> StatePill(entry, modifier)
         watchedAt != null -> StatusPill(
             text = stringResource(R.string.watchlist_watched_on, formatDay(watchedAt)),
             tone = StatusTone.Success,
@@ -129,20 +125,9 @@ internal fun seasonsLabel(entry: WatchlistEntry): String? {
     return seasonNumbersLabel(entry.seasons ?: return null)
 }
 
-/** « Saison 1 en téléchargement · Saison 2 en cours de diffusion ». */
+/** « Saison 2 », « Saisons 1, 3 ». */
 @Composable
-internal fun seasonProgressLabel(progress: SeasonProgress): String = listOf(
-    progress.onPlex to R.string.watchlist_seasons_on_plex,
-    progress.downloading to R.string.watchlist_seasons_downloading,
-    progress.waiting to R.string.watchlist_seasons_waiting,
-    progress.airing to R.string.watchlist_seasons_airing,
-    progress.announced to R.string.watchlist_seasons_announced,
-).filter { (seasons, _) -> seasons.isNotEmpty() }
-    .map { (seasons, text) -> stringResource(text, seasonNumbersLabel(seasons)) }
-    .joinToString(" · ")
-
-@Composable
-private fun seasonNumbersLabel(seasons: List<Int>): String {
+internal fun seasonNumbersLabel(seasons: List<Int>): String {
     val numbered = seasons.filter { it > 0 }
     val specials = 0 in seasons
     val numbers = numbered.joinToString(", ")

@@ -18,14 +18,12 @@ struct TitleTextTests {
         #expect(!WatchlistEntry.sample(1, state: nil).requestPending)
     }
 
-    /// « En cours » ne se dit plus quand rien ne se télécharge.
-    @Test func aPartlyAvailableSeriesIsNotShownAsDownloading() {
+    /// Dès qu'une saison se regarde, la pastille le dit.
+    @Test func aPartlyAvailableSeriesIsShownOnPlex() {
         let sending = WatchlistEntry.sample(1, kind: .series, state: .inProgress, seasonStates: SeasonStates(downloading: [1], airing: [2]))
         #expect(sending.stateSymbol == "arrow.down")
-        #expect(sending.seasonStates?.text != nil)
-        let partly = WatchlistEntry.sample(1, kind: .series, state: .inProgress, seasonStates: SeasonStates(onPlex: [1], airing: [2], partlyOnPlex: true))
+        let partly = WatchlistEntry.sample(1, kind: .series, state: .inProgress, seasonStates: SeasonStates(onPlex: [1], airing: [2]))
         #expect(partly.stateSymbol == "play.fill")
-        #expect(SeasonStates().text == nil)
     }
 
     @Test func aTitleNobodyVotedForHasNoRating() {

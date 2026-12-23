@@ -22,8 +22,6 @@ struct SeasonStates: Equatable, Sendable {
     var airing: [Int] = []
     /// Aucun épisode diffusé.
     var announced: [Int] = []
-    /// Une partie est sur Plex et rien ne se télécharge.
-    var partlyOnPlex = false
 }
 
 /// Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).

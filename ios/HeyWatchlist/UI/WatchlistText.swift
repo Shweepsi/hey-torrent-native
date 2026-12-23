@@ -3,8 +3,16 @@ import SwiftUI
 // Textes de la watchlist, construits à partir des clés de Localizable.xcstrings.
 
 extension WatchlistEntry {
-    /// Des saisons sont sur Plex, et rien d'autre ne se télécharge.
-    private var partlyOnPlex: Bool { seasonStates?.partlyOnPlex == true }
+    /// Une partie de la série se regarde déjà.
+    private var partlyOnPlex: Bool { seasonStates?.onPlex.isEmpty == false }
+
+    /// « Bientôt sur Plex » ; pour une série envoyée en partie, les saisons
+    /// concernées, comme Android (`inProgressLabel`).
+    private var inProgressText: Text {
+        if let onPlex = seasonStates?.onPlex, !onPlex.isEmpty { return Text("watchlist.seasons.onPlex \(onPlex.seasonsText)") }
+        if let sent = seasonStates?.downloading, !sent.isEmpty { return Text("watchlist.seasons.soon \(sent.seasonsText)") }
+        return Text("watchlist.state.inProgress")
+    }
 
     /// Nom court de l'état de la demande ; `nil` sans demande ni envoi en attente (compte libre).
     var stateText: Text? {
@@ -12,7 +20,7 @@ extension WatchlistEntry {
         switch state {
         case nil: return nil
         case .requested: return Text("watchlist.state.requested")
-        case .inProgress: return Text(partlyOnPlex ? "watchlist.state.partlyOnPlex" : "watchlist.state.inProgress")
+        case .inProgress: return inProgressText
         case .available: return Text("watchlist.state.available")
         case .refused:
             if let refusalReason { return Text("watchlist.state.refused.reason \(refusalReason)") }
@@ -74,20 +82,6 @@ private extension [Int] {
     }
 }
 
-extension SeasonStates {
-    /// « Saison 1 en téléchargement · Saison 2 en cours de diffusion ».
-    var text: Text? {
-        var parts: [Text] = []
-        if !onPlex.isEmpty { parts.append(Text("watchlist.progress.onPlex \(onPlex.seasonsText)")) }
-        if !downloading.isEmpty { parts.append(Text("watchlist.progress.downloading \(downloading.seasonsText)")) }
-        if !waiting.isEmpty { parts.append(Text("watchlist.progress.waiting \(waiting.seasonsText)")) }
-        if !airing.isEmpty { parts.append(Text("watchlist.progress.airing \(airing.seasonsText)")) }
-        if !announced.isEmpty { parts.append(Text("watchlist.progress.announced \(announced.seasonsText)")) }
-        guard let first = parts.first else { return nil }
-        return parts.dropFirst().reduce(first) { Text("watchlist.progress.join \($0) \($1)") }
-    }
-}
-
 /// Pastille de l'état d'une demande (comme `StatePill` d'Android) : icône,
 /// texte et teinte. Fond uni, pas de verre : elle se répète dans une liste.
 /// Rien pour une entrée sans demande (compte libre).
@@ -102,8 +96,7 @@ struct StatePill: View {
 }
 
 /// État du titre sous son nom, sur la fiche (comme `DetailStatePill` d’Android) :
-/// l'envoi en attente ou l'état de la demande (et, dessous, le détail d'une
-/// série dont les saisons n'en sont pas au même point), sinon « Vu le … », sinon « Sur
+/// l'envoi en attente ou l'état de la demande, sinon « Vu le … », sinon « Sur
 /// Plex ». Rien pour un titre simplement dans la watchlist d'un compte libre :
 /// la bascule allumée le dit déjà.
 struct DetailStatePill: View {
@@ -112,14 +105,7 @@ struct DetailStatePill: View {
 
     var body: some View {
         if let entry, entry.stateText != nil {
-            VStack(alignment: .leading, spacing: 6) {
-                StatePill(entry: entry)
-                if let detail = entry.seasonStates?.text {
-                    detail
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            StatePill(entry: entry)
         } else if let watchedAt = entry?.watchedAt {
             StateBadge(text: Text("watchlist.watchedOn \(Formatting.day(watchedAt))"), symbol: "eye.fill", tint: HeyTheme.success)
         } else if onPlex {

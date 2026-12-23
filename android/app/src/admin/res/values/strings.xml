@@ -26,8 +26,15 @@
     <string name="admin_requests_none_open">Aucune demande à traiter.</string>
     <string name="admin_requests_none">Aucune demande pour l’instant.</string>
     <string name="admin_status_requested">Demandé</string>
-    <string name="admin_status_in_progress">En cours</string>
-    <string name="admin_status_available">Disponible</string>
+    <string name="admin_status_problem">À vérifier</string>
+    <string name="admin_problem_stuck">Le téléchargement est bloqué. Choisissez une autre version ci-dessous.</string>
+    <string name="admin_problem_gone">Le téléchargement a été supprimé avant la fin. Choisissez une version ci-dessous.</string>
+    <string name="admin_problem_absent">Le téléchargement est fini, mais le titre n’est pas sur Plex.</string>
+    <!-- Détail par saison ; %1$s : « Saison 2 », « Saisons 1, 3 »… -->
+    <string name="admin_seasons_downloading">%1$s en téléchargement</string>
+    <string name="admin_seasons_waiting">%1$s en attente</string>
+    <string name="admin_seasons_airing">%1$s en cours de diffusion</string>
+    <string name="admin_seasons_announced">%1$s à venir</string>
     <string name="admin_status_refused">Refusé</string>
     <string name="admin_seasons_all">série entière</string>
     <plurals name="admin_seasons_some">

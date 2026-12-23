@@ -125,8 +125,7 @@ extension SeasonStates {
             downloading: core.downloading.map { Int($0) },
             waiting: core.waiting.map { Int($0) },
             airing: core.airing.map { Int($0) },
-            announced: core.announced.map { Int($0) },
-            partlyOnPlex: core.partlyOnPlex
+            announced: core.announced.map { Int($0) }
         )
     }
 }

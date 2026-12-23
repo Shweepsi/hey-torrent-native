@@ -6,28 +6,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import app.heywatchlist.R
+import app.heywatchlist.core.SeasonProgress
+import app.heywatchlist.core.toProgress
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
+import app.heywatchlist.ui.watchlist.inProgressLabel
+import app.heywatchlist.ui.watchlist.seasonNumbersLabel
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.AudioLanguage
 import uniffi.heywatchlist_core.DownloadState
 import uniffi.heywatchlist_core.ReleaseInfo
 import uniffi.heywatchlist_core.ReleaseSource
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.Resolution
 import uniffi.heywatchlist_core.SourceFailure
 import uniffi.heywatchlist_core.VideoCodec
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Libellés des types du cœur : le cœur ne produit aucun texte affiché. */
 @StringRes
 fun RequestStatus.labelRes(): Int = when (this) {
     RequestStatus.REQUESTED -> R.string.admin_status_requested
-    RequestStatus.IN_PROGRESS -> R.string.admin_status_in_progress
-    RequestStatus.AVAILABLE -> R.string.admin_status_available
+    RequestStatus.IN_PROGRESS -> R.string.watchlist_state_in_progress
+    RequestStatus.AVAILABLE -> R.string.watchlist_state_available
     RequestStatus.REFUSED -> R.string.admin_status_refused
 }
 
@@ -46,22 +51,53 @@ fun RequestStatus.icon(): ImageVector = when (this) {
     RequestStatus.REFUSED -> HeyIcons.Close
 }
 
-/** Pastille de l'état d'une demande. */
+/**
+ * Pastille de l'état d'une demande, dans les mots que voit la personne qui
+ * attend ; « À vérifier » quand l'envoi a un problème.
+ */
 @Composable
 fun RequestStatusPill(request: AdminRequest, modifier: Modifier = Modifier) {
     val status = request.status
-    if (status == RequestStatus.IN_PROGRESS && request.seasonProgress?.partlyOnPlex == true) {
-        // Rien ne se télécharge : « En cours » tromperait.
-        StatusPill(
-            text = stringResource(R.string.watchlist_state_partly_on_plex),
-            tone = StatusTone.Success,
-            icon = HeyIcons.Play,
+    val progress = request.seasonProgress?.toProgress()
+    when {
+        request.problem != null -> StatusPill(
+            text = stringResource(R.string.admin_status_problem),
+            tone = StatusTone.Danger,
+            icon = HeyIcons.Close,
             modifier = modifier,
         )
-        return
+        status == RequestStatus.IN_PROGRESS && progress != null -> {
+            val partlyOnPlex = progress.onPlex.isNotEmpty()
+            StatusPill(
+                text = inProgressLabel(progress),
+                tone = if (partlyOnPlex) StatusTone.Success else status.tone(),
+                icon = if (partlyOnPlex) HeyIcons.Play else status.icon(),
+                modifier = modifier,
+            )
+        }
+        else -> StatusPill(text = stringResource(status.labelRes()), tone = status.tone(), icon = status.icon(), modifier = modifier)
     }
-    StatusPill(text = stringResource(status.labelRes()), tone = status.tone(), icon = status.icon(), modifier = modifier)
 }
+
+/** Ce qu'il faut vérifier. */
+@StringRes
+fun RequestProblem.labelRes(): Int = when (this) {
+    RequestProblem.STUCK -> R.string.admin_problem_stuck
+    RequestProblem.GONE -> R.string.admin_problem_gone
+    RequestProblem.ABSENT -> R.string.admin_problem_absent
+}
+
+/** « Saison 1 en téléchargement · Saison 2 en cours de diffusion ». */
+@Composable
+fun seasonDetail(progress: SeasonProgress): String = listOf(
+    progress.onPlex to R.string.watchlist_seasons_on_plex,
+    progress.downloading to R.string.admin_seasons_downloading,
+    progress.waiting to R.string.admin_seasons_waiting,
+    progress.airing to R.string.admin_seasons_airing,
+    progress.announced to R.string.admin_seasons_announced,
+).filter { (seasons, _) -> seasons.isNotEmpty() }
+    .map { (seasons, text) -> stringResource(text, seasonNumbersLabel(seasons)) }
+    .joinToString(" · ")
 
 @StringRes
 fun SourceFailure.labelRes(): Int = when (this) {

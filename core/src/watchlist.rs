@@ -94,9 +94,6 @@ pub struct SeasonProgress {
     pub airing: Vec<u32>,
     /// Pas envoyées : aucun épisode diffusé.
     pub announced: Vec<u32>,
-    /// Une partie est sur Plex et rien ne se télécharge : « en cours »
-    /// tromperait.
-    pub partly_on_plex: bool,
 }
 
 /// [`SeasonProgress`] sur le réseau et dans la copie locale.
@@ -115,7 +112,6 @@ impl SeasonProgress {
     pub(crate) fn from_wire(value: Value) -> Option<Self> {
         let wire: WireProgress = serde_json::from_value(value).ok()?;
         let progress = Self {
-            partly_on_plex: wire.downloading.is_empty() && !wire.on_plex.is_empty(),
             on_plex: wire.on_plex,
             downloading: wire.downloading,
             waiting: wire.waiting,
@@ -1070,10 +1066,8 @@ mod tests {
         let view = store.view(None);
         let first = view[0].season_progress.as_ref().unwrap();
         assert_eq!((&first.downloading, &first.airing), (&vec![1], &vec![2]));
-        assert!(!first.partly_on_plex);
         let second = view[1].season_progress.as_ref().unwrap();
-        assert!(second.partly_on_plex);
-        assert_eq!(second.announced, vec![2]);
+        assert_eq!((&second.on_plex, &second.announced), (&vec![1], &vec![2]));
         // Détail illisible : l'entrée reste, sans détail.
         assert_eq!(view[2].season_progress, None);
 

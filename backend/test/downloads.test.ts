@@ -76,10 +76,14 @@ async function request(id: string, mediaType: "movie" | "tv" = "movie", status =
     .run();
 }
 
-async function download(id: string) {
+const download = (id: string) =>
+  env.DB.prepare("SELECT download_state AS state, download_progress AS progress, download_since AS since FROM requests WHERE id = ?").bind(id).first();
+
+/** Ce que voit l'administrateur. */
+async function problem(id: string) {
   setNow(NOW); // Le jeton de session ne vaut que quelques minutes.
   const response = await call("GET", "/v1/admin/requests?status=all", undefined, admin.access_token);
-  return ((await response.json()) as { requests: { id: string; download: unknown }[] }).requests.find((r) => r.id === id)?.download;
+  return ((await response.json()) as { requests: { id: string; problem: unknown }[] }).requests.find((r) => r.id === id)?.problem;
 }
 const alerts = () => pushes.filter((p) => p.message.bodyKey === "push_downloads_stuck").map((p) => p.message.bodyArgs);
 
@@ -96,10 +100,12 @@ describe("suivi des envois", () => {
     await run(NOW + HOUR + STUCK_AFTER);
     await run(NOW + 2 * HOUR + STUCK_AFTER);
     expect(await download("r1")).toMatchObject({ state: "stuck", progress: 0.4 });
+    expect(await problem("r1")).toBe("stuck");
     expect(alerts()).toEqual([["1"]]);
     torrents = [torrent("r1", { progress: 0.5 })];
     await run(NOW + 3 * HOUR + STUCK_AFTER);
     expect(await download("r1")).toMatchObject({ state: "downloading" });
+    expect(await problem("r1")).toBeNull();
   });
 
   it("en pause : n'est pas bloqué ; en erreur : l'est tout de suite", async () => {
@@ -117,12 +123,13 @@ describe("suivi des envois", () => {
   it("supprimé avant la fin : signalé ; jamais vu, ou retiré une fois fini : rien", async () => {
     await request("r1");
     await run();
-    expect(await download("r1")).toBeNull();
+    expect(await download("r1")).toMatchObject({ state: null });
     torrents = [torrent("r1")];
     await run(NOW + HOUR);
     torrents = [];
     await run(NOW + 2 * HOUR);
     expect(await download("r1")).toMatchObject({ state: "gone" });
+    expect(await problem("r1")).toBe("gone");
     expect(alerts()).toEqual([["1"]]);
     torrents = [torrent("r1", { progress: 1, state: "stalledUP" })];
     await run(NOW + 3 * HOUR);
@@ -140,6 +147,7 @@ describe("suivi des envois", () => {
     expect(alerts()).toEqual([]);
     await run(NOW + ABSENT_AFTER);
     expect(alerts()).toEqual([["1"]]);
+    expect(await problem("r1")).toBe("absent");
   });
 
   it("une autre version envoyée remplace celle qui est bloquée", async () => {

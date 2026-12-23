@@ -17,8 +17,6 @@ data class SeasonProgress(
     val airing: List<Int> = emptyList(),
     /** Aucun épisode diffusé. */
     val announced: List<Int> = emptyList(),
-    /** Une partie est sur Plex et rien ne se télécharge. */
-    val partlyOnPlex: Boolean = false,
 )
 
 /**

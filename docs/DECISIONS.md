@@ -755,6 +755,9 @@ téléchargeait.
   sur Plex, en téléchargement, en attente (sortie, pas envoyée), en cours de
   diffusion, à venir. Absent quand tout se télécharge, ou si TMDB ne répond
   pas : l'app montre alors l'état seul, comme avant.
+- **Affichage simplifié** (« Simplifier pour ne pas perturber l'utilisateur ») :
+  une pastille, aucune phrase. Le détail par saison et les problèmes d'envoi ne
+  se lisent que dans l'espace admin (`docs/DESIGN.md`).
 - **La demande est partagée, l'état est personnel** : chacun voit celui des
   saisons qu'il a choisies. Toutes sur Plex : « Sur Plex » ; aucune envoyée :
   « Demandé ». L'état de la demande elle-même ne change pas.

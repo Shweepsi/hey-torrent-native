@@ -101,7 +101,7 @@ class DesignGuard {
         showDetail(entries = SampleData.watchlist.filter { it.id == detail.summary.id })
         rule.onAllNodesWithText("Retirer").assertCountEquals(0)
         rule.onAllNodesWithText("Watchlist").assertCountEquals(1)
-        val state = rule.onNodeWithText("En cours de téléchargement").getBoundsInRoot()
+        val state = rule.onNodeWithText("Bientôt sur Plex").getBoundsInRoot()
         val watched = rule.onNodeWithText("Vu").getBoundsInRoot()
         assertTrue("pastille au-dessus des bascules", state.bottom <= watched.top)
     }

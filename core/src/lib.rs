@@ -28,9 +28,9 @@ pub use admin::{
     AdminError, AdminRequest, AdminSpace, AllowedEmail, AssistantStatus, AudioLanguage,
     AutoSourceReport, AutomationStatus, ClearedRequests, Download, DownloadState, DynamicRange,
     Member, PlexAccount, PlexSettings, PlexStatus, QbitAuth, QbitSettings, Recommendation, Release,
-    ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, Resolution, SearchObserver,
-    SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport, TorznabSource,
-    VideoCodec,
+    ReleaseInfo, ReleaseSource, RequestFilter, RequestFollower, RequestProblem, Resolution,
+    SearchObserver, SearchOutcome, SearchQuery, ServerSettings, SourceFailure, SourceReport,
+    TorznabSource, VideoCodec,
 };
 pub use catalog::{
     AskError, CastMember, Catalog, CatalogError, Episode, ForYou, Genre, MediaType, PlexLink,

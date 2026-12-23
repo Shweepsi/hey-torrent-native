@@ -24,7 +24,7 @@ export const ABSENT_AFTER = 12 * 3600;
 
 export type DownloadState = "downloading" | "stuck" | "done" | "gone";
 
-export interface DownloadColumns {
+interface DownloadColumns {
   download_state: DownloadState | null;
   download_progress: number | null;
   download_since: number | null;
@@ -47,7 +47,7 @@ function latest(torrents: QbitTorrent[], mediaType: MediaType): QbitTorrent[] {
 }
 
 /** Nouvel état d'une demande ; `null` : rien à noter (torrent jamais vu). */
-export function nextDownload(before: DownloadColumns, torrents: QbitTorrent[], mediaType: MediaType, now: number): DownloadColumns | null {
+function nextDownload(before: DownloadColumns, torrents: QbitTorrent[], mediaType: MediaType, now: number): DownloadColumns | null {
   const current = latest(torrents, mediaType);
   if (current.length === 0) {
     // Fini puis retiré de qBittorrent : c'est normal. Jamais vu : on ne devine rien.
