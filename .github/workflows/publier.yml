@@ -1,0 +1,85 @@
+# Publication pour tous les clients, à la main, sans PC ni console : Google Play
+# (la version du test fermé passe en production) et App Store (le build de
+# TestFlight part en revue, sortie automatique une fois accepté).
+#
+# Rien n'est compilé ici : la version de Cargo.toml doit déjà être sur les deux
+# pistes de test, et store/nouveautes/<version>.txt doit exister
+# (docs/PUBLICATION.md, « Publier une version »).
+name: Publier
+
+on:
+  workflow_dispatch:
+    inputs:
+      stores:
+        description: Où publier
+        type: choice
+        options: [les deux, Google Play, App Store]
+        default: les deux
+      verifier:
+        description: Contrôler seulement, sans rien envoyer
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier
+  cancel-in-progress: false
+
+jobs:
+  play:
+    name: Google Play
+    if: github.ref == 'refs/heads/main' && inputs.stores != 'App Store'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Passer en production
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_PACKAGE_NAME: io.github.shweepsi.heywatchlist
+          VERIFIER: ${{ inputs.verifier }}
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(bash .github/scripts/app-version.sh)"
+          export APP_VERSION NOTES_FILE="store/nouveautes/$APP_VERSION.txt"
+          args=()
+          if [[ "$VERIFIER" == "true" ]]; then args+=(--verifier); fi
+          node .github/scripts/play-promote.mjs "${args[@]}"
+
+  app-store:
+    name: App Store
+    if: github.ref == 'refs/heads/main' && inputs.stores != 'Google Play'
+    # Même image que l'envoi TestFlight, où fastlane est déjà éprouvé.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_OPT_OUT_USAGE: "YES"
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-fastlane
+
+      - name: Envoyer en revue
+        working-directory: ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          STORE_DIR: ${{ github.workspace }}/store
+          VERIFIER: ${{ inputs.verifier }}
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(bash ../.github/scripts/app-version.sh)"
+          export APP_VERSION
+          bundle exec fastlane publish "verifier:$VERIFIER"

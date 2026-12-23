@@ -1,0 +1,10 @@
+Que regarder ce soir ? HeyWatchlist vous propose des films et séries choisis pour vous par l'IA, selon vos goûts et ce que vous avez déjà vu.
+
+• Suggestions de l'IA : une sélection renouvelée chaque jour, rien que pour vous.
+• Découvrir : tendances, nouveautés, sorties à venir et genres, avec des fiches complètes (casting, saisons, bandes-annonces).
+• Recherche avec l'IA : décrivez une envie (« un thriller des années 90 qui fait peur ») et laissez-vous guider.
+• Où regarder : les plateformes de streaming qui proposent le titre en France.
+• Watchlist : gardez les films, séries ou saisons qui vous tentent, et marquez ceux que vous avez vus.
+• Notifications : soyez prévenu quand un titre de votre watchlist arrive en streaming ou sort une nouvelle saison.
+
+HeyWatchlist ne fournit ni n'héberge aucun contenu. Les informations sur les films et séries viennent de TMDB ; cette app utilise l'API de TMDB sans être approuvée ni certifiée par TMDB.

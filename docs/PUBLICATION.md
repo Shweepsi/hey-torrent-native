@@ -42,6 +42,29 @@ de `Cargo.toml` (0.7.0 donne 700). Une version = un tag. Si l'app n'a encore
 jamais été publiée, Google n'accepte qu'un brouillon : le script l'envoie en
 brouillon et le dit dans le journal.
 
+## Publier une version
+
+Demandé le 2026-12-23 : sans PC ni console, chaque fois que le propriétaire le
+demande. Une session Claude peut tout lancer.
+
+1. La version de `Cargo.toml` est sur TestFlight (fusion dans `main`) et sur le
+   test fermé Google Play (**CI Android** > **Run workflow**, case Google Play).
+2. Écrire `store/nouveautes/<version>.txt` : 500 caractères au plus, tout
+   public, ni Plex, ni demandes, ni administration. Sans ce fichier, rien ne
+   part. `store/description.txt` est la description de l'App Store.
+3. **Publier** > **Run workflow** avec « Contrôler seulement », puis sans.
+   Google Play : production, dans les pays déjà choisis. App Store : revue, puis
+   sortie automatique.
+
+À faire une seule fois : Play Console > **Utilisateurs et autorisations** >
+compte de service > app HeyWatchlist > autoriser la publication en
+**production**. La clé App Store Connect doit avoir le rôle **App Manager** ou
+Admin.
+
+Restent à la main, car absents de l'API ou volontairement laissés de côté :
+l'étiquette de confidentialité d'Apple, les notes de revue, les captures et la
+description Google Play.
+
 ## Ce que l'administrateur fait, dans l'ordre
 
 Les secrets passent **toujours par hey-kit** (onglet « Mes apps »), jamais par
@@ -206,8 +229,7 @@ parce que l'app est réservée à un cercle : même build en non répertorié
 3. Ensuite : GitHub > Actions > **CI Android** > **Run workflow** sur `main`,
    case « Envoyer aussi l'AAB sur Google Play » (ou un tag `v*`). La version
    part sur la piste « Alpha » ; Google l'examine avant de la proposer.
-   Une session Claude dans le cloud ne peut ni poser de tag ni lancer un
-   workflow : ce clic revient à l'administrateur.
+   Une session Claude dans le cloud peut aussi lancer ce workflow.
 
 ## Notes de revue
 
@@ -275,7 +297,8 @@ revue (non publiques) : rien n'est caché aux stores.
 | Mots-clés (Apple) | 100 | watchlist,films,séries,IA,recommandations,cinéma,bandes-annonces,que regarder |
 | Texte promotionnel (Apple) | 170 | Que regarder ce soir ? Une sélection de films et séries choisie pour vous par l'IA, et votre watchlist toujours à portée de main. |
 
-Description (les deux stores) :
+Description (Google Play ; celle de l'App Store est dans
+`store/description.txt`) :
 
 > Que regarder ce soir ? HeyWatchlist vous propose des films et séries choisis
 > pour vous par l'IA, selon vos goûts et ce que vous avez déjà vu.
