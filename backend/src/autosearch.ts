@@ -20,7 +20,11 @@
  * - alerte : une demande sans release convenable depuis 3 semaines prévient
  *   l'administrateur, une fois ;
  * - Plex : la bibliothèque est relue toutes les 6 h si une connexion est réglée,
- *   puis l'historique des invités reliés à un compte Plex ;
+ *   puis l'historique des invités reliés à un compte Plex ; une série
+ *   « disponible » dont la saison a fini depuis, sans ses derniers épisodes,
+ *   repart en recherche ;
+ * - envois : les téléchargements des demandes « en cours » sont relus dans
+ *   qBittorrent, et un problème prévient l'administrateur (`downloads.ts`) ;
  * - choix de Claude : chaque jour, pour les invités qui ont donné leur
  *   accord, deux au plus par passage (`history.ts`) ;
  * - comptes libres : arrivée en streaming et nouvelle saison des titres de
@@ -37,6 +41,7 @@ import type { FetchLike } from "./apple";
 import { devicesOfUsers, pushTo } from "./availability";
 import { MAX_CANDIDATES, recommend, recommendSeasons, type Candidate, type SeasonCandidates, type Wanted } from "./claude";
 import { sha256Hex } from "./crypto";
+import { trackDownloads } from "./downloads";
 import type { Env } from "./env";
 import { ApiError } from "./http";
 import { picksDue, syncHistory } from "./history";
@@ -44,7 +49,7 @@ import { seenImportDue } from "./seenimport";
 import { syncPlex } from "./plex";
 import { QbitSession, magnetHash, type QbitResult } from "./qbittorrent";
 import { TITLE_SEPARATOR } from "./releaseseasons";
-import { airedEpisodesOf, missingSeasons, sentSeasons, wantedSeasons, type AiredEpisodes } from "./seasons";
+import { airedEpisodesOf, missingSeasons, sentSeasons, unfinishedSeries, wantedSeasons, type AiredEpisodes } from "./seasons";
 import type { PushSender } from "./push";
 import { cachedTmdb } from "./tmdb";
 import { containsWord, searchSource, type FeedItem, type Mode, type SourceFailure } from "./torznab";
@@ -74,7 +79,8 @@ export const MAX_SEASON_SEARCHES = 6;
  */
 export const RESET_SEARCH = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
   auto_checked_at = NULL, auto_fingerprint = NULL, auto_attempts = 0, auto_failed = 0,
-  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL`;
+  waiting_since = ?1, stale_notified_at = NULL, sent_seasons = NULL,
+  download_state = NULL, download_progress = NULL, download_since = NULL, download_alerted_at = NULL`;
 
 /** Colonnes remises à zéro quand ce qui est cherché change (saisons voulues) : l'attente continue. */
 export const RESET_CANDIDATE = `candidate_title = NULL, candidate_reason = NULL, candidate_found_at = NULL,
@@ -563,7 +569,21 @@ async function plexDue(env: Env, fetcher: FetchLike, sender: PushSender, setting
     .bind(now, sync.status, sync.items)
     .run();
   // L'historique se ramène à TMDB par `library` : lu juste après elle.
-  if (sync.status === "ok") await syncHistory(env, fetcher, settings.plex, now);
+  if (sync.status !== "ok") return;
+  await reopenUnfinished(env, fetcher, now);
+  await syncHistory(env, fetcher, settings.plex, now);
+}
+
+/** Saison finie depuis son arrivée sur Plex, derniers épisodes absents : la demande repart en recherche. */
+async function reopenUnfinished(env: Env, fetcher: FetchLike, now: number): Promise<void> {
+  for (const { id } of await unfinishedSeries(env, fetcher, now)) {
+    await env.DB.prepare(
+      `UPDATE requests SET status = 'requested', release_title = NULL, torrent_hash = NULL, updated_at = ?1, ${RESET_SEARCH}
+       WHERE id = ?2 AND status = 'available'`,
+    )
+      .bind(now, id)
+      .run();
+  }
 }
 
 /** Un passage planifié. Chaque partie est indépendante : l'échec de l'une n'arrête pas les autres. */
@@ -588,6 +608,7 @@ export async function runAutomation(env: Env, fetcher: FetchLike, sender: PushSe
   if (!settings) return;
   const parts: [string, () => Promise<void>][] = [
     ["plex", () => plexDue(env, fetcher, sender, settings, now)],
+    ["downloads", () => trackDownloads(env, fetcher, sender, settings, now)],
     ["seen", () => seenImportDue(env, fetcher, now)],
     ["picks", () => picksDue(env, fetcher, settings, now)],
   ];

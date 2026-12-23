@@ -32,6 +32,38 @@ export interface NewTorrent {
   requestId: string;
 }
 
+/** Un torrent envoyé par l'app, tel que qBittorrent le voit. */
+export interface QbitTorrent {
+  name: string;
+  /** État brut de qBittorrent (`downloading`, `stalledDL`, `error`…). */
+  state: string;
+  /** De 0 à 1. */
+  progress: number;
+  size: number;
+  addedAt: number;
+  /** Demande d'origine, lue dans l'étiquette `hw-<id>`. */
+  requestId: string | null;
+}
+
+/** Lit une entrée de `torrents/info` ; `null` si elle est illisible. */
+function torrentOf(value: unknown): QbitTorrent | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { name, state, progress, size, added_on: addedOn, tags } = value as Record<string, unknown>;
+  if (typeof name !== "string" || typeof state !== "string" || typeof progress !== "number") return null;
+  const tag = (typeof tags === "string" ? tags : "")
+    .split(",")
+    .map((t) => t.trim())
+    .find((t) => t.startsWith(REQUEST_TAG_PREFIX));
+  return {
+    name,
+    state,
+    progress: Math.min(1, Math.max(0, progress)),
+    size: typeof size === "number" && size > 0 ? size : 0,
+    addedAt: typeof addedOn === "number" ? addedOn : 0,
+    requestId: tag?.slice(REQUEST_TAG_PREFIX.length) || null,
+  };
+}
+
 class QbitError extends Error {
   constructor(readonly result: Exclude<QbitResult, "ok">) {
     super(result);
@@ -50,9 +82,10 @@ class Client {
     this.base = new URL(connection.url.trim());
   }
 
-  private async call(route: string, body?: URLSearchParams | FormData): Promise<Response> {
+  private async call(route: string, body?: URLSearchParams | FormData, query: Record<string, string> = {}): Promise<Response> {
     const url = new URL(this.base);
     url.pathname = `${url.pathname.replace(/\/+$/, "")}${route}`;
+    for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
     // Protection CSRF de qBittorrent : `Referer` et `Origin` de son interface.
     const headers: Record<string, string> = { Referer: `${this.base.origin}/`, Origin: this.base.origin };
     if (this.connection.auth.kind === "bearer") headers.Authorization = `Bearer ${this.connection.auth.token.trim()}`;
@@ -96,24 +129,35 @@ class Client {
         .find((c) => c.startsWith("SID=") || c.includes("_SID=")) ?? null;
   }
 
-  /** Noms des catégories existantes, triés sans tenir compte de la casse. */
-  async categories(): Promise<string[]> {
-    const response = await this.call("/api/v2/torrents/categories");
+  /** Lecture d'une route JSON. */
+  private async json(route: string, query: Record<string, string> = {}): Promise<unknown> {
+    const response = await this.call(route, undefined, query);
     const body = await Client.text(response);
     if (response.status === 401 || response.status === 403) throw new QbitError("auth_failed");
     if (!response.ok) throw new QbitError("unreachable");
-    let parsed: unknown;
     try {
-      parsed = JSON.parse(body);
+      return JSON.parse(body);
     } catch {
       throw new QbitError("unreachable");
     }
+  }
+
+  /** Noms des catégories existantes, triés sans tenir compte de la casse. */
+  async categories(): Promise<string[]> {
+    const parsed = await this.json("/api/v2/torrents/categories");
     // Un objet `{ "nom": { "name": …, "savePath": … } }` : seuls les noms comptent.
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
     return Object.keys(parsed)
       .map((name) => name.trim())
       .filter((name) => name.length > 0 && name.length <= 100 && !/[\\\n\r]/.test(name))
       .sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+  }
+
+  /** Torrents envoyés par l'app. */
+  async torrents(): Promise<QbitTorrent[]> {
+    const parsed = await this.json("/api/v2/torrents/info", { tag: APP_TAG });
+    if (!Array.isArray(parsed)) throw new QbitError("unreachable");
+    return parsed.map(torrentOf).filter((t) => t !== null);
   }
 
   async add(torrent: NewTorrent): Promise<void> {
@@ -162,6 +206,11 @@ export class QbitSession {
   /** Catégories existantes, ou la raison de l'échec. */
   categories(): Promise<string[] | Exclude<QbitResult, "ok">> {
     return this.run(() => this.client.categories());
+  }
+
+  /** Torrents envoyés par l'app, ou la raison de l'échec. */
+  torrents(): Promise<QbitTorrent[] | Exclude<QbitResult, "ok">> {
+    return this.run(() => this.client.torrents());
   }
 
   /** Ajoute un torrent dans sa catégorie (créée au besoin), avec les étiquettes de l'app. */

@@ -64,10 +64,21 @@ export async function airedEpisodesOf(env: Env, fetcher: FetchLike, tmdbId: numb
   return show ? airedEpisodes(show) : null;
 }
 
+/**
+ * Épisodes diffusés d'une saison dont la diffusion continue ; `null` : saison
+ * finie ; `undefined` : TMDB ne répond pas ou ne connaît pas la saison.
+ */
+export async function airedSoFar(env: Env, fetcher: FetchLike, tmdbId: number, season: number, now: number): Promise<number | null | undefined> {
+  const show = await showOf(env, fetcher, tmdbId, now);
+  const aired = show ? airedEpisodes(show).get(season) : undefined;
+  if (!show || aired === undefined) return undefined;
+  return aired < (plannedEpisodes(show).get(season) ?? 0) ? aired : null;
+}
+
 /** Ce que les webhooks ont vu arriver d'une série. */
 interface Arrived {
-  /** Saisons annoncées en entier. */
-  seasons: Set<number>;
+  /** Saisons annoncées en entier ; avant la fin de leur diffusion, le nombre d'épisodes alors diffusés. */
+  seasons: Map<number, number | null>;
   /** Épisodes vus, par saison. */
   episodes: Map<number, Set<number>>;
 }
@@ -76,16 +87,16 @@ interface Arrived {
 const EVENT = /^tv:[0-9]+:s([0-9]+)(?:e([0-9]+))?$/;
 
 async function arrivedOf(env: Env, tmdbId: number): Promise<Arrived> {
-  const { results } = await env.DB.prepare("SELECT event_key FROM notified WHERE media_type = 'tv' AND tmdb_id = ?")
+  const { results } = await env.DB.prepare("SELECT event_key, episodes FROM notified WHERE media_type = 'tv' AND tmdb_id = ?")
     .bind(tmdbId)
-    .all<{ event_key: string }>();
-  const arrived: Arrived = { seasons: new Set(), episodes: new Map() };
-  for (const { event_key: key } of results) {
+    .all<{ event_key: string; episodes: number | null }>();
+  const arrived: Arrived = { seasons: new Map(), episodes: new Map() };
+  for (const { event_key: key, episodes: soFar } of results) {
     const match = EVENT.exec(key);
     if (!match) continue;
     const season = Number(match[1]);
     if (match[2] === undefined) {
-      arrived.seasons.add(season);
+      arrived.seasons.set(season, soFar);
       continue;
     }
     const episodes = arrived.episodes.get(season) ?? new Set<number>();
@@ -111,9 +122,12 @@ export async function missingSeasons(
     wanted ??
     [...aired.entries()].filter(([season, count]) => season > 0 && count > 0).map(([season]) => season);
   return seasons.filter((season) => {
-    if (arrived.seasons.has(season)) return false;
+    const soFar = arrived.seasons.get(season);
+    if (soFar === null) return false;
+    // Saison annoncée pendant sa diffusion : ses premiers épisodes, plus ceux arrivés depuis.
+    const later = [...(arrived.episodes.get(season) ?? [])].filter((episode) => episode > (soFar ?? 0));
     const count = aired.get(season) ?? 0;
-    return count === 0 || (arrived.episodes.get(season)?.size ?? 0) < count;
+    return count === 0 || (soFar ?? 0) + later.length < count;
   });
 }
 
@@ -138,6 +152,26 @@ export async function wantedSeasons(env: Env, requestId: string): Promise<number
     for (const season of value) if (typeof season === "number" && Number.isInteger(season)) union.add(season);
   }
   return [...union].sort((a, b) => a - b);
+}
+
+/**
+ * Séries « disponibles » dont une saison voulue a fini sa diffusion après avoir
+ * été annoncée sur Plex, et dont des épisodes manquent : le reste est à chercher.
+ */
+export async function unfinishedSeries(env: Env, fetcher: FetchLike, now: number): Promise<{ id: string; tmdb_id: number }[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT r.id, r.tmdb_id, n.season FROM requests r JOIN notified n ON n.media_type = 'tv' AND n.tmdb_id = r.tmdb_id
+     WHERE r.media_type = 'tv' AND r.status = 'available' AND n.episodes IS NOT NULL`,
+  ).all<{ id: string; tmdb_id: number; season: number }>();
+  const unfinished = new Map<string, { id: string; tmdb_id: number }>();
+  for (const { id, tmdb_id, season } of results) {
+    if ((await airedSoFar(env, fetcher, tmdb_id, season, now)) !== null) continue;
+    const wanted = await wantedSeasons(env, id);
+    const aired = await airedEpisodesOf(env, fetcher, tmdb_id, now);
+    if (!aired || (wanted && !wanted.includes(season))) continue;
+    if ((await missingSeasons(env, tmdb_id, [season], aired)).length > 0) unfinished.set(id, { id, tmdb_id });
+  }
+  return [...unfinished.values()];
 }
 
 /** Colonnes d'une demande qui disent ce qui est parti dans qBittorrent. */

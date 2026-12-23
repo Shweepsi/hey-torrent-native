@@ -764,6 +764,16 @@ téléchargeait.
   téléphone vaut pour toute la demande » (2026-12-16).
 - **Recherche** : une série « en cours » est cherchée pour ce qui manque, quel
   que soit l'envoi (avec l'envoi automatique allumé, comme avant).
+- **Suivi des envois** (`src/downloads.ts`, migration 0019) : chaque heure, le
+  Worker relit dans qBittorrent les torrents étiquetés par l'app. Bloqué (24 h
+  sans avancer, ou en erreur), supprimé avant la fin, ou fini depuis 12 h sans
+  arriver sur Plex : une push à l'administrateur, une fois par problème. Un
+  torrent en pause n'est pas bloqué ; un torrent jamais vu ne déclenche rien.
+- **Saison arrivée pendant sa diffusion** : `notified.episodes` garde le nombre
+  d'épisodes alors diffusés. À la fin de la saison, Plex est relu ; s'il manque
+  des épisodes, la demande repart en recherche. Pendant la diffusion, elle
+  reste disponible (Claude ne retient que des saisons entières). Les saisons
+  annoncées avant cette version ne sont pas reprises.
 
 ## Relance de l'accord IA (2026-12-23)
 

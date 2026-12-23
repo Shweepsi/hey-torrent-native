@@ -15,6 +15,9 @@ récentes sont en tête.
   télécharge, l'état devient « En partie sur Plex » au lieu d'« En cours ».
 - Chacun voit l'état des saisons qu'il a choisies, même si d'autres en
   attendent davantage.
+- **Suivi des envois** : le serveur relit chaque heure dans qBittorrent les
+  téléchargements des demandes en cours. Bloqué depuis 24 h, supprimé, ou fini
+  depuis 12 h sans arriver sur Plex : l'administrateur est prévenu une fois.
 
 ### Corrigé
 
@@ -24,6 +27,9 @@ récentes sont en tête.
 - **Recherche automatique d'une série** : seules les saisons sorties et
   absentes de Plex sont cherchées ; une saison à venir ne bloque plus les
   autres.
+- **Saison arrivée avant la fin de sa diffusion** : à la fin de la saison, si
+  des épisodes manquent sur Plex, la demande repart en recherche. Avant, elle
+  restait « Disponible » pour toujours.
 
 ## [0.35.3] - 2026-12-23
 

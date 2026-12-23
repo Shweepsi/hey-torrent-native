@@ -1021,6 +1021,18 @@
         }
       }
     },
+    "push_downloads_stuck" : {
+      "comment" : "Corps d’une notification pour l’administrateur : nombre de téléchargements bloqués, supprimés ou finis sans arriver sur Plex ; clé envoyée par le serveur (loc-key) : ne pas renommer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargements à vérifier : %@. Bloqués, supprimés ou absents de Plex."
+          }
+        }
+      }
+    },
     "push_new_season" : {
       "comment" : "Corps d’une notification d’un compte libre, clé envoyée par le serveur (loc-key) : ne pas renommer. Le titre est celui de la série. Argument : numéro de saison.",
       "extractionState" : "manual",
