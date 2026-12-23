@@ -8,6 +8,12 @@
 name: Publier
 
 on:
+  # Aucun job ne tourne sur un push : il sert seulement à faire connaître ce
+  # workflow à GitHub, qui ignore sinon un fichier absent de la branche par
+  # défaut (et refuse alors « Run workflow »).
+  push:
+    branches: [main]
+    paths: [.github/workflows/publier.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -34,7 +40,7 @@ concurrency:
 jobs:
   play:
     name: Google Play
-    if: github.ref == 'refs/heads/main' && inputs.stores != 'App Store'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stores != 'App Store'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -58,7 +64,7 @@ jobs:
 
   app-store:
     name: App Store
-    if: github.ref == 'refs/heads/main' && inputs.stores != 'Google Play'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stores != 'Google Play'
     # Même image que l'envoi TestFlight, où fastlane est déjà éprouvé.
     runs-on: xcode-27
     timeout-minutes: 30
