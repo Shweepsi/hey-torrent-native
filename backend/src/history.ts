@@ -211,7 +211,9 @@ export async function syncHistory(env: Env, fetcher: FetchLike, connection: Plex
           rows.slice(start, start + 100).map((row) =>
             env.DB.prepare(
               `INSERT INTO plex_history (user_id, media_type, tmdb_id, viewed_at, seen_all) VALUES (?1, ?2, ?3, ?4, ?5)
-               ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET viewed_at = MAX(plex_history.viewed_at, ?4)`,
+               ON CONFLICT (user_id, media_type, tmdb_id) DO UPDATE SET
+                 import_tried_at = CASE WHEN ?4 > plex_history.viewed_at THEN NULL ELSE plex_history.import_tried_at END,
+                 viewed_at = MAX(plex_history.viewed_at, ?4)`,
             ).bind(user.id, row.mediaType, row.tmdbId, row.viewedAt, row.mediaType === "movie" ? 1 : 0),
           ),
         );

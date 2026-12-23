@@ -215,6 +215,9 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
   et épisode par `parentIndex` et `index`. Ancien format
   `com.plexapp.agents.<agent>://…` et Tautulli : identifiants du film ou de la
   série.
+- **Série sans saison** (`type: show` : plusieurs épisodes d'un coup) : les
+  saisons complètes sont lues sur Plex (`verifyShow`) ; réponse `unverified`
+  si la lecture échoue, et la bibliothèque est relue au passage horaire.
 - **Dédoublonnage** (table `notified`) : une clé par arrivée (`movie:603`,
   `tv:95396:s2e1`…). Plex puis Tautulli pour le même ajout : une seule
   push. Les épisodes d'une même saison arrivés à moins de 6 heures d'écart ne
@@ -224,7 +227,7 @@ chemins existent ; tout le reste est `404 not_found`, jamais relayé.
   session est encore ouverte. Un jeton refusé comme périmé par Apple ou Google
   est oublié.
 - **Texte** : le titre du média, tel que Plex ou Tautulli le donne, et une clé
-  de traduction (`push_available_movie`, `push_available_show`,
+  de traduction (`push_available_movie`,
   `push_available_season`, `push_available_episode`) traduite par
   l'app. Aucun jeton d'appareil, URL ni clé n'est journalisé.
 - **Comptes libres** (`alerts.ts`, tâche horaire, sans réglage de

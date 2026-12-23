@@ -9,11 +9,14 @@
  * inconnue ou révoquée reçoit `not_found`, sans détail. Une charge illisible
  * ou un média non reconnu est ignoré (réponse 200 : Plex n'a rien à corriger).
  */
+import { adminIds } from "./accounts";
+import { loadSettings } from "./adminsettings";
 import type { FetchLike } from "./apple";
 import { processArrival, type Arrival } from "./availability";
 import { randomToken, sha256Hex } from "./crypto";
 import type { Env } from "./env";
 import { ApiError, json } from "./http";
+import { verifyShow } from "./plex";
 import type { PushSender } from "./push";
 import { authenticate } from "./sessions";
 import { cachedTmdb } from "./tmdb";
@@ -187,8 +190,14 @@ async function find(env: Env, fetcher: FetchLike, id: string, source: "imdb_id" 
   }
 }
 
+/** Série annoncée sans dire quelle saison est arrivée. */
+interface UnknownSeason {
+  mediaType: "show";
+  tmdbId: number;
+}
+
 /** Traduit ce que dit la source en identifiants TMDB ; `null` si le média reste inconnu. */
-export async function resolveSighting(env: Env, fetcher: FetchLike, sighting: Sighting, now: number): Promise<Arrival | null> {
+export async function resolveSighting(env: Env, fetcher: FetchLike, sighting: Sighting, now: number): Promise<Arrival | UnknownSeason | null> {
   const lookups: [string, "imdb_id" | "tvdb_id"][] = [];
   if (sighting.tvdb !== undefined) lookups.push([String(sighting.tvdb), "tvdb_id"]);
   if (sighting.imdb !== undefined) lookups.push([sighting.imdb, "imdb_id"]);
@@ -217,12 +226,9 @@ export async function resolveSighting(env: Env, fetcher: FetchLike, sighting: Si
     }
   }
   if (showId === undefined) return null;
-  const arrival: Arrival = { mediaType: "tv", tmdbId: showId, title: sighting.title };
-  if (sighting.kind !== "show" && season !== undefined) {
-    arrival.season = season;
-    if (sighting.kind === "episode" && episode !== undefined) arrival.episode = episode;
-  }
-  return arrival;
+  if (sighting.kind === "show" || season === undefined) return { mediaType: "show", tmdbId: showId };
+  const arrival: Arrival = { mediaType: "tv", tmdbId: showId, season, title: sighting.title };
+  return sighting.kind === "episode" && episode !== undefined ? { ...arrival, episode } : arrival;
 }
 
 /** Jeton actif correspondant, marqué utilisé ; sinon `not_found`. */
@@ -273,6 +279,11 @@ export async function receiveHook(
   if (!arrival) {
     console.warn("hook: media not recognised", source, sighting.kind);
     return json({ status: "unknown_media" });
+  }
+  if (arrival.mediaType === "show") {
+    const [adminId] = await adminIds(env);
+    const connection = adminId ? ((await loadSettings(env, adminId))?.plex ?? null) : null;
+    return json({ status: await verifyShow(env, fetcher, sender, connection, arrival.tmdbId, now) });
   }
   return json({ status: await processArrival(env, fetcher, sender, arrival, now) });
 }

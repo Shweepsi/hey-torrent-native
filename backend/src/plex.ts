@@ -11,7 +11,7 @@
  */
 import type { FetchLike } from "./apple";
 import type { PlexConnection } from "./adminsettings";
-import { processArrival } from "./availability";
+import { processArrival, type ArrivalOutcome } from "./availability";
 import type { Env } from "./env";
 import { ApiError } from "./http";
 import type { PushSender } from "./push";
@@ -292,6 +292,71 @@ export function plexAppLink(machineId: string, ratingKey: string, mediaType: "mo
   return `plex://libraries/${encodeURIComponent(machineId)}/unmatched/${kind}${key}`;
 }
 
+/**
+ * Arrivées d'une série, une par saison complète sur Plex (épisodes déjà
+ * diffusés, d'après TMDB) : peu d'écritures, et une push par saison au plus.
+ * Rend le résultat de chacune ; `null` si TMDB ne répond pas.
+ */
+async function showArrivals(
+  env: Env,
+  fetcher: FetchLike,
+  sender: PushSender,
+  connection: PlexConnection,
+  item: LibraryItem,
+  now: number,
+  origin: "hook" | "library",
+): Promise<ArrivalOutcome[] | null> {
+  const aired = await airedEpisodesOf(env, fetcher, item.tmdbId, now);
+  if (!aired) return null;
+  const present = new Map<number, Set<number>>();
+  for (const { season, episode } of await episodesOf(fetcher, connection, item.ratingKey)) {
+    const set = present.get(season) ?? new Set<number>();
+    set.add(episode);
+    present.set(season, set);
+  }
+  const outcomes: ArrivalOutcome[] = [];
+  for (const [season, episodes] of present) {
+    const count = aired.get(season) ?? 0;
+    if (count === 0 || episodes.size < count) continue;
+    outcomes.push(await processArrival(env, fetcher, sender, { mediaType: "tv", tmdbId: item.tmdbId, season, title: item.title }, now, origin));
+  }
+  return outcomes;
+}
+
+/**
+ * Série annoncée par un webhook sans dire quelle saison (Plex le fait quand
+ * plusieurs épisodes arrivent d'un coup) : ses saisons complètes sont lues sur
+ * Plex. Si la lecture échoue, rien n'est deviné : la bibliothèque est relue au
+ * prochain passage horaire. Sans connexion Plex, l'annonce reste sans effet.
+ */
+export async function verifyShow(
+  env: Env,
+  fetcher: FetchLike,
+  sender: PushSender,
+  connection: PlexConnection | null,
+  tmdbId: number,
+  now: number,
+): Promise<ArrivalOutcome | "unverified"> {
+  if (!connection) return "unverified";
+  try {
+    const outcomes: ArrivalOutcome[] = [];
+    // La même série peut être dans deux bibliothèques (HD et 4K, par exemple).
+    const items = (await libraryItems(fetcher, connection)).filter((item) => item.mediaType === "tv" && item.tmdbId === tmdbId);
+    await noteLibrary(env, items, now);
+    let verified = items.length > 0;
+    for (const item of items) {
+      const arrivals = await showArrivals(env, fetcher, sender, connection, item, now, "hook");
+      if (arrivals) outcomes.push(...arrivals);
+      else verified = false;
+    }
+    if (verified) return outcomes.find((outcome) => outcome === "notified") ?? outcomes[0] ?? "no_request";
+  } catch (error) {
+    console.warn("hook: show not verified", error instanceof Error ? error.name : typeof error);
+  }
+  await env.DB.prepare("UPDATE automation SET plex_synced_at = NULL WHERE id = 1").run();
+  return "unverified";
+}
+
 async function episodesOf(fetcher: FetchLike, connection: PlexConnection, ratingKey: string): Promise<{ season: number; episode: number }[]> {
   const container = await get(fetcher, connection, `/library/metadata/${ratingKey}/allLeaves`);
   const nonNegative = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
@@ -314,6 +379,20 @@ async function forgetRemoved(env: Env, seen: number, now: number): Promise<void>
   const row = await env.DB.prepare("SELECT COUNT(*) AS known FROM library").first<{ known: number }>();
   if (seen === 0 || seen * 2 < (row?.known ?? 0)) return;
   await env.DB.prepare("DELETE FROM library WHERE last_seen_at < ?").bind(now).run();
+}
+
+/** Note dans `library` ces titres, vus sur Plex à `now`. */
+async function noteLibrary(env: Env, items: LibraryItem[], now: number): Promise<void> {
+  for (let start = 0; start < items.length; start += 100) {
+    await env.DB.batch(
+      items.slice(start, start + 100).map((item) =>
+        env.DB.prepare(
+          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at, rating_key) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3), ?5)
+           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3), rating_key = ?5`,
+        ).bind(item.mediaType, item.tmdbId, now, item.addedAt, item.ratingKey),
+      ),
+    );
+  }
 }
 
 export interface PlexSync {
@@ -339,16 +418,7 @@ export async function syncPlex(
   } catch (error) {
     return { status: error instanceof PlexError ? error.status : "invalid_response", items: 0 };
   }
-  for (let start = 0; start < items.length; start += 100) {
-    await env.DB.batch(
-      items.slice(start, start + 100).map((item) =>
-        env.DB.prepare(
-          `INSERT INTO library (media_type, tmdb_id, first_seen_at, last_seen_at, added_at, rating_key) VALUES (?1, ?2, ?3, ?3, COALESCE(?4, ?3), ?5)
-           ON CONFLICT (media_type, tmdb_id) DO UPDATE SET last_seen_at = ?3, added_at = COALESCE(?4, library.added_at, ?3), rating_key = ?5`,
-        ).bind(item.mediaType, item.tmdbId, now, item.addedAt, item.ratingKey),
-      ),
-    );
-  }
+  await noteLibrary(env, items, now);
   await forgetRemoved(env, items.length, now);
   const machineId = await machineIdentifier(fetcher, connection);
   if (machineId) await env.DB.prepare("UPDATE automation SET plex_machine_id = ? WHERE id = 1").bind(machineId).run();
@@ -363,21 +433,7 @@ export async function syncPlex(
         await processArrival(env, fetcher, sender, { mediaType: "movie", tmdbId: item.tmdbId, title: item.title }, now, "library");
         continue;
       }
-      // Une arrivée par saison complète (épisodes déjà diffusés, d'après
-      // TMDB) : peu d'écritures, et une push par saison au plus.
-      const aired = await airedEpisodesOf(env, fetcher, item.tmdbId, now);
-      if (!aired) continue;
-      const present = new Map<number, Set<number>>();
-      for (const { season, episode } of await episodesOf(fetcher, connection, item.ratingKey)) {
-        const set = present.get(season) ?? new Set<number>();
-        set.add(episode);
-        present.set(season, set);
-      }
-      for (const [season, episodes] of present) {
-        const count = aired.get(season) ?? 0;
-        if (count === 0 || episodes.size < count) continue;
-        await processArrival(env, fetcher, sender, { mediaType: "tv", tmdbId: item.tmdbId, season, title: item.title }, now, "library");
-      }
+      await showArrivals(env, fetcher, sender, connection, item, now, "library");
     } catch (error) {
       // Une série illisible n'arrête pas les autres.
       console.warn("plex item failed", error instanceof Error ? error.name : typeof error);

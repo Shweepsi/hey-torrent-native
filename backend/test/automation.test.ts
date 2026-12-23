@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DAILY_INTERVAL, MAX_PER_RUN, PLEX_INTERVAL, QUICK_ATTEMPTS, SEARCH_INTERVAL, STALE_AFTER, runAutomation, shortlist } from "../src/autosearch";
 import { RECOMMEND_MODEL } from "../src/claude";
 import { containsWord, parseFeed } from "../src/torznab";
-import { NOW, bootstrapAdmin, call, deps, fetchCalls, pushes, replyToFetch, setNow, signInMember, type SessionBody } from "./fakes";
+import { NOW, bootstrapAdmin, call, deps, fetchCalls, pushes, replyToFetch, send, setNow, signInMember, type SessionBody } from "./fakes";
 
 // Sources, Claude, TMDB et Plex sont simulés : adresses en `.test`, clés factices.
 
@@ -945,6 +945,84 @@ describe("connexion Plex", () => {
     await run();
     expect((await row("r-matrix"))?.status).toBe("available");
     expect(pushes).toHaveLength(0);
+  });
+
+  /** Webhook de Plex pour plusieurs épisodes ajoutés d'un coup : la série, sans saison. */
+  async function showHook(): Promise<string> {
+    const urls = (await (await call("POST", "/v1/notifications/webhook", {}, admin.access_token)).json()) as { plex_url: string };
+    const form = new FormData();
+    const payload = { event: "library.new", Metadata: { type: "show", title: "La Série", guid: "com.plexapp.agents.themoviedb://4242?lang=fr" } };
+    form.set("payload", JSON.stringify(payload));
+    const response = await send(new Request(urls.plex_url, { method: "POST", body: form }));
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { status: string }).status;
+  }
+  async function wantShow(seasons: number[], status = "requested") {
+    await request("r-serie", "tv", 4242, "La Série");
+    await env.DB.prepare("UPDATE requests SET status = ?, reopened_at = ? WHERE id = 'r-serie'").bind(status, NOW - 60).run();
+    await env.DB.prepare(
+      `INSERT INTO watchlist_items (user_id, media_type, tmdb_id, request_id, seasons, added_at, updated_at)
+       VALUES (?, 'tv', 4242, 'r-serie', ?, ?, ?)`,
+    )
+      .bind(member.user.id, JSON.stringify(seasons), NOW, NOW)
+      .run();
+  }
+  const showWorld = (answer: (url: URL) => Response) =>
+    replyToFetch((raw) => {
+      const url = new URL(raw);
+      return url.hostname === "api.themoviedb.org" ? Response.json(SHOW) : answer(url);
+    });
+
+  it("série annoncée sans saison, aucune saison complète : elle entre dans la bibliothèque", async () => {
+    await saveSettings({ plex: PLEX });
+    showWorld((url) =>
+      url.pathname.endsWith("/allLeaves") ? Response.json({ MediaContainer: { Metadata: [{ parentIndex: 2, index: 1 }] } }) : plex(url),
+    );
+    await showHook();
+    expect((await libraryRows()).map((r) => r.tmdb_id)).toEqual([4242]);
+  });
+
+  it("série annoncée sans saison : une saison incomplète sur Plex n'est pas « disponible »", async () => {
+    await saveSettings({ plex: PLEX });
+    await wantShow([2]);
+    showWorld(plex);
+    // Saison 1 complète, saison 2 à un épisode sur trois.
+    await showHook();
+    expect((await row("r-serie"))?.status).toBe("requested");
+  });
+
+  it("série annoncée sans saison : la saison voulue, complète sur Plex, est « disponible » tout de suite, même après une remise en attente", async () => {
+    await saveSettings({ plex: PLEX });
+    await wantShow([1], "in_progress");
+    showWorld(plex);
+    await showHook();
+    expect((await row("r-serie"))?.status).toBe("available");
+  });
+
+  it("série annoncée sans saison, Plex injoignable : rien n'est deviné, la bibliothèque est relue au passage suivant", async () => {
+    await saveSettings({ plex: PLEX });
+    await wantShow([1]);
+    await env.DB.prepare("UPDATE requests SET reopened_at = NULL WHERE id = 'r-serie'").run();
+    await env.DB.prepare("UPDATE automation SET plex_synced_at = ?").bind(NOW - 60).run();
+    showWorld(() => new Response("", { status: 502 }));
+    expect(await showHook()).toBe("unverified");
+    expect((await row("r-serie"))?.status).toBe("requested");
+
+    showWorld(plex);
+    await run();
+    expect((await row("r-serie"))?.status).toBe("available");
+  });
+
+  it("une ancienne annonce de la série entière ne vaut plus pour toutes les saisons", async () => {
+    await saveSettings({ plex: PLEX });
+    await env.DB.prepare("INSERT INTO notified (event_key, media_type, tmdb_id, season, created_at) VALUES ('tv:4242', 'tv', 4242, NULL, ?)")
+      .bind(NOW - 86_400)
+      .run();
+    await wantShow([2]);
+    await env.DB.prepare("UPDATE requests SET reopened_at = NULL WHERE id = 'r-serie'").run();
+    showWorld(plex);
+    await run();
+    expect((await row("r-serie"))?.status).toBe("requested");
   });
 
   const HELD_ID = "0c0c0c0c-1111-4222-8333-444444444444";

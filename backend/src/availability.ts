@@ -12,23 +12,19 @@ import type { MediaType, RequestStatus } from "./watchlist";
 /** Fenêtre pendant laquelle les arrivées d'une même saison ne font qu'une push. */
 export const GROUPING_WINDOW = 6 * 3600;
 
-/** Un média reconnu, en identifiants TMDB. */
-export interface Arrival {
-  mediaType: MediaType;
+/** Un média reconnu, en identifiants TMDB : un film, ou une saison (un épisode) d'une série. */
+export type Arrival = {
   tmdbId: number;
-  /** Série : saison arrivée (absente : la série entière). */
-  season?: number;
-  /** Série : épisode arrivé dans `season`. */
-  episode?: number;
   /** Titre du film ou de la série donné par Plex ; vide s'il manque. */
   title: string;
-}
+} & ({ mediaType: "movie" } | { mediaType: "tv"; season: number; episode?: number });
+
+const seasonOf = (arrival: Arrival): number | null => (arrival.mediaType === "tv" ? arrival.season : null);
 
 export type ArrivalOutcome = "duplicate" | "grouped" | "no_request" | "notified";
 
 export function eventKey(arrival: Arrival): string {
   if (arrival.mediaType === "movie") return `movie:${arrival.tmdbId}`;
-  if (arrival.season === undefined) return `tv:${arrival.tmdbId}`;
   if (arrival.episode === undefined) return `tv:${arrival.tmdbId}:s${arrival.season}`;
   return `tv:${arrival.tmdbId}:s${arrival.season}e${arrival.episode}`;
 }
@@ -36,7 +32,6 @@ export function eventKey(arrival: Arrival): string {
 function message(arrival: Arrival, title: string): PushMessage {
   const base = { title, collapseKey: `${arrival.mediaType}-${arrival.tmdbId}`, mediaType: arrival.mediaType, tmdbId: arrival.tmdbId };
   if (arrival.mediaType === "movie") return { ...base, bodyKey: "push_available_movie", bodyArgs: [] };
-  if (arrival.season === undefined) return { ...base, bodyKey: "push_available_show", bodyArgs: [] };
   if (arrival.episode === undefined) {
     return { ...base, bodyKey: "push_available_season", bodyArgs: [String(arrival.season)] };
   }
@@ -45,7 +40,7 @@ function message(arrival: Arrival, title: string): PushMessage {
 
 /** Personnes qui attendent ce média (et, pour une série, cette saison). */
 async function waitingUsers(env: Env, arrival: Arrival): Promise<string[]> {
-  const season = arrival.mediaType === "tv" ? (arrival.season ?? null) : null;
+  const season = seasonOf(arrival);
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT w.user_id AS user_id
      FROM watchlist_items w JOIN requests r ON r.id = w.request_id
@@ -66,7 +61,7 @@ async function recentlyPushed(env: Env, arrival: Arrival, key: string, now: numb
        AND (?4 IS NULL OR season IS NULL OR season = ?4)
      LIMIT 1`,
   )
-    .bind(arrival.tmdbId, now - GROUPING_WINDOW, key, arrival.season ?? null)
+    .bind(arrival.tmdbId, now - GROUPING_WINDOW, key, arrival.season)
     .first<{ hit: number }>();
   return row !== null;
 }
@@ -157,7 +152,7 @@ export async function processArrival(
     ).bind(arrival.mediaType, arrival.tmdbId, now),
     env.DB.prepare(
       "INSERT OR IGNORE INTO notified (event_key, media_type, tmdb_id, season, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(key, arrival.mediaType, arrival.tmdbId, arrival.season ?? null, now),
+    ).bind(key, arrival.mediaType, arrival.tmdbId, seasonOf(arrival), now),
   ]);
   const duplicate = !inserted || inserted.meta.changes !== 1;
 

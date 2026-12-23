@@ -248,6 +248,71 @@ describe("séries", () => {
   });
 });
 
+describe("séries avec des saisons voulues", () => {
+  // Saison 1 : 2 épisodes ; saison 2 : 1 épisode.
+  beforeEach(async () => {
+    titles["/3/tv/4242"] = {
+      id: 4242,
+      name: "La Série",
+      first_air_date: "2020-01-01",
+      seasons: [
+        { season_number: 1, episode_count: 2 },
+        { season_number: 2, episode_count: 1 },
+      ],
+      last_episode_to_air: { season_number: 2, episode_number: 1 },
+    };
+    await saveSettings({ plex: PLEX });
+    await link(member, 7, "Zoé");
+  });
+  const requests = async () => (await env.DB.prepare("SELECT status FROM requests").all<{ status: string }>()).results.map((r) => r.status);
+
+  it("saison 1 vue et seule sur Plex, saison 2 demandée : la demande reste, puis « Vu » une fois la saison 2 lue", async () => {
+    seasons = [{ index: 1, leafCount: 2 }];
+    history = [episode(1, 2, NOW - 100), episode(1, 1, NOW - 200)];
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [2] }, member.access_token);
+    await run();
+    await run(NOW + 3_600);
+    expect(await seenIds(member)).toEqual([]);
+    expect(await requests()).toEqual(["requested"]);
+
+    // La saison 2 arrive et est lue le jour même : pas d'attente de 24 h.
+    seasons = [{ index: 1, leafCount: 2 }, { index: 2, leafCount: 1 }];
+    history = [episode(2, 1, NOW + 7_000), ...history];
+    await runAgain(NOW + 7_200);
+    expect(await seenIds(member)).toEqual(["tv:4242"]);
+  });
+
+  it("série déjà « Vu », saison 2 demandée ensuite : elle ne repasse pas en « Vu »", async () => {
+    seasons = [{ index: 1, leafCount: 2 }];
+    history = [episode(1, 2, NOW - 100), episode(1, 1, NOW - 200)];
+    await run();
+    expect(await seenIds(member)).toEqual(["tv:4242"]);
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [1, 2] }, member.access_token);
+    await run(NOW + 3_600);
+    expect(await seenIds(member)).toEqual([]);
+    expect(await requests()).toEqual(["requested"]);
+  });
+
+  it("saison voulue vue en entier : « Vu »", async () => {
+    seasons = [{ index: 1, leafCount: 2 }];
+    history = [episode(1, 2, NOW - 100), episode(1, 1, NOW - 200)];
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [1] }, member.access_token);
+    await run();
+    expect(await seenIds(member)).toEqual(["tv:4242"]);
+  });
+
+  it("une série laissée de côté ne prend pas la place des autres titres au passage suivant", async () => {
+    seasons = [{ index: 1, leafCount: 2 }];
+    history = [episode(1, 2, NOW - 100), episode(1, 1, NOW - 200)];
+    await call("PUT", "/v1/watchlist/tv/4242", { seasons: [2] }, member.access_token);
+    await run();
+    const tried = await env.DB.prepare("SELECT import_tried_at FROM plex_history WHERE user_id = ? AND tmdb_id = 4242")
+      .bind(member.user.id)
+      .first<{ import_tried_at: number | null }>();
+    expect(tried?.import_tried_at).toBe(NOW);
+  });
+});
+
 describe("liens et retraits", () => {
   it("changer de compte Plex retire les « Vu » de l'import, pas ceux posés à la main ; retirer le lien les garde", async () => {
     await saveSettings({ plex: PLEX });
