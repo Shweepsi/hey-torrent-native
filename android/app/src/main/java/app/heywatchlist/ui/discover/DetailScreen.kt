@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.LocalIndication
@@ -237,12 +238,15 @@ internal fun DetailContent(
  * Fond de toute la fiche : l'affiche du titre, très floutée et voilée, qui
  * teinte la page à ses couleurs. Elle ne défile pas : le flou n'est calculé
  * qu'une fois, pas à chaque image du défilement.
+ *
+ * Avant Android 12, `blur` ne fait rien : l'affiche nette gênerait la lecture,
+ * la fiche garde le fond uni.
  */
 @Composable
 private fun AmbientArtwork(url: String?, modifier: Modifier = Modifier) {
     val background = HeyTheme.colors.background
     Box(modifier = modifier.fillMaxSize()) {
-        if (url != null) {
+        if (url != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             HeyPoster(
                 url = url,
                 modifier = Modifier.fillMaxSize().blur(AmbientBlur, BlurredEdgeTreatment.Rectangle),

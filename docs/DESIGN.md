@@ -262,10 +262,12 @@ Android, jamais dans les apps publiques (voir `docs/DECISIONS.md`).
 - **Pas de Material 3.** Le thème maison `HeyTheme` (couleurs sombres et
   claires, typographie, formes, une dizaine de composants) est construit sur
   Compose Foundation et Compose UI. La dépendance `material3` est interdite.
-- Flou par la bibliothèque **Haze** (Android 12 minimum : le flou est
-  disponible partout). Une surface de verre déclare une source de flou ; sans
+- Flou par la bibliothèque **Haze** (flou à partir
+  d'Android 12). Une surface de verre déclare une source de flou ; sans
   elle, ou quand le flou est coupé, elle devient **translucide plus opaque, sans
-  flou** (`glassFillFallback`).
+  flou** (`glassFillFallback`). C'est le cas partout sur Android 10 et 11, où la
+  fiche d'un titre a aussi un fond uni au lieu de l'affiche floutée. Rien d'autre
+  n'y change (captures `android10-*`).
 - Comportements d'Android conservés : bouton et geste retour, barres système,
   accessibilité, cibles tactiles d'au moins 48 dp.
 - **Barres flottantes** (0.13.2, `FloatingBars.kt`) : chaque écran occupe tout

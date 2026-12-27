@@ -102,6 +102,12 @@ jobs:
         working-directory: android
         run: ./gradlew testPublicDebugUnitTest testAdminDebugUnitTest assembleAdminDebug --stacktrace
 
+      # Appels absents d'Android 10 (`NewApi`) dans l'édition admin ; l'édition
+      # publique est contrôlée par la release (R8), qui lance la même lint.
+      - name: Lint de l'édition admin
+        working-directory: android
+        run: ./gradlew lintVitalAdminRelease --stacktrace
+
       # Le code de buildSrc (lecture de la version dans Cargo.toml) a ses propres
       # tests ; Gradle ne les lance pas avec ceux de l'app. Ici plutôt que dans
       # le contrôle R8, le job le plus long d'une PR.

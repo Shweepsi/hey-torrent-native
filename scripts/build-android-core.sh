@@ -21,8 +21,8 @@ set -euo pipefail
 
 package="heywatchlist-core"
 library_name="libheywatchlist_core"
-# Android 12 : niveau d'API minimal de l'app.
-api_level=31
+# Android 10 : niveau d'API minimal de l'app.
+api_level=29
 # Architectures livrées : appareils récents et émulateur.
 abis=(arm64-v8a x86_64)
 rust_targets=(aarch64-linux-android x86_64-linux-android)

@@ -77,7 +77,7 @@ Gradle lance `scripts/build-android-core.sh` à travers deux tâches par variant
   mêmes fonctionnalités que l'app, puis génère les liaisons Kotlin
   (`uniffi.heywatchlist_core`) avec `scripts/generate-bindings.sh` ;
 - `buildRustCore<Variante>` : `cargo ndk` pour `arm64-v8a` et `x86_64`
-  (API 31).
+  (API 29).
 
 Leurs sorties sont déclarées à AGP (`addGeneratedSourceDirectory`) : le Kotlin
 généré est compilé avec l'app, les `.so` sont empaquetés. AGP les place sous
