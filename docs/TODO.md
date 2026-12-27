@@ -41,7 +41,7 @@ vrai :
 - [ ] Capacité « Sign in with Apple » ajoutée par la CI à l'identifiant d'app,
       profil régénéré.
 - [ ] Fini quand : un proche se connecte avec Apple sur iPhone, le
-      propriétaire accepte sa demande dans l'onglet Accès de l'APK admin, et
+      propriétaire accepte sa demande dans Réglages, Comptes de l'APK admin, et
       le proche voit son prénom dans Réglages.
 - [ ] App Review : envoyer `DEMO_CODE` depuis hey-kit, essayer le code dans
       l'app, puis le coller avec le texte des notes de revue dans App Store
@@ -124,7 +124,7 @@ appareil.
 - [ ] Relancer `configurer-backend.mjs` pour poser `CREDENTIALS_KEY`, puis
       déployer le Worker (migration 0005).
 - [ ] CI verte, puis essai de bout en bout sur l'APK admin : saisir Prowlarr
-      et qBittorrent dans Serveurs, traiter une demande jusqu'à qBittorrent.
+      et qBittorrent dans Réglages, traiter une demande jusqu'à qBittorrent.
 - [ ] Ajuster les poids du tri après les premiers vrais essais
       (`core/src/admin/scoring.rs`).
 - [x] Vérification des développeurs Android (point n°4) : voir
@@ -136,7 +136,7 @@ appareil.
 Anthropic, aux sources ni à Plex) ; l'APK admin ne se compile que sur la CI.
 
 - [x] Recommandation par Claude après une recherche, release conseillée en tête.
-- [x] Recherche automatique toutes les 6 h, « À traiter » seulement quand une
+- [x] Recherche automatique toutes les 6 h, « À faire » seulement quand une
       release convient, alerte après 3 semaines.
 - [x] Connexion directe à Plex, « disponible » automatique.
 - [x] Corrections de l'audit du cœur du 2026-11-28 (v0.13.1) : Plex, pannes
@@ -145,7 +145,7 @@ Anthropic, aux sources ni à Plex) ; l'APK admin ne se compile que sur la CI.
 - [ ] Fusion sur `main` : la CI applique `0007_recherche_auto.sql` et déploie
       le Worker, avec son déclencheur horaire.
 - [ ] Saisir la clé d'API Anthropic, les règles et la connexion Plex dans
-      Serveurs (APK admin), puis vérifier « Dernier passage » le lendemain.
+      Réglages (APK admin), puis vérifier « Dernier passage » le lendemain.
 
 ## Jalon 6 : notifications « Disponible sur Plex »
 
@@ -157,7 +157,7 @@ iPhone ne se compilent que sur la CI. Rien n'a encore été reçu sur un télép
 - [x] Enregistrement des appareils (`PUT /v1/devices`), rattachés à leur
       session ; jetons périmés oubliés.
 - [x] Webhooks Plex (`library.new`) et Tautulli, URL secrète régénérable
-      (section Plex de l'onglet Serveurs de l'APK admin), dédoublonnage.
+      (Réglages, Plex dans l'APK admin), dédoublonnage.
 - [x] Mise à jour de `library`, passage des demandes en `disponible`, push vers
       les personnes qui attendent (filtrées par saisons voulues).
 - [ ] Secret GitHub `GOOGLE_SERVICES_JSON` (base64 de `google-services.json`) :

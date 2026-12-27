@@ -253,7 +253,7 @@ class ServersViewModel(private val gateway: AdminGateway) : ViewModel() {
 
     /**
      * Retire la source et enregistre tout de suite : sans enregistrement, la
-     * copie du serveur la ramenait à la prochaine ouverture de Serveurs, et la
+     * copie du serveur la ramenait à la prochaine ouverture de Réglages, et la
      * recherche automatique continuait de l'utiliser.
      */
     fun removeSource(id: String) {

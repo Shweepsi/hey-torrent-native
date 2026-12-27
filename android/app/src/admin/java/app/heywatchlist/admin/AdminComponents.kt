@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
+import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeySheet
@@ -116,6 +118,18 @@ fun AdminHeader(title: String, onBack: (() -> Unit)? = null) {
             maxLines = 2,
         )
     }
+}
+
+/** Chevron d'une ligne qui ouvre un autre écran ou une liste ; [expanded] : vers le bas. */
+@Composable
+fun RowChevron(expanded: Boolean = false) {
+    HeyIcon(
+        icon = HeyIcons.ChevronDown,
+        contentDescription = null,
+        tint = HeyTheme.colors.onBackgroundMuted,
+        iconSize = 16.dp,
+        modifier = Modifier.rotate(if (expanded) 0f else -90f),
+    )
 }
 
 /** Message d'échec, en rouge avec son icône. */

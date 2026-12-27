@@ -12,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.Recommendation
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.SearchOutcome
 import uniffi.heywatchlist_core.SourceReport
@@ -36,6 +37,40 @@ class RequestViewModelTest {
         assertEquals(Advice.None, model.uiState.value.advice)
         val search = model.uiState.value.search as ReleaseSearch.Done
         assertEquals(listOf("x1", "x2"), search.releases.map { it.id })
+    }
+
+    @Test
+    fun `la version conseillée est mise à part, puis disparaît une fois envoyée`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply {
+            searchResult = Result.success(SearchOutcome(listOf(release(), release("x2")), emptyList()))
+            recommendResult = Result.success(Recommendation("x2", "Conforme à vos règles."))
+            sendResult = Result.success(request(status = RequestStatus.IN_PROGRESS))
+        }
+        val model = RequestViewModel(gateway, request())
+        advanceUntilIdle()
+        assertEquals("x2", model.uiState.value.advised?.release?.id)
+
+        model.choose(release("x2"))
+        advanceUntilIdle()
+        model.send()
+        advanceUntilIdle()
+        val state = model.uiState.value
+        assertNull(state.advised)
+        assertEquals(ReleaseSearch.Idle, state.search)
+        assertFalse(state.needsSearch)
+    }
+
+    @Test
+    fun `un envoi bloqué propose de chercher une version`() = runTest(main.dispatcher) {
+        val sent = request(status = RequestStatus.IN_PROGRESS)
+        assertFalse(RequestViewModel(FakeAdminGateway(), sent).uiState.value.needsSearch)
+        val stuck = RequestViewModel(FakeAdminGateway(), sent.copy(problem = RequestProblem.STUCK))
+        assertTrue(stuck.uiState.value.needsSearch)
+        stuck.search()
+        advanceUntilIdle()
+        assertFalse(stuck.uiState.value.needsSearch)
+        // Fini mais absent de Plex : une autre version n'y changerait rien.
+        assertFalse(RequestViewModel(FakeAdminGateway(), sent.copy(problem = RequestProblem.ABSENT)).uiState.value.needsSearch)
     }
 
     @Test

@@ -152,6 +152,14 @@ lancés avec les captures d'écran de la CI Android.
   L'espace admin, où « Vu » n'apparaît pas, a les mêmes mots, plus « À vérifier » (rouge)
   quand un envoi a un problème ; la raison et le détail par saison ne sont que
   dans la fiche de la demande.
+- **Espace admin simplifié (v0.37.0)**, choix du propriétaire sur maquettes :
+  trois onglets, Demandes, Suivi (inchangé) et Réglages. Demandes : « À faire »
+  puis « Bientôt sur Plex », en lignes compactes (affiche de 42 dp) groupées
+  comme dans le Suivi, et « Toutes les demandes » derrière une ligne. Fiche :
+  un seul bouton principal, « Envoyer à qBittorrent », sur la version
+  conseillée ; le reste en lignes dessous, le refus en rouge. Réglages :
+  Comptes et Statistiques, puis une ligne et une pastille par service (« OK »,
+  « En partie », « En panne »). Un écran empilé a un retour et pas d'onglets.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.

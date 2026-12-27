@@ -16,12 +16,14 @@ import app.heywatchlist.admin.AdminTabBar
 import app.heywatchlist.admin.FakeAdminGateway
 import app.heywatchlist.admin.RequestScreen
 import app.heywatchlist.admin.RequestViewModel
+import app.heywatchlist.admin.RequestsFilter
 import app.heywatchlist.admin.RequestsScreen
 import app.heywatchlist.admin.RequestsViewModel
-import app.heywatchlist.admin.ServersScreen
 import app.heywatchlist.admin.ServersViewModel
+import app.heywatchlist.admin.SettingsScreen
 import app.heywatchlist.admin.StatsScreen
 import app.heywatchlist.admin.StatsViewModel
+import app.heywatchlist.admin.isOpen
 import app.heywatchlist.admin.release
 import app.heywatchlist.admin.request
 import app.heywatchlist.admin.sampleStats
@@ -37,6 +39,7 @@ import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.QbitAuth
 import uniffi.heywatchlist_core.QbitSettings
+import uniffi.heywatchlist_core.Recommendation
 import uniffi.heywatchlist_core.RequestFollower
 import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
@@ -61,7 +64,7 @@ class AdminScreenshots {
             listOf(
                 RequestStatus.REQUESTED to listOf("Léa", "Hugo", "Inès"),
                 RequestStatus.IN_PROGRESS to listOf("Malik"),
-                RequestStatus.REQUESTED to listOf("Jeanne"),
+                RequestStatus.IN_PROGRESS to listOf("Jeanne"),
                 RequestStatus.AVAILABLE to listOf("Léa"),
                 RequestStatus.REFUSED to listOf("Paul"),
             ).mapIndexed { i, (status, names) ->
@@ -72,7 +75,9 @@ class AdminScreenshots {
                     status = status,
                     mediaType = if (series) MediaType.TV else MediaType.MOVIE,
                     seasons = if (series) listOf(1u, 2u) else null,
+                    candidateTitle = "Titre.MULTi.1080p".takeIf { i == 0 },
                 ).copy(
+                    problem = RequestProblem.STUCK.takeIf { i == 1 },
                     title = title.title,
                     posterUrl = title.posterUrl,
                     year = title.year?.toUInt(),
@@ -92,10 +97,18 @@ class AdminScreenshots {
 
     @Test
     fun demandes() {
+        gateway.requestsResult = gateway.requestsResult.map { list -> list.filter { it.status.isOpen() } }
+        gateway.statsResult = Result.success(sampleStats())
         val model = RequestsViewModel(gateway)
         Screenshots.capture(rule, "20-admin-demandes") {
             AdminTabs(AdminTab.Requests) { RequestsScreen(viewModel = model, onOpen = {}) }
         }
+    }
+
+    @Test
+    fun toutesLesDemandes() {
+        val model = RequestsViewModel(gateway).apply { setFilter(RequestsFilter.All) }
+        Screenshots.capture(rule, "20a-admin-toutes-les-demandes") { Stacked { RequestsScreen(viewModel = model, onOpen = {}) } }
     }
 
     // Série envoyée en partie : une saison en téléchargement, l'autre encore en diffusion.
@@ -116,9 +129,7 @@ class AdminScreenshots {
         )
         val model = RequestViewModel(gateway, request)
         Screenshots.capture(rule, "20b-admin-demande-en-partie") {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
-            }
+            Stacked { RequestScreen(viewModel = model, onBack = {}, onChanged = {}) }
         }
     }
 
@@ -134,22 +145,20 @@ class AdminScreenshots {
         )
         val model = RequestViewModel(gateway, request)
         Screenshots.capture(rule, "20c-admin-demande-a-verifier") {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
-            }
+            Stacked { RequestScreen(viewModel = model, onBack = {}, onChanged = {}) }
         }
     }
 
     @Test
-    fun acces() {
+    fun comptes() {
         val model = AccessViewModel(gateway)
-        Screenshots.capture(rule, "21-admin-acces") {
-            AdminTabs(AdminTab.Access) { AccessScreen(viewModel = model) }
+        Screenshots.capture(rule, "21-admin-comptes") {
+            Stacked { AccessScreen(viewModel = model, onBack = {}) }
         }
     }
 
     @Test
-    fun serveurs() {
+    fun reglages() {
         gateway.localSettings = ServerSettings(
             sources = listOf(TorznabSource("s1", "Ma source", "https://indexeur.invalid/1/", "cle", true)),
             qbittorrent = QbitSettings("https://qbit.invalid", QbitAuth.Bearer("jeton")),
@@ -158,9 +167,13 @@ class AdminScreenshots {
             excludedTerms = emptyList(),
         )
         gateway.remoteSettings = Result.success(gateway.localSettings)
+        gateway.statsResult = Result.success(sampleStats())
         val model = ServersViewModel(gateway)
-        Screenshots.capture(rule, "22-admin-serveurs") {
-            AdminTabs(AdminTab.Servers) { ServersScreen(viewModel = model) }
+        val stats = StatsViewModel(gateway)
+        Screenshots.capture(rule, "22-admin-reglages") {
+            AdminTabs(AdminTab.Settings) {
+                SettingsScreen(viewModel = model, stats = stats, onOpenAccounts = {}, onOpenStats = {})
+            }
         }
     }
 
@@ -169,7 +182,7 @@ class AdminScreenshots {
         gateway.statsResult = Result.success(sampleStats())
         val model = StatsViewModel(gateway)
         Screenshots.capture(rule, "24-admin-stats") {
-            AdminTabs(AdminTab.Stats) { StatsScreen(viewModel = model) }
+            Stacked { StatsScreen(viewModel = model, onBack = {}) }
         }
     }
 
@@ -186,15 +199,20 @@ class AdminScreenshots {
                 emptyList(),
             ),
         )
+        gateway.recommendResult = Result.success(Recommendation("x2", "4K léger en MULTi VFF : conforme à vos règles."))
         val model = RequestViewModel(
             gateway,
             request(id = "r0", status = RequestStatus.REQUESTED).copy(title = title.title, posterUrl = title.posterUrl),
         )
         Screenshots.capture(rule, "23-admin-releases") {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                RequestScreen(viewModel = model, onBack = {}, onChanged = {})
-            }
+            Stacked { RequestScreen(viewModel = model, onBack = {}, onChanged = {}) }
         }
+    }
+
+    /** Écran empilé : un retour, pas d'onglets. */
+    @Composable
+    private fun Stacked(content: @Composable () -> Unit) {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) { content() }
     }
 
     @Composable

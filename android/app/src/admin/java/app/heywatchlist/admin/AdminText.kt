@@ -77,6 +77,14 @@ fun RequestProblem.labelRes(): Int = when (this) {
     RequestProblem.ABSENT -> R.string.admin_problem_absent
 }
 
+/** Le même problème en deux mots, dans la liste. */
+@StringRes
+fun RequestProblem.shortLabelRes(): Int = when (this) {
+    RequestProblem.STUCK -> R.string.admin_problem_stuck_short
+    RequestProblem.GONE -> R.string.admin_problem_gone_short
+    RequestProblem.ABSENT -> R.string.admin_problem_absent_short
+}
+
 /** « Saison 1 en téléchargement · Saison 2 en cours de diffusion ». */
 @Composable
 fun seasonDetail(progress: SeasonProgress): String = listOf(

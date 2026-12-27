@@ -1,5 +1,6 @@
 package app.heywatchlist.admin
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +26,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,6 +45,7 @@ import app.heywatchlist.R
 import app.heywatchlist.core.toProgress
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
+import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyTag
 import app.heywatchlist.ui.components.HeyText
@@ -55,8 +61,9 @@ import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.SourceReport
 
 /**
- * Fiche d'une demande : qui la suit, recherche dans les sources, choix d'une
- * release envoyée à qBittorrent, refus ou réouverture. [onChanged] reçoit la
+ * Fiche d'une demande : un seul gros bouton, l'envoi de la version conseillée ;
+ * autres versions, recherche, « Déjà sur Plex » et refus en lignes dessous.
+ * Sans version conseillée, la liste complète suit. [onChanged] reçoit la
  * demande à jour après chaque action.
  */
 @Composable
@@ -65,6 +72,8 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
     val request = state.request
     LaunchedEffect(request) { onChanged(request) }
     val working = state.action == RequestAction.Working
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var showOthers by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AdminHeader(title = request.title, onBack = onBack)
@@ -74,30 +83,64 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
             modifier = Modifier.weight(1f),
         ) {
             item { RequestSummary(request) }
-            item {
-                ActionCard(
-                    request = request,
-                    action = state.action,
-                    onRefuse = viewModel::openRefusal,
-                    onReopen = viewModel::reopen,
-                    onMarkAvailable = viewModel::askMarkAvailable,
-                    onRetryStatus = viewModel::retryStatus,
-                )
+            if (state.action != RequestAction.Idle) {
+                item { ActionFeedback(state.action, onRetryStatus = viewModel::retryStatus) }
             }
+            // Torrent parti mais statut non enregistré : seule la nouvelle tentative compte.
+            if (state.action is RequestAction.NotSaved) return@LazyColumn
+
+            val advised = state.advised
             if (request.status != RequestStatus.AVAILABLE) {
-                item {
-                    SearchCard(
-                        title = viewModel.searchTitle,
-                        onTitleChange = { viewModel.searchTitle = it },
-                        season = viewModel.season.takeIf { request.mediaType == MediaType.TV },
-                        onSeasonChange = { viewModel.season = it.filter(Char::isDigit).take(3) },
-                        running = state.search is ReleaseSearch.Running,
-                        onSearch = viewModel::search,
+                if (advised != null) {
+                    item(key = "advised") { AdvisedCard(advised, enabled = !working, onSend = { viewModel.choose(advised.release) }) }
+                } else {
+                    searchStatus(state)
+                }
+                if (state.needsSearch) {
+                    item(key = "search-first") {
+                        HeyButton(
+                            text = stringResource(R.string.admin_search_first),
+                            onClick = viewModel::search,
+                            enabled = !working,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                val others = state.releases.filter { it.id != advised?.release?.id }
+                item(key = "versions") {
+                    VersionRows(
+                        others = others.size.takeIf { advised != null && it > 0 },
+                        expanded = showOthers,
+                        onToggleOthers = { showOthers = !showOthers },
+                        onSearch = { searching = true },
                     )
                 }
-                searchResults(state.search, state.advice, enabled = !working, onChoose = viewModel::choose)
+                if (advised != null && showOthers) releaseRows(others, enabled = !working, onChoose = viewModel::choose)
+            }
+            item(key = "actions") {
+                RequestActions(
+                    status = request.status,
+                    enabled = !working,
+                    onMarkAvailable = viewModel::askMarkAvailable,
+                    onReopen = viewModel::reopen,
+                    onRefuse = viewModel::openRefusal,
+                )
+            }
+            if (request.status != RequestStatus.AVAILABLE && advised == null) {
+                releaseRows(state.releases, enabled = !working, onChoose = viewModel::choose)
             }
         }
+    }
+
+    if (searching) {
+        SearchSheet(
+            title = viewModel.searchTitle,
+            onTitleChange = { viewModel.searchTitle = it },
+            season = viewModel.season.takeIf { request.mediaType == MediaType.TV },
+            onSeasonChange = { viewModel.season = it.filter(Char::isDigit).take(3) },
+            onSearch = viewModel::search,
+            onDismiss = { searching = false },
+        )
     }
 
     state.confirming?.let { release ->
@@ -126,7 +169,7 @@ fun RequestScreen(viewModel: RequestViewModel, onBack: () -> Unit, onChanged: (A
         }
     }
 
-    // Confirmation bien visible : la carte d'action, en haut de la fiche, est souvent hors de l'écran.
+    // Confirmation bien visible, même quand le haut de la fiche est hors de l'écran.
     if (state.sentNotice) {
         AdminDialog(
             title = stringResource(R.string.admin_sent_title),
@@ -211,9 +254,6 @@ private fun RequestSummary(request: AdminRequest) {
         request.seasonProgress?.let {
             HeyText(text = seasonDetail(it.toProgress()), style = HeyTheme.typography.caption)
         }
-        request.candidateTitle?.takeIf { request.status == RequestStatus.REQUESTED }?.let {
-            HeyText(text = stringResource(R.string.admin_candidate_found, softBreaks(it)), style = HeyTheme.typography.caption)
-        }
         request.releaseTitle?.takeIf { request.status == RequestStatus.IN_PROGRESS }?.let {
             HeyText(text = stringResource(R.string.admin_release_sent, it), style = HeyTheme.typography.caption)
         }
@@ -223,21 +263,9 @@ private fun RequestSummary(request: AdminRequest) {
     }
 }
 
+/** Où en est la dernière action. */
 @Composable
-private fun ActionCard(
-    request: AdminRequest,
-    action: RequestAction,
-    onRefuse: () -> Unit,
-    onReopen: () -> Unit,
-    onMarkAvailable: () -> Unit,
-    onRetryStatus: () -> Unit,
-) {
-    val canRefuse = request.status == RequestStatus.REQUESTED || request.status == RequestStatus.IN_PROGRESS
-    // « Disponible » posé par erreur : on peut revenir à « Demandé ».
-    val canReopen = request.status != RequestStatus.REQUESTED
-    val canMarkAvailable = request.status != RequestStatus.AVAILABLE
-    val working = action == RequestAction.Working
-    if (!canRefuse && !canReopen && !canMarkAvailable && action == RequestAction.Idle) return
+private fun ActionFeedback(action: RequestAction, onRetryStatus: () -> Unit) {
     AdminCard {
         when (action) {
             RequestAction.Working -> LoadingRow(stringResource(R.string.admin_working))
@@ -257,59 +285,119 @@ private fun ActionCard(
             }
             RequestAction.Idle -> Unit
         }
-        if (action !is RequestAction.NotSaved && (canRefuse || canReopen)) {
-            ButtonRow { cell ->
-                if (canReopen) {
-                    HeyButton(
-                        text = stringResource(R.string.admin_reopen),
-                        onClick = onReopen,
-                        kind = HeyButtonKind.Secondary,
-                        enabled = !working,
-                        modifier = cell,
-                    )
-                }
-                if (canRefuse) {
-                    HeyButton(
-                        text = stringResource(R.string.admin_refuse),
-                        onClick = onRefuse,
-                        kind = HeyButtonKind.Danger,
-                        enabled = !working,
-                        modifier = cell,
-                    )
-                }
-            }
-        }
-        if (action !is RequestAction.NotSaved && canMarkAvailable) {
-            // Titre déjà sur Plex avant les webhooks, ou arrivée qu'ils n'ont pas vue.
-            HeyButton(
-                text = stringResource(R.string.admin_mark_available),
-                onClick = onMarkAvailable,
-                kind = HeyButtonKind.Secondary,
-                enabled = !working,
-                modifier = Modifier.fillMaxWidth(),
+    }
+}
+
+/** La version conseillée par Claude, sa raison, et le bouton d'envoi. */
+@Composable
+private fun AdvisedCard(advised: AdvisedRelease, enabled: Boolean, onSend: () -> Unit) {
+    val release = advised.release
+    AdminCard {
+        StatusPill(
+            text = stringResource(if (advised.advice.automatic) R.string.admin_advice_found else R.string.admin_advice_badge),
+            tone = StatusTone.Success,
+            aiMark = true,
+        )
+        if (advised.advice.reason.isNotBlank()) HeyText(text = advised.advice.reason, style = HeyTheme.typography.label)
+        // Le nom brut et la source sont dans la feuille d'envoi.
+        ReleaseSummary(release, brief = true)
+        HeyButton(
+            text = stringResource(R.string.admin_send),
+            onClick = onSend,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** [others] : nombre d'autres versions, `null` s'il n'y a pas lieu de les montrer à part. */
+@Composable
+private fun VersionRows(others: Int?, expanded: Boolean, onToggleOthers: () -> Unit, onSearch: () -> Unit) {
+    ServiceGroup {
+        if (others != null) {
+            ServiceRow(
+                title = stringResource(R.string.admin_other_versions),
+                subtitle = pluralStringResource(R.plurals.admin_other_versions_count, others, others),
+                badge = { IconBadge(HeyIcons.Film) },
+                status = { RowChevron(expanded = expanded) },
+                onClick = onToggleOthers,
             )
+            RowDivider()
+        }
+        ServiceRow(
+            title = stringResource(R.string.admin_search_other_title),
+            subtitle = null,
+            badge = { IconBadge(HeyIcons.Search) },
+            status = { RowChevron() },
+            onClick = onSearch,
+        )
+    }
+}
+
+/** Ce qu'on peut décider sans envoyer de version. */
+@Composable
+private fun RequestActions(
+    status: RequestStatus,
+    enabled: Boolean,
+    onMarkAvailable: () -> Unit,
+    onReopen: () -> Unit,
+    onRefuse: () -> Unit,
+) {
+    val rows = buildList<@Composable () -> Unit> {
+        // Titre déjà sur Plex avant les webhooks, ou arrivée qu'ils n'ont pas vue.
+        if (status != RequestStatus.AVAILABLE) {
+            add { ActionRow(R.string.admin_mark_available, HeyIcons.Play, enabled, onMarkAvailable) }
+        }
+        // « Sur Plex » posé par erreur : on peut revenir à « Demandé ».
+        if (status != RequestStatus.REQUESTED) add { ActionRow(R.string.admin_reopen, HeyIcons.Clock, enabled, onReopen) }
+        if (status.isOpen()) add { ActionRow(R.string.admin_refuse, HeyIcons.Close, enabled, onRefuse, danger = true) }
+    }
+    ServiceGroup {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
+            row()
         }
     }
 }
 
 @Composable
-private fun SearchCard(
+private fun ActionRow(@StringRes title: Int, icon: ImageVector, enabled: Boolean, onClick: () -> Unit, danger: Boolean = false) {
+    val colors = HeyTheme.colors
+    ServiceRow(
+        title = stringResource(title),
+        subtitle = null,
+        badge = { IconBadge(icon, tint = if (danger) colors.error else colors.primary) },
+        status = {},
+        onClick = onClick,
+        enabled = enabled,
+        titleColor = if (danger) colors.error else colors.onBackground,
+    )
+}
+
+/** Recherche avec un autre titre (titre original, sans l'année…) ou une autre saison. */
+@Composable
+private fun SearchSheet(
     title: String,
     onTitleChange: (String) -> Unit,
     season: String?,
     onSeasonChange: (String) -> Unit,
-    running: Boolean,
     onSearch: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    AdminCard {
-        HeyText(text = stringResource(R.string.admin_search_title), style = HeyTheme.typography.title)
+    AdminDialog(title = stringResource(R.string.admin_search_other_title), onDismiss = onDismiss) { sheet ->
+        val submit = {
+            if (title.isNotBlank()) {
+                onSearch()
+                sheet.close()
+            }
+        }
         HeyTextField(
             value = title,
             onValueChange = onTitleChange,
             placeholder = stringResource(R.string.admin_search_placeholder),
             label = stringResource(R.string.admin_search_label),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            keyboardActions = KeyboardActions(onSearch = { submit() }),
         )
         if (season != null) {
             HeyTextField(
@@ -318,13 +406,13 @@ private fun SearchCard(
                 placeholder = stringResource(R.string.admin_season_placeholder),
                 label = stringResource(R.string.admin_season_label),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
             )
         }
         HeyButton(
-            text = stringResource(if (running) R.string.admin_searching else R.string.admin_search),
-            onClick = onSearch,
-            enabled = !running && title.isNotBlank(),
+            text = stringResource(R.string.admin_search),
+            onClick = submit,
+            enabled = title.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -359,43 +447,25 @@ private fun CategoryPicker(choice: CategoryChoice, onSelect: (String) -> Unit, o
     }
 }
 
-private fun LazyListScope.searchResults(
-    search: ReleaseSearch,
-    advice: Advice,
-    enabled: Boolean,
-    onChoose: (Release) -> Unit,
-) {
-    val (releases, reports) = when (search) {
+/** Où en sont la recherche et l'avis de Claude, tant qu'aucune version n'est conseillée. */
+private fun LazyListScope.searchStatus(state: RequestUiState) {
+    when (val search = state.search) {
         ReleaseSearch.Idle -> return
-        is ReleaseSearch.Failed -> {
-            item { AdminCard { FailureText(search.failure) } }
-            return
-        }
-        is ReleaseSearch.Running -> search.releases to search.reports
-        is ReleaseSearch.Done -> search.releases to search.reports
+        is ReleaseSearch.Failed -> item { AdminCard { FailureText(search.failure) } }
+        is ReleaseSearch.Running -> item { SearchStatus(search.reports, pending = search.pending, count = search.releases.size) }
+        is ReleaseSearch.Done -> item { SearchStatus(search.reports, pending = null, count = search.releases.size) }
     }
-    item {
-        SearchStatus(
-            reports = reports,
-            pending = (search as? ReleaseSearch.Running)?.pending,
-            count = releases.size,
-        )
+    when (val advice = state.advice) {
+        Advice.None -> Unit
+        Advice.Thinking -> item { LoadingRow(stringResource(R.string.admin_advice_thinking)) }
+        is Advice.Failed -> item { FailureText(advice.failure) }
+        is Advice.Ready -> if (advice.reason.isNotBlank()) item { AdviceNone(advice.reason) }
     }
-    // La release conseillée par Claude passe en tête, avec sa raison.
-    val ready = advice as? Advice.Ready
-    val advised = ready?.releaseId?.let { id -> releases.firstOrNull { it.id == id } }
-    when {
-        advice == Advice.Thinking -> item { LoadingRow(stringResource(R.string.admin_advice_thinking)) }
-        advice is Advice.Failed -> item { FailureText(advice.failure) }
-        ready != null && advised == null && ready.reason.isNotBlank() -> item { AdviceNone(ready.reason) }
-    }
-    if (advised != null && ready != null) {
-        item(key = "advised:${advised.id}") {
-            ReleaseRow(release = advised, enabled = enabled, onClick = { onChoose(advised) }, advice = ready)
-        }
-    }
-    items(releases.filter { it.id != advised?.id }, key = { it.id }) { release ->
-        ReleaseRow(release = release, enabled = enabled, onClick = { onChoose(release) })
+}
+
+private fun LazyListScope.releaseRows(releases: List<Release>, enabled: Boolean, onChoose: (Release) -> Unit) {
+    items(releases, key = { it.id }) { release ->
+        AdminCard(onClick = { onChoose(release) }.takeIf { enabled }) { ReleaseSummary(release) }
     }
 }
 
@@ -438,31 +508,18 @@ private fun SearchStatus(reports: List<SourceReport>, pending: Int?, count: Int)
     }
 }
 
-@Composable
-private fun ReleaseRow(release: Release, enabled: Boolean, onClick: () -> Unit, advice: Advice.Ready? = null) {
-    AdminCard(onClick = onClick.takeIf { enabled }) {
-        if (advice != null) {
-            StatusPill(
-                text = stringResource(if (advice.automatic) R.string.admin_advice_found else R.string.admin_advice_badge),
-                tone = StatusTone.Success,
-                aiMark = true,
-            )
-            if (advice.reason.isNotBlank()) HeyText(text = advice.reason, style = HeyTheme.typography.label)
-        }
-        ReleaseSummary(release)
-    }
-}
-
 /**
  * Une release, dans la liste comme dans la feuille d'envoi : la qualité en
  * pastilles, les chiffres, puis le nom brut en petit (sans pastille, il passe
- * en tête pour rester repérable).
+ * en tête pour rester repérable). [brief] : sans la source, la date ni le nom,
+ * sauf s'il est seul à décrire la release.
  */
 @Composable
-private fun ReleaseSummary(release: Release) {
+private fun ReleaseSummary(release: Release, brief: Boolean = false) {
     val hasTags = release.info.tags().isNotEmpty()
     ReleaseTags(release)
-    HeyText(text = releaseDetails(release), style = HeyTheme.typography.label)
+    HeyText(text = releaseDetails(release, brief), style = HeyTheme.typography.label)
+    if (brief && hasTags) return
     HeyText(
         text = softBreaks(release.title),
         style = if (hasTags) HeyTheme.typography.caption else HeyTheme.typography.body,
@@ -495,12 +552,14 @@ internal fun softBreaks(name: String): String = buildString(name.length + name.l
 
 /** « 4,2 Go · 120 sources · Indexeur · 3 nov. 2026 ». */
 @Composable
-private fun releaseDetails(release: Release): String {
+private fun releaseDetails(release: Release, brief: Boolean): String {
     val parts = mutableListOf<String>()
     release.sizeBytes?.let { parts += bytesLabel(it.toLong()) }
     release.seeders?.let { parts += pluralStringResource(R.plurals.admin_seeders, it.toInt(), it.toInt()) }
-    parts += release.indexer?.takeIf { it.isNotBlank() } ?: release.sourceName
-    release.publishedAt?.let { parts += formatDate(it) }
+    if (!brief) {
+        parts += release.indexer?.takeIf { it.isNotBlank() } ?: release.sourceName
+        release.publishedAt?.let { parts += formatDate(it) }
+    }
     return parts.joinToString(" · ")
 }
 

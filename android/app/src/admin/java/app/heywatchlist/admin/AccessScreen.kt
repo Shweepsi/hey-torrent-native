@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -45,21 +44,23 @@ import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.PushPlatform
 
 /**
- * Accès : tout le monde peut créer un compte. En haut, les comptes associés
+ * Comptes : tout le monde peut créer un compte. En haut, les comptes associés
  * (mode Plex : leur watchlist fait des demandes) ; puis les comptes libres, à
- * associer en un geste ; enfin les adresses associées d'avance. La feuille
- * d'un compte relie son compte Plex, l'associe ou le dissocie, et le bloque.
+ * associer en un geste ; enfin les adresses associées d'avance, dans leur
+ * feuille. Celle d'un compte relie son compte Plex, l'associe ou le dissocie,
+ * et le bloque.
  */
 @Composable
-fun AccessScreen(viewModel: AccessViewModel) {
+fun AccessScreen(viewModel: AccessViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var linking by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var showEmails by rememberSaveable { mutableStateOf(false) }
     var dissociating by rememberSaveable { mutableStateOf<String?>(null) }
     val (circle, free) = state.members.partition { it.plexMode }
     Column(modifier = Modifier.fillMaxSize()) {
-        AdminHeader(title = stringResource(R.string.admin_tab_access))
+        AdminHeader(title = stringResource(R.string.admin_accounts_title), onBack = onBack)
         HeyPullToRefresh(
             refreshing = state.loading && state.members.isNotEmpty(),
             onRefresh = viewModel::refresh,
@@ -101,19 +102,27 @@ fun AccessScreen(viewModel: AccessViewModel) {
                 if (free.isNotEmpty()) {
                     item(key = "free") { MemberGroup(free, onOpen = { opened = it.id }) }
                 }
-                item {
-                    AllowEmailCard(
-                        adding = state.adding,
-                        approved = state.approvedByEmail,
-                        onAdd = viewModel::addEmail,
-                    )
-                }
-                items(state.emails, key = { "email-${it.email}" }) { email ->
-                    EmailRow(email = email, busy = email.email in state.busy, onRemove = { viewModel.removeEmail(email) })
+                item(key = "emails") {
+                    ServiceGroup {
+                        ServiceRow(
+                            title = stringResource(R.string.admin_access_emails_title),
+                            subtitle = state.emails.size.let { count ->
+                                if (count == 0) {
+                                    stringResource(R.string.admin_access_emails_none)
+                                } else {
+                                    pluralStringResource(R.plurals.admin_access_emails_count, count, count)
+                                }
+                            },
+                            badge = { IconBadge(HeyIcons.Plus) },
+                            status = { RowChevron() },
+                            onClick = { showEmails = true },
+                        )
+                    }
                 }
             }
         }
     }
+    if (showEmails) EmailsSheet(state, viewModel, onDismiss = { showEmails = false })
     val target = removing?.let { id -> state.members.firstOrNull { it.id == id } }
     if (target != null) {
         AdminDialog(
@@ -439,17 +448,17 @@ private fun MemberActivity(member: Member) {
     }
 }
 
+/** Adresses associées d'avance : en ajouter une, oublier les autres. */
 @Composable
-private fun AllowEmailCard(adding: Boolean, approved: Int?, onAdd: (String) -> Unit) {
+private fun EmailsSheet(state: AccessUiState, viewModel: AccessViewModel, onDismiss: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     val submit = {
-        if (email.isNotBlank() && !adding) {
-            onAdd(email)
+        if (email.isNotBlank() && !state.adding) {
+            viewModel.addEmail(email)
             email = ""
         }
     }
-    AdminCard {
-        HeyText(text = stringResource(R.string.admin_access_emails_title), style = HeyTheme.typography.title)
+    AdminDialog(title = stringResource(R.string.admin_access_emails_title), onDismiss = onDismiss) {
         HeyTextField(
             value = email,
             onValueChange = { email = it.take(254) },
@@ -463,38 +472,40 @@ private fun AllowEmailCard(adding: Boolean, approved: Int?, onAdd: (String) -> U
             keyboardActions = KeyboardActions(onDone = { submit() }),
         )
         HeyButton(
-            text = stringResource(if (adding) R.string.admin_access_email_adding else R.string.admin_access_email_add),
+            text = stringResource(if (state.adding) R.string.admin_access_email_adding else R.string.admin_access_email_add),
             onClick = submit,
-            enabled = !adding && email.isNotBlank(),
+            enabled = !state.adding && email.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (approved != null && approved > 0) {
+        state.approvedByEmail?.takeIf { it > 0 }?.let { approved ->
             HeyText(
                 text = pluralStringResource(R.plurals.admin_access_email_approved, approved, approved),
                 color = HeyTheme.colors.onBackgroundMuted,
             )
+        }
+        state.actionFailure?.let { FailureText(it) }
+        state.emails.forEach { allowed ->
+            EmailRow(email = allowed, busy = allowed.email in state.busy, onRemove = { viewModel.removeEmail(allowed) })
         }
     }
 }
 
 @Composable
 private fun EmailRow(email: AllowedEmail, busy: Boolean, onRemove: () -> Unit) {
-    AdminCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                HeyText(text = email.email)
-                HeyText(
-                    text = stringResource(R.string.admin_access_email_since, formatDate(email.createdAt)),
-                    style = HeyTheme.typography.caption,
-                    color = HeyTheme.colors.onBackgroundMuted,
-                )
-            }
-            HeyButton(
-                text = stringResource(R.string.admin_access_email_remove),
-                onClick = onRemove,
-                kind = HeyButtonKind.Secondary,
-                enabled = !busy,
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            HeyText(text = email.email)
+            HeyText(
+                text = stringResource(R.string.admin_access_email_since, formatDate(email.createdAt)),
+                style = HeyTheme.typography.caption,
+                color = HeyTheme.colors.onBackgroundMuted,
             )
         }
+        HeyButton(
+            text = stringResource(R.string.admin_access_email_remove),
+            onClick = onRemove,
+            kind = HeyButtonKind.Secondary,
+            enabled = !busy,
+        )
     }
 }

@@ -16,6 +16,7 @@ import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.Member
 import uniffi.heywatchlist_core.PlexAccount
 import uniffi.heywatchlist_core.RequestFilter
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -24,7 +25,7 @@ class AdminListsTest {
     val main = MainDispatcherRule()
 
     @Test
-    fun `une demande refusée sort de la liste « à traiter »`() = runTest(main.dispatcher) {
+    fun `une demande refusée sort de l'accueil`() = runTest(main.dispatcher) {
         val gateway = FakeAdminGateway().apply { requestsResult = Result.success(listOf(request("r1"), request("r2"))) }
         val model = RequestsViewModel(gateway)
         advanceUntilIdle()
@@ -32,6 +33,36 @@ class AdminListsTest {
 
         model.replace(request("r1", RequestStatus.REFUSED))
         assertEquals(listOf("r2"), model.uiState.value.requests.map { it.id })
+    }
+
+    @Test
+    fun `l'accueil met les problèmes puis les versions à valider en tête, le reste après`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply {
+            requestsResult = Result.success(
+                listOf(
+                    request("trouvée", candidateTitle = "Titre.1080p"),
+                    request("partie", RequestStatus.IN_PROGRESS),
+                    request("bloquée", RequestStatus.IN_PROGRESS).copy(problem = RequestProblem.STUCK),
+                ),
+            )
+            statsResult = Result.success(sampleStats())
+        }
+        val model = RequestsViewModel(gateway)
+        advanceUntilIdle()
+        val state = model.uiState.value
+        assertEquals(listOf("bloquée", "trouvée"), state.toDo.map { it.id })
+        assertEquals(listOf("partie"), state.soon.map { it.id })
+        // 5 demandes attendent, dont celle déjà dans « À faire ».
+        assertEquals(4, state.waiting)
+    }
+
+    @Test
+    fun `sans statistiques, l'accueil s'affiche sans le nombre en attente`() = runTest(main.dispatcher) {
+        val gateway = FakeAdminGateway().apply { requestsResult = Result.success(listOf(request("r1"))) }
+        val model = RequestsViewModel(gateway)
+        advanceUntilIdle()
+        assertNull(model.uiState.value.failure)
+        assertNull(model.uiState.value.waiting)
     }
 
     @Test

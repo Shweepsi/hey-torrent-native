@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.MediaType
 import uniffi.heywatchlist_core.Release
+import uniffi.heywatchlist_core.RequestProblem
 import uniffi.heywatchlist_core.RequestStatus
 import uniffi.heywatchlist_core.SearchQuery
 import uniffi.heywatchlist_core.SourceReport
@@ -58,7 +59,7 @@ sealed interface RequestAction {
 
 /** Avis de Claude sur les releases trouvées. */
 sealed interface Advice {
-    /** Pas d'avis : pas de résultat, ou pas de clé Anthropic dans Serveurs. */
+    /** Pas d'avis : pas de résultat, ou pas de clé Anthropic dans Réglages. */
     data object None : Advice
 
     data object Thinking : Advice
@@ -82,6 +83,9 @@ sealed interface CategoryChoice {
     data class Failed(val failure: AdminFailure) : CategoryChoice
 }
 
+/** Version conseillée, trouvée dans les résultats. */
+data class AdvisedRelease(val release: Release, val advice: Advice.Ready)
+
 data class RequestUiState(
     val request: AdminRequest,
     val search: ReleaseSearch = ReleaseSearch.Idle,
@@ -96,7 +100,26 @@ data class RequestUiState(
     val action: RequestAction = RequestAction.Idle,
     /** Fenêtre « Envoyé à qBittorrent » ouverte, après un envoi réussi. */
     val sentNotice: Boolean = false,
-)
+) {
+    /** Versions trouvées jusqu'ici, la plus adaptée en premier. */
+    val releases: List<Release>
+        get() = when (search) {
+            is ReleaseSearch.Running -> search.releases
+            is ReleaseSearch.Done -> search.releases
+            ReleaseSearch.Idle, is ReleaseSearch.Failed -> emptyList()
+        }
+
+    val advised: AdvisedRelease?
+        get() {
+            val ready = advice as? Advice.Ready ?: return null
+            return releases.firstOrNull { it.id == ready.releaseId }?.let { AdvisedRelease(it, ready) }
+        }
+
+    /** Rien n'a été cherché alors qu'il faut une version : « Chercher une version » devient le gros bouton. */
+    val needsSearch: Boolean
+        get() = search == ReleaseSearch.Idle &&
+            (request.status == RequestStatus.REQUESTED || request.problem == RequestProblem.STUCK || request.problem == RequestProblem.GONE)
+}
 
 /**
  * Fiche d'une demande : recherche dans les sources, envoi d'une release à
@@ -308,8 +331,11 @@ class RequestViewModel(private val gateway: AdminGateway, request: AdminRequest)
         _uiState.update { close(it).copy(action = RequestAction.Working) }
         viewModelScope.launch {
             val (action, updated) = block()
+            // Une version est partie : les résultats n'ont plus à proposer de l'envoyer.
+            if (action == RequestAction.Sent) searchJob?.cancel()
             _uiState.update { state ->
-                state.copy(
+                val shown = if (action == RequestAction.Sent) state.copy(search = ReleaseSearch.Idle, advice = Advice.None) else state
+                shown.copy(
                     action = action,
                     request = updated ?: state.request,
                     sentNotice = state.sentNotice || action == RequestAction.Sent,

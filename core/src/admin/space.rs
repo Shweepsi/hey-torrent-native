@@ -13,7 +13,7 @@ use super::search::{
     self, ReleaseLink, SearchObserver, SearchOutcome, SearchQuery, SourceFailure, year_of_unix,
 };
 use super::settings::{PlexSettings, QbitSettings, ServerSettings, TorznabSource};
-use super::stats::{AdminStats, MonitoredService, ServiceHealth, ServiceState};
+use super::stats::AdminStats;
 use super::torznab;
 use super::worker::{
     self, AdminRequest, AllowedEmail, AutomationStatus, ClearedRequests, Member, PlexAccount,
@@ -226,29 +226,9 @@ impl AdminSpace {
     }
 
     /// Écran Statistiques : chiffres et état des services vus du Worker.
-    /// qBittorrent, que le Worker ne joint pas, se teste à part
-    /// ([`Self::qbit_health`]) pour ne pas retarder le reste.
+    /// qBittorrent se teste depuis le téléphone ([`Self::test_qbittorrent`]).
     pub async fn stats(&self) -> Result<AdminStats, AdminError> {
         worker::admin_stats(&self.account).await
-    }
-
-    /// qBittorrent répond-il avec les réglages enregistrés ? Jamais une
-    /// erreur : `Off` s'il n'est pas réglé, `Down` s'il ne répond pas.
-    pub async fn qbit_health(&self) -> ServiceHealth {
-        let state = match self.qbit().await {
-            Err(AdminError::NotConfigured) => ServiceState::Off,
-            Err(_) => ServiceState::Down,
-            Ok(client) => match client.test().await {
-                Ok(_) => ServiceState::Ok,
-                Err(_) => ServiceState::Down,
-            },
-        };
-        ServiceHealth {
-            service: MonitoredService::Qbittorrent,
-            state,
-            since: None,
-            checked_at: Some(unix_now()),
-        }
     }
 
     /// Teste une connexion à qBittorrent ; rend sa version (`5.0`).

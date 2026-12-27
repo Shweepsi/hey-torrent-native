@@ -284,26 +284,6 @@ object HeyIcons {
         }
     }
 
-    /** Admin : les serveurs. */
-    val Server: ImageVector by lazy {
-        stroked("Server") {
-            moveTo(4f, 5f)
-            lineTo(20f, 5f)
-            lineTo(20f, 11f)
-            lineTo(4f, 11f)
-            close()
-            moveTo(4f, 13f)
-            lineTo(20f, 13f)
-            lineTo(20f, 19f)
-            lineTo(4f, 19f)
-            close()
-            moveTo(7.5f, 8f)
-            lineTo(7.6f, 8f)
-            moveTo(7.5f, 16f)
-            lineTo(7.6f, 16f)
-        }
-    }
-
     /** Admin : les comptes et leur accès. */
     val People: ImageVector by lazy {
         stroked("People") {

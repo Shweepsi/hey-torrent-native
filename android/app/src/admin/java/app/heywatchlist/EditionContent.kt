@@ -8,7 +8,7 @@ import app.heywatchlist.core.Profile
 
 /**
  * Édition admin : ajoute dans Réglages l'entrée de l'espace admin (l'adresse
- * des webhooks Plex est dans Serveurs) ou, tant qu'aucun administrateur
+ * des webhooks Plex est dans ses réglages) ou, tant qu'aucun administrateur
  * n'existe, le code d'amorçage.
  */
 object EditionContent {

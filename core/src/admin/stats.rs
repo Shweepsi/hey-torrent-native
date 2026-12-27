@@ -100,8 +100,6 @@ pub struct AiCost {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum MonitoredService {
     Plex,
-    /// Testé depuis le téléphone (`AdminSpace::qbit_health`), jamais rendu par le Worker.
-    Qbittorrent,
     /// Sources de la recherche automatique, vues depuis le Worker.
     Sources,
     Assistant,
@@ -268,7 +266,6 @@ fn service(value: serde_json::Value) -> Option<ServiceHealth> {
     let wire: WireService = serde_json::from_value(value).ok()?;
     let service = match wire.service.as_str() {
         "plex" => MonitoredService::Plex,
-        "qbittorrent" => MonitoredService::Qbittorrent,
         "sources" => MonitoredService::Sources,
         "assistant" => MonitoredService::Assistant,
         "tasks" => MonitoredService::Tasks,

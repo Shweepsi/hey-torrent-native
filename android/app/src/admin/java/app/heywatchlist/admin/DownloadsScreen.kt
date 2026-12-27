@@ -289,7 +289,7 @@ private fun GroupTitle(group: DownloadGroup) {
  * arrondis en tête et en fin de groupe, filet entre deux lignes.
  */
 @Composable
-private fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+internal fun GroupedCell(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
     val colors = HeyTheme.colors
     val shape = RoundedCornerShape(
         topStart = if (first) GroupRadius else 0.dp,
@@ -318,7 +318,7 @@ private val PosterRadius = 8.dp
  * Affiche de la première ou de la dernière ligne : du côté du coin arrondi du
  * groupe, rayon concentrique (rayon du groupe moins la marge) ; ailleurs, 8 dp.
  */
-private fun posterShape(first: Boolean, last: Boolean): RoundedCornerShape {
+internal fun posterShape(first: Boolean, last: Boolean): RoundedCornerShape {
     val near = concentricRadius(GroupRadius, RowPaddingV)
     val top = if (first) near else PosterRadius
     val bottom = if (last) near else PosterRadius

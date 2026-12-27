@@ -15,7 +15,7 @@ import uniffi.heywatchlist_core.AdminRequest
 import uniffi.heywatchlist_core.RequestFilter
 import uniffi.heywatchlist_core.RequestStatus
 
-/** Demandes affichées : à traiter (demandées puis en cours), ou toutes. */
+/** Demandes affichées : l'accueil (à faire et bientôt sur Plex), ou toutes. */
 enum class RequestsFilter { Open, All }
 
 data class RequestsUiState(
@@ -23,7 +23,17 @@ data class RequestsUiState(
     val requests: List<AdminRequest> = emptyList(),
     val loading: Boolean = true,
     val failure: AdminFailure? = null,
-)
+    /** Demandes sans version trouvée, absentes de la liste ; `null` si le compte n'a pas pu être lu. */
+    val waiting: Int? = null,
+) {
+    /** « À faire » : ce qui a un problème, puis les versions à valider. */
+    val toDo: List<AdminRequest> get() = requests.filter { it.needsAction() }.sortedBy { it.problem == null }
+
+    /** « Bientôt sur Plex » : envoyé, rien à faire. */
+    val soon: List<AdminRequest> get() = requests.filterNot { it.needsAction() }
+}
+
+private fun AdminRequest.needsAction(): Boolean = problem != null || status == RequestStatus.REQUESTED
 
 /** Liste des demandes de tous les comptes. */
 class RequestsViewModel(private val gateway: AdminGateway) : ViewModel() {
@@ -52,9 +62,19 @@ class RequestsViewModel(private val gateway: AdminGateway) : ViewModel() {
                 RequestsFilter.All -> RequestFilter.All
             }
             attemptAdmin { gateway.requests(wire) }
-                .onSuccess { list -> _uiState.update { it.copy(requests = list, loading = false) } }
+                .onSuccess { list ->
+                    _uiState.update { it.copy(requests = list, loading = false) }
+                    if (filter == RequestsFilter.Open) countWaiting(list)
+                }
                 .onFailure { error -> _uiState.update { it.copy(loading = false, failure = error.adminFailure) } }
         }
+    }
+
+    /** Le nombre est un plus : un échec laisse la ligne sans détail. */
+    private suspend fun countWaiting(shown: List<AdminRequest>) {
+        val total = attemptAdmin { gateway.stats() }.getOrNull()?.queue?.waiting?.toInt()
+        val waiting = total?.let { (it - shown.count { request -> request.status == RequestStatus.REQUESTED }).coerceAtLeast(0) }
+        _uiState.update { it.copy(waiting = waiting) }
     }
 
     /** Reporte dans la liste une demande modifiée depuis sa fiche. */

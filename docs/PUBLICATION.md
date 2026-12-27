@@ -94,7 +94,7 @@ le chat ni par un fichier du dépôt.
    internes ; accès à HeyWatchlist seule). Pas de revue Apple pour les
    testeurs internes.
 3. Essayer : connexion Apple et connexion Google (un nouveau compte est actif
-   tout de suite ; l'associer dans l'onglet Accès de l'APK admin pour le mode
+   tout de suite ; l'associer dans Réglages, Comptes de l'APK admin pour le mode
    Plex),
    Découvrir, ajout à la watchlist,
    suppression d'un compte de test.

@@ -1064,7 +1064,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude refuse la clé d’API : la recherche automatique est arrêtée. Vérifie la clé dans l’espace admin, onglet Serveurs."
+            "value" : "Claude refuse la clé d’API : la recherche automatique est arrêtée. Vérifiez la clé dans l’espace admin, onglet Réglages."
           }
         }
       }
@@ -1076,7 +1076,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plex ne répond plus depuis 2 heures. Détails dans l’espace admin, onglet Stats."
+            "value" : "Plex ne répond plus depuis 2 heures. Détails dans l’espace admin, onglet Réglages."
           }
         }
       }
@@ -1088,7 +1088,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune source ne répond à la recherche automatique depuis 2 heures. Détails dans l’espace admin, onglet Stats."
+            "value" : "Aucune source ne répond à la recherche automatique depuis 2 heures. Détails dans l’espace admin, onglet Réglages."
           }
         }
       }

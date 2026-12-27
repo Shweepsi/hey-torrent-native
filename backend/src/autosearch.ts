@@ -7,7 +7,7 @@
  *   (un appel par recherche, et aucun si ni les noms trouvés, ni les règles,
  *   ni les saisons voulues n'ont changé depuis un « aucune ne convient ») ;
  *   une recherche qui n'a pas pu se faire laisse la demande « à traiter » ;
- * - envoi automatique (interrupteur de Serveurs, allumé par défaut) : la
+ * - envoi automatique (interrupteur de Réglages, Claude, allumé par défaut) : la
  *   release choisie part aussitôt dans qBittorrent et la demande passe « en
  *   cours » ; si qBittorrent refuse ou ne répond pas, elle reste « à
  *   traiter » avec le choix de Claude, à envoyer depuis le téléphone ;
