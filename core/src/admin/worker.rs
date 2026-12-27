@@ -468,7 +468,7 @@ fn member_path_id(id: &str) -> Result<&str, AdminError> {
 /// Filtre de la file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum RequestFilter {
-    /// À traiter : demandées puis en cours.
+    /// Accueil de l'espace admin : demandées puis en cours.
     Open,
     /// Toutes, les plus récemment changées d'abord.
     All,
@@ -930,7 +930,7 @@ struct PlexAccountsBody {
     accounts: Vec<serde_json::Value>,
 }
 
-/// Comptes du serveur Plex réglé dans Serveurs, lus à l'instant par le Worker.
+/// Comptes du serveur Plex réglé dans Réglages (espace admin), lus à l'instant par le Worker.
 pub(crate) async fn plex_accounts(account: &Account) -> Result<Vec<PlexAccount>, AdminError> {
     let bytes = call(
         account,

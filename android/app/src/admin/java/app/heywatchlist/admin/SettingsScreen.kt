@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,9 +58,12 @@ import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.components.glassEdge
 import app.heywatchlist.ui.theme.HeyTheme
+import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.AssistantStatus
 import uniffi.heywatchlist_core.AutomationStatus
+import uniffi.heywatchlist_core.MonitoredService
 import uniffi.heywatchlist_core.PlexStatus
+import uniffi.heywatchlist_core.ServiceHealth
 
 /** Ce que montre la feuille d'édition ouverte. */
 private sealed interface Editing {
@@ -73,8 +77,8 @@ private sealed interface Editing {
         override val key = "qbit"
     }
 
-    data object Sorting : Editing {
-        override val key = "sorting"
+    data object Sources : Editing {
+        override val key = "sources"
     }
 
     data object Assistant : Editing {
@@ -89,7 +93,7 @@ private sealed interface Editing {
         fun from(key: String?): Editing? = when {
             key == null -> null
             key == Qbit.key -> Qbit
-            key == Sorting.key -> Sorting
+            key == Sources.key -> Sources
             key == Assistant.key -> Assistant
             key == Plex.key -> Plex
             key.startsWith("source:") -> Source(key.removePrefix("source:"))
@@ -99,14 +103,22 @@ private sealed interface Editing {
 }
 
 /**
- * Réglages des serveurs : une ligne par service avec son état (le test part
- * seul à l'ouverture), et une feuille pour modifier ses champs. Rien n'est
- * préconfiguré : chaque source est saisie par l'administrateur. En bas, le
- * lien avec Plex ([plexCard], l'adresse des webhooks).
+ * Réglages de l'espace admin : comptes et statistiques, puis une ligne par
+ * service avec un seul état (test fait d'ici et surveillance du serveur
+ * réunis, voir [ServiceLevel]) et une feuille pour ses champs. Rien n'est
+ * préconfiguré. [plexNotifications], l'adresse des webhooks, est dans la
+ * feuille de Plex.
  */
 @Composable
-fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit = {}) {
+fun SettingsScreen(
+    viewModel: ServersViewModel,
+    stats: StatsViewModel,
+    onOpenAccounts: () -> Unit,
+    onOpenStats: () -> Unit,
+    plexNotifications: @Composable () -> Unit = {},
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val statsState by stats.uiState.collectAsStateWithLifecycle()
     val form = viewModel.form
     var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
     val close = { editingKey = null }
@@ -114,14 +126,16 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
     LaunchedEffect(state.loading) {
         if (!state.loading) viewModel.testUntested()
     }
+    LaunchedEffect(stats) { stats.refresh() }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AdminHeader(title = stringResource(R.string.admin_tab_servers))
+        AdminHeader(title = stringResource(R.string.admin_tab_settings))
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f),
         ) {
+            item(key = "pages") { Pages(statsState.stats, onOpenAccounts, onOpenStats) }
             if (state.loading) item { LoadingRow(stringResource(R.string.admin_servers_syncing)) }
             state.syncFailure?.let { failure ->
                 item {
@@ -135,80 +149,11 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
             if (state.saved) {
                 item { HeyStatusLine(text = stringResource(R.string.admin_servers_saved), kind = StatusKind.Success) }
             }
-
-            item { SectionLabel(stringResource(R.string.admin_servers_section_search)) }
-            item {
-                ServiceGroup {
-                    form.sources.forEach { source ->
-                        ServiceRow(
-                            title = source.name.ifBlank { stringResource(R.string.admin_source_unnamed) },
-                            subtitle = if (source.enabled) hostOf(source.url) else stringResource(R.string.admin_disabled),
-                            badge = { InitialAvatar(name = source.name.ifBlank { "?" }, size = 36.dp) },
-                            status = { if (source.enabled) ConnectionPill(state.sourceTests[source.id]) },
-                            onClick = { editingKey = Editing.Source(source.id).key },
-                        )
-                        RowDivider()
-                    }
-                    HeyButton(
-                        text = stringResource(R.string.admin_source_add),
-                        onClick = {
-                            editingKey = Editing.Source(viewModel.addSource()).key
-                        },
-                        kind = HeyButtonKind.Link,
-                        icon = HeyIcons.Plus,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    RowDivider()
-                    ServiceRow(
-                        title = stringResource(R.string.admin_excluded_terms),
-                        subtitle = excludedSummary(form),
-                        badge = { IconBadge(HeyIcons.Sliders) },
-                        status = {},
-                        onClick = { editingKey = Editing.Sorting.key },
-                    )
-                }
+            item { SectionLabel(stringResource(R.string.admin_settings_services)) }
+            item(key = "services") {
+                Services(form, state, statsState.stats?.services.orEmpty(), onOpen = { editingKey = it.key })
             }
-
-            item { SectionLabel(stringResource(R.string.admin_servers_section_download)) }
-            item {
-                ServiceGroup {
-                    ServiceRow(
-                        title = stringResource(R.string.admin_qbit_title),
-                        subtitle = form.qbitUrl.takeIf { it.isNotBlank() }?.let(::hostOf)
-                            ?: stringResource(R.string.admin_not_configured),
-                        badge = { IconBadge(HeyIcons.Download) },
-                        status = { ConnectionPill(state.qbitTest) },
-                        onClick = { editingKey = Editing.Qbit.key },
-                    )
-                }
-            }
-
-            item { SectionLabel(stringResource(R.string.admin_servers_section_auto)) }
-            item {
-                ServiceGroup {
-                    ServiceRow(
-                        title = stringResource(R.string.admin_assistant_title),
-                        subtitle = assistantSummary(form, state.automation),
-                        badge = { AiBadge() },
-                        status = { AssistantPill(form, state.automation) },
-                        onClick = { editingKey = Editing.Assistant.key },
-                    )
-                    RowDivider()
-                    ServiceRow(
-                        title = stringResource(R.string.admin_plex_title),
-                        subtitle = form.plexUrl.takeIf { it.isNotBlank() }?.let(::hostOf)
-                            ?: stringResource(R.string.admin_plex_webhooks_only),
-                        badge = { IconBadge(HeyIcons.Play) },
-                        status = { ConnectionPill(state.plexTest) },
-                        onClick = { editingKey = Editing.Plex.key },
-                    )
-                }
-            }
-            // Hors du formulaire : l'adresse des webhooks s'enregistre seule.
-            item { plexCard() }
-
-            item { SectionLabel(stringResource(R.string.admin_servers_section_data)) }
-            item { ClearRequestsCard(state.clear, onAsk = viewModel::askClearRequests) }
+            item(key = "clear") { ClearRequests(state.clear, onAsk = viewModel::askClearRequests) }
         }
     }
 
@@ -250,7 +195,14 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
             onSave = save,
             onDismiss = close,
         )
-        Editing.Sorting -> SortingSheet(form = form, saving = state.saving, onChange = viewModel::edit, onSave = save, onDismiss = close)
+        Editing.Sources -> SourcesSheet(
+            form = form,
+            tests = state.sourceTests,
+            automation = state.automation,
+            onOpen = { editingKey = Editing.Source(it).key },
+            onAdd = { editingKey = Editing.Source(viewModel.addSource()).key },
+            onDismiss = close,
+        )
         Editing.Assistant -> AssistantSheet(
             form = form,
             automation = state.automation,
@@ -268,7 +220,135 @@ fun ServersScreen(viewModel: ServersViewModel, plexCard: @Composable () -> Unit 
             onTest = viewModel::testPlex,
             onSave = save,
             onDismiss = close,
+            notifications = plexNotifications,
         )
+    }
+}
+
+/** Les deux écrans rangés sous Réglages, avec le chiffre qui les résume. */
+@Composable
+private fun Pages(stats: AdminStats?, onOpenAccounts: () -> Unit, onOpenStats: () -> Unit) {
+    ServiceGroup {
+        ServiceRow(
+            title = stringResource(R.string.admin_accounts_title),
+            subtitle = stats?.circle?.let {
+                val members = it.members.toInt()
+                pluralStringResource(R.plurals.admin_accounts_summary, members, members, it.active30Days.toInt())
+            },
+            badge = { IconBadge(HeyIcons.People) },
+            status = { RowChevron() },
+            onClick = onOpenAccounts,
+        )
+        RowDivider()
+        ServiceRow(
+            title = stringResource(R.string.admin_stats_title),
+            subtitle = stats?.last30Days?.available?.toInt()?.let { pluralStringResource(R.plurals.admin_stats_summary, it, it) },
+            badge = { IconBadge(HeyIcons.Chart) },
+            status = { RowChevron() },
+            onClick = onOpenStats,
+        )
+    }
+}
+
+/** Une ligne par service ; la tâche horaire du serveur n'apparaît que si elle a un problème. */
+@Composable
+private fun Services(form: ServerForm, state: ServersUiState, health: List<ServiceHealth>, onOpen: (Editing) -> Unit) {
+    fun of(service: MonitoredService) = health.firstOrNull { it.service == service }
+    val sources = form.sources.filter { it.enabled }
+    ServiceGroup {
+        val plex = of(MonitoredService.PLEX)
+        MonitoredRow(
+            title = stringResource(R.string.admin_plex_title),
+            subtitle = stringResource(if (form.plexUrl.isBlank()) R.string.admin_plex_webhooks_only else R.string.admin_plex_summary),
+            badge = { IconBadge(HeyIcons.Play) },
+            level = serviceLevel(form.plexSettings() != null, state.plexTest, plex),
+            health = plex,
+            onClick = { onOpen(Editing.Plex) },
+        )
+        RowDivider()
+        MonitoredRow(
+            title = stringResource(R.string.admin_qbit_title),
+            subtitle = stringResource(if (form.qbitUrl.isBlank()) R.string.admin_not_configured else R.string.admin_qbit_summary),
+            badge = { IconBadge(HeyIcons.Download) },
+            level = serviceLevel(form.qbitSettings() != null, state.qbitTest, health = null),
+            health = null,
+            onClick = { onOpen(Editing.Qbit) },
+        )
+        RowDivider()
+        val search = of(MonitoredService.SOURCES)
+        MonitoredRow(
+            title = stringResource(R.string.admin_sources_title),
+            subtitle = if (sources.isEmpty()) {
+                stringResource(R.string.admin_not_configured)
+            } else {
+                pluralStringResource(R.plurals.admin_sources_summary, sources.size, sources.size)
+            },
+            badge = { IconBadge(HeyIcons.Search) },
+            level = sourcesLevel(sources.map { state.sourceTests[it.id] }, search),
+            health = search,
+            onClick = { onOpen(Editing.Sources) },
+        )
+        RowDivider()
+        val assistant = of(MonitoredService.ASSISTANT)
+        MonitoredRow(
+            title = stringResource(R.string.admin_assistant_title),
+            subtitle = stringResource(
+                when {
+                    form.anthropicKey.isBlank() -> R.string.admin_not_configured
+                    !form.automationReady -> R.string.admin_assistant_needs_source
+                    else -> R.string.admin_assistant_summary
+                },
+            ),
+            badge = { AiBadge() },
+            level = serviceLevel(form.automationReady, test = null, health = assistant),
+            health = assistant,
+            onClick = { onOpen(Editing.Assistant) },
+        )
+        val tasks = of(MonitoredService.TASKS)
+        val tasksLevel = serviceLevel(configured = true, test = null, health = tasks)
+        if (tasksLevel == ServiceLevel.Down || tasksLevel == ServiceLevel.Partial) {
+            RowDivider()
+            MonitoredRow(
+                title = stringResource(R.string.admin_service_tasks),
+                subtitle = null,
+                badge = { IconBadge(HeyIcons.Clock) },
+                level = tasksLevel,
+                health = tasks,
+                onClick = null,
+            )
+        }
+    }
+}
+
+/** Ligne d'un service : ce qu'il fait, ou depuis quand il est en panne, et son état. */
+@Composable
+private fun MonitoredRow(
+    title: String,
+    subtitle: String?,
+    badge: @Composable () -> Unit,
+    level: ServiceLevel,
+    health: ServiceHealth?,
+    onClick: (() -> Unit)?,
+) {
+    val since = health?.since?.takeIf { level == ServiceLevel.Down }
+    ServiceRow(
+        title = title,
+        subtitle = since?.let { stringResource(R.string.admin_service_since, formatDateTime(it)) } ?: subtitle,
+        badge = badge,
+        status = { LevelPill(level) },
+        onClick = onClick,
+    )
+}
+
+/** Rien pour un service pas réglé (la ligne le dit) ou pas encore vu. */
+@Composable
+private fun LevelPill(level: ServiceLevel) {
+    when (level) {
+        ServiceLevel.Off, ServiceLevel.Unknown -> Unit
+        ServiceLevel.Checking -> HeySpinner(description = stringResource(R.string.admin_testing))
+        ServiceLevel.Ok -> StatusPill(stringResource(R.string.admin_service_ok), StatusTone.Success, icon = HeyIcons.Check)
+        ServiceLevel.Partial -> StatusPill(stringResource(R.string.admin_service_partial), StatusTone.Progress, icon = HeyIcons.Alert)
+        ServiceLevel.Down -> StatusPill(stringResource(R.string.admin_service_down), StatusTone.Danger, icon = HeyIcons.Alert)
     }
 }
 
@@ -309,57 +389,72 @@ internal fun RowDivider() {
     )
 }
 
-/** Un service : pastille, nom, adresse, état ; la ligne entière ouvre sa feuille. */
+/** Une ligne : pastille, nom, détail, état ; toute la ligne se touche si [onClick] est donné. */
 @Composable
 internal fun ServiceRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     badge: @Composable () -> Unit,
     status: @Composable () -> Unit,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    enabled: Boolean = true,
+    titleColor: Color = HeyTheme.colors.onBackground,
 ) {
+    val touch = if (onClick != null) {
+        Modifier.clickable(
+            enabled = enabled,
+            indication = LocalIndication.current,
+            interactionSource = null,
+            role = Role.Button,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(indication = LocalIndication.current, interactionSource = null, role = Role.Button, onClick = onClick)
+            .then(touch)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         badge()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            HeyText(text = title, style = HeyTheme.typography.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            HeyText(
-                text = subtitle,
-                style = HeyTheme.typography.caption,
-                color = HeyTheme.colors.onBackgroundMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            HeyText(text = title, style = HeyTheme.typography.label, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle?.let {
+                HeyText(
+                    text = it,
+                    style = HeyTheme.typography.caption,
+                    color = HeyTheme.colors.onBackgroundMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         status()
     }
 }
 
 @Composable
-internal fun IconBadge(icon: ImageVector) {
-    BadgeTile { HeyIcon(icon = icon, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 20.dp) }
+internal fun IconBadge(icon: ImageVector, tint: Color = HeyTheme.colors.primary) {
+    BadgeTile(tint) { HeyIcon(icon = icon, contentDescription = null, tint = tint, iconSize = 20.dp) }
 }
 
 /** La pastille de l'assistant : le libellé « IA » à la place d'une icône. */
 @Composable
 internal fun AiBadge() {
-    BadgeTile { AiMark(size = 15.sp) }
+    BadgeTile(HeyTheme.colors.primary) { AiMark(size = 15.sp) }
 }
 
 @Composable
-private fun BadgeTile(content: @Composable () -> Unit) {
+private fun BadgeTile(tint: Color, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .size(36.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(HeyTheme.colors.primary.copy(alpha = 0.14f)),
+            .background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -388,22 +483,10 @@ private fun ConnectionPill(test: ConnectionTest?) {
 /** L'hôte d'une adresse, pour la ligne : « qbit.example.com ». */
 private fun hostOf(url: String): String = Uri.parse(url.trim()).host?.takeIf { it.isNotEmpty() } ?: url.trim()
 
-/** « 2 termes exclus » ou « Aucun ». */
-@Composable
-private fun excludedSummary(form: ServerForm): String {
-    val excluded = form.excludedTerms.split(',').count { it.isNotBlank() }
-    return if (excluded == 0) {
-        stringResource(R.string.admin_excluded_none)
-    } else {
-        pluralStringResource(R.plurals.admin_excluded_count, excluded, excluded)
-    }
-}
-
 /** « Vider les demandes » : le bouton, puis le résultat ; la confirmation est une feuille. */
 @Composable
-private fun ClearRequestsCard(clear: ClearState, onAsk: () -> Unit) {
-    AdminCard {
-        HeyText(text = stringResource(R.string.admin_clear_body), style = HeyTheme.typography.caption, color = HeyTheme.colors.onBackgroundMuted)
+private fun ClearRequests(clear: ClearState, onAsk: () -> Unit) {
+    Column(modifier = Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (clear) {
             is ClearState.Done -> HeyStatusLine(
                 text = pluralStringResource(R.plurals.admin_clear_done, clear.requests, clear.requests),
@@ -601,57 +684,53 @@ private fun QbitSheet(
     }
 }
 
+/** Les sources, une ligne chacune, et ce que le serveur n'arrive pas à y lire. */
 @Composable
-private fun SortingSheet(
+private fun SourcesSheet(
     form: ServerForm,
-    saving: Boolean,
-    onChange: ((ServerForm) -> ServerForm) -> Unit,
-    onSave: () -> Unit,
+    tests: Map<String, ConnectionTest>,
+    automation: AutomationStatus?,
+    onOpen: (String) -> Unit,
+    onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AdminDialog(
-        title = stringResource(R.string.admin_excluded_terms),
-        body = stringResource(R.string.admin_excluded_terms_body),
-        onDismiss = onDismiss,
-    ) {
-        LabeledField(
-            label = stringResource(R.string.admin_excluded_terms),
-            value = form.excludedTerms,
-            onValueChange = { value -> onChange { it.copy(excludedTerms = value) } },
-            placeholder = stringResource(R.string.admin_excluded_terms_placeholder),
-        )
-        SheetActions(test = null, canTest = false, saving = saving, onTest = null, onSave = onSave)
-    }
-}
-
-/** « Règles : 4K léger… » ou l'état qui manque. */
-@Composable
-private fun assistantSummary(form: ServerForm, automation: AutomationStatus?): String = when {
-    form.anthropicKey.isBlank() -> stringResource(R.string.admin_not_configured)
-    !form.automationReady -> stringResource(R.string.admin_assistant_needs_source)
-    else -> automation?.searchedAt?.let { stringResource(R.string.admin_assistant_last_run, formatDateTime(it)) }
-        ?: form.releaseRules.ifBlank { stringResource(R.string.admin_assistant_no_rules) }
-}
-
-/** État de Claude au dernier passage : rien tant qu'il n'a pas tourné. */
-@Composable
-private fun AssistantPill(form: ServerForm, automation: AutomationStatus?) {
-    if (!form.automationReady) return
-    when (automation?.assistant) {
-        null -> Unit
-        AssistantStatus.OK -> StatusPill(text = stringResource(R.string.admin_status_active), tone = StatusTone.Success, icon = HeyIcons.Check)
-        AssistantStatus.AUTH_FAILED, AssistantStatus.UNAVAILABLE -> StatusPill(
-            text = stringResource(R.string.admin_status_failed),
-            tone = StatusTone.Danger,
-            icon = HeyIcons.Alert,
+    AdminDialog(title = stringResource(R.string.admin_sources_title), onDismiss = onDismiss) {
+        if (form.sources.isNotEmpty()) {
+            ServiceGroup {
+                form.sources.forEachIndexed { index, source ->
+                    if (index > 0) RowDivider()
+                    ServiceRow(
+                        title = source.name.ifBlank { stringResource(R.string.admin_source_unnamed) },
+                        subtitle = if (source.enabled) hostOf(source.url) else stringResource(R.string.admin_disabled),
+                        badge = { InitialAvatar(name = source.name.ifBlank { "?" }, size = 36.dp) },
+                        status = { if (source.enabled) ConnectionPill(tests[source.id]) },
+                        onClick = { onOpen(source.id) },
+                    )
+                }
+            }
+        }
+        automation?.sources.orEmpty().forEach { report ->
+            val failure = report.failure ?: return@forEach
+            val name = form.sources.firstOrNull { it.id == report.sourceId }?.name?.ifBlank { null } ?: return@forEach
+            HeyStatusLine(
+                text = stringResource(R.string.admin_assistant_source_blocked, name, stringResource(failure.labelRes())),
+                kind = StatusKind.Failure,
+            )
+        }
+        HeyButton(
+            text = stringResource(R.string.admin_source_add),
+            onClick = onAdd,
+            kind = HeyButtonKind.Link,
+            icon = HeyIcons.Plus,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
 /**
- * Claude : clé d'API et règles de choix, puis ce qu'a donné le dernier passage
- * de la recherche automatique (état de Claude, sources refusées depuis
- * Cloudflare, qui restent cherchables depuis le téléphone).
+ * Claude : clé d'API, règles de choix et termes exclus (qui valent aussi pour
+ * les recherches faites d'ici), envoi automatique, puis le dernier passage de
+ * la recherche automatique.
  */
 @Composable
 private fun AssistantSheet(
@@ -680,6 +759,12 @@ private fun AssistantSheet(
             onValueChange = { value -> onChange { it.copy(releaseRules = value.take(ServerForm.MAX_RULES)) } },
             placeholder = stringResource(R.string.admin_assistant_rules_placeholder),
         )
+        LabeledField(
+            label = stringResource(R.string.admin_excluded_terms),
+            value = form.excludedTerms,
+            onValueChange = { value -> onChange { it.copy(excludedTerms = value) } },
+            placeholder = stringResource(R.string.admin_excluded_terms_placeholder),
+        )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HeyText(
                 text = stringResource(R.string.admin_assistant_auto_send),
@@ -699,13 +784,13 @@ private fun AssistantSheet(
         if (form.anthropicKey.isNotBlank() && !form.automationReady) {
             HeyText(text = stringResource(R.string.admin_assistant_needs_source), style = HeyTheme.typography.caption)
         }
-        automation?.let { AutomationReport(form, it) }
+        automation?.let { AutomationReport(it) }
         SheetActions(test = null, canTest = false, saving = saving, onTest = null, onSave = onSave)
     }
 }
 
 @Composable
-private fun AutomationReport(form: ServerForm, automation: AutomationStatus) {
+private fun AutomationReport(automation: AutomationStatus) {
     val searchedAt = automation.searchedAt ?: return
     HeyText(
         text = stringResource(R.string.admin_assistant_last_run, formatDateTime(searchedAt)),
@@ -717,20 +802,12 @@ private fun AutomationReport(form: ServerForm, automation: AutomationStatus) {
         AssistantStatus.UNAVAILABLE -> FailureText(AdminFailure.AssistantUnavailable)
         AssistantStatus.OK, null -> Unit
     }
-    automation.sources.forEach { report ->
-        val failure = report.failure ?: return@forEach
-        val name = form.sources.firstOrNull { it.id == report.sourceId }?.name?.ifBlank { null } ?: return@forEach
-        HeyStatusLine(
-            text = stringResource(R.string.admin_assistant_source_blocked, name, stringResource(failure.labelRes())),
-            kind = StatusKind.Failure,
-        )
-    }
 }
 
 /**
  * Connexion directe à Plex (facultative) : le serveur lit la bibliothèque
- * toutes les 6 h et passe « disponible » ce qui y est déjà. Les webhooks,
- * en dessous, restent la voie rapide.
+ * toutes les 6 h et passe « disponible » ce qui y est déjà. Les webhooks
+ * ([notifications]), en dessous, restent la voie rapide.
  */
 @Composable
 private fun PlexSheet(
@@ -742,6 +819,7 @@ private fun PlexSheet(
     onTest: () -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    notifications: @Composable () -> Unit,
 ) {
     AdminDialog(
         title = stringResource(R.string.admin_plex_title),
@@ -783,6 +861,8 @@ private fun PlexSheet(
             onTest = onTest,
             onSave = onSave,
         )
+        // Hors du formulaire : l'adresse des webhooks s'enregistre seule.
+        notifications()
     }
 }
 

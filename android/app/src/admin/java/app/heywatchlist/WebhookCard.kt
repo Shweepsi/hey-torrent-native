@@ -51,8 +51,8 @@ private sealed interface WebhookState {
  * URL secrètes à coller dans Plex (Webhooks) et Tautulli : le serveur ne les
  * montre qu'une fois. En créer de nouvelles coupe les anciennes.
  *
- * Compacte : une ligne de service (nom et état), comme les autres de
- * Serveurs ; le mode d'emploi, les adresses et le bouton sont dans sa feuille.
+ * Compacte : une ligne (nom et état) dans la feuille de Plex ; le mode
+ * d'emploi, les adresses et le bouton sont dans sa propre feuille.
  */
 @Composable
 fun WebhookCard(gateway: AccountGateway) {

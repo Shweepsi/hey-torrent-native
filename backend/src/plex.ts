@@ -219,7 +219,7 @@ export async function plexShowEpisodes(fetcher: FetchLike, connection: PlexConne
   return known ? total : null;
 }
 
-/** Test depuis Serveurs : nombre de bibliothèques films et séries. */
+/** Test depuis Réglages (espace admin) : nombre de bibliothèques films et séries. */
 export async function testPlex(connection: PlexConnection, fetcher: FetchLike): Promise<number> {
   try {
     return (await sections(fetcher, connection)).length;

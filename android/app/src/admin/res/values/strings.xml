@@ -13,23 +13,28 @@
     <!-- Navigation -->
     <string name="admin_tab_requests">Demandes</string>
     <string name="admin_tab_downloads">Suivi</string>
-    <string name="admin_tab_servers">Serveurs</string>
-    <string name="admin_tab_access">Accès</string>
-    <string name="admin_tab_stats">Stats</string>
+    <string name="admin_tab_settings">Réglages</string>
     <string name="admin_close">Fermer l’espace admin</string>
     <string name="admin_cancel">Annuler</string>
     <string name="admin_working">Un instant…</string>
 
     <!-- Demandes -->
-    <string name="admin_requests_open">À traiter</string>
-    <string name="admin_requests_all">Toutes</string>
-    <string name="admin_requests_none_open">Aucune demande à traiter.</string>
+    <string name="admin_requests_all">Toutes les demandes</string>
+    <string name="admin_requests_to_do">À faire</string>
+    <plurals name="admin_requests_waiting">
+        <item quantity="one">%1$d attend une version</item>
+        <item quantity="other">%1$d attendent une version</item>
+    </plurals>
+    <string name="admin_requests_none_open">Rien à faire pour l’instant.</string>
     <string name="admin_requests_none">Aucune demande pour l’instant.</string>
     <string name="admin_status_requested">Demandé</string>
     <string name="admin_status_problem">À vérifier</string>
     <string name="admin_problem_stuck">Le téléchargement est bloqué. Choisissez une autre version ci-dessous.</string>
     <string name="admin_problem_gone">Le téléchargement a été supprimé avant la fin. Choisissez une version ci-dessous.</string>
     <string name="admin_problem_absent">Le téléchargement est fini, mais le titre n’est pas sur Plex.</string>
+    <string name="admin_problem_stuck_short">Téléchargement bloqué</string>
+    <string name="admin_problem_gone_short">Téléchargement supprimé</string>
+    <string name="admin_problem_absent_short">Absent de Plex</string>
     <!-- Détail par saison ; %1$s : « Saison 2 », « Saisons 1, 3 »… -->
     <string name="admin_seasons_downloading">%1$s en téléchargement</string>
     <string name="admin_seasons_waiting">%1$s en attente</string>
@@ -51,52 +56,67 @@
         <item quantity="one">Demandé par %1$d personne</item>
         <item quantity="other">Demandé par %1$d personnes</item>
     </plurals>
+    <plurals name="admin_followers_short">
+        <item quantity="one">%1$s et %2$d autre</item>
+        <item quantity="other">%1$s et %2$d autres</item>
+    </plurals>
+    <plurals name="admin_followers_count">
+        <item quantity="one">%1$d personne</item>
+        <item quantity="other">%1$d personnes</item>
+    </plurals>
     <string name="admin_requested_on">Demandé le %1$s</string>
-    <string name="admin_release_sent">Release envoyée : %1$s</string>
+    <string name="admin_release_sent">Version envoyée : %1$s</string>
     <string name="admin_refused_because">Motif du refus : %1$s</string>
 
     <!-- Fiche d’une demande -->
-    <string name="admin_refuse">Refuser</string>
+    <string name="admin_refuse">Refuser la demande</string>
     <string name="admin_reopen">Remettre en attente</string>
     <string name="admin_sent_title">Envoyé à qBittorrent</string>
-    <string name="admin_sent_body">« %1$s » est bien parti dans qBittorrent. La demande est passée « en cours ».</string>
+    <string name="admin_sent_body">« %1$s » est bien parti dans qBittorrent. La demande est passée « Bientôt sur Plex ».</string>
     <string name="admin_sent_ok">OK</string>
-    <string name="admin_sent">Envoyé à qBittorrent. La demande est passée « en cours ».</string>
+    <string name="admin_sent">Envoyé à qBittorrent. La demande est passée « Bientôt sur Plex ».</string>
     <string name="admin_refused">Demande refusée.</string>
     <string name="admin_reopened">Demande remise en attente.</string>
     <string name="admin_mark_available">Déjà sur Plex</string>
-    <string name="admin_marked_available">Demande marquée disponible. Personne n’est prévenu.</string>
+    <string name="admin_marked_available">Demande marquée « Sur Plex ». Personne n’est prévenu.</string>
     <string name="admin_retry_status">Réessayer d’enregistrer</string>
-    <string name="admin_search_title">Chercher une release</string>
+    <string name="admin_send">Envoyer à qBittorrent</string>
+    <string name="admin_other_versions">Autres versions</string>
+    <plurals name="admin_other_versions_count">
+        <item quantity="one">%1$d trouvée</item>
+        <item quantity="other">%1$d trouvées</item>
+    </plurals>
+    <string name="admin_search_first">Chercher une version</string>
+    <string name="admin_search_other_title">Chercher avec un autre titre</string>
     <string name="admin_search_label">Titre cherché</string>
     <string name="admin_search_placeholder">Titre du film ou de la série</string>
     <string name="admin_season_label">Saison</string>
-    <string name="admin_season_placeholder">Vide pour la série entière</string>
+    <string name="admin_season_placeholder">Vide pour toutes les saisons</string>
     <string name="admin_search">Chercher</string>
     <string name="admin_searching">Recherche…</string>
     <plurals name="admin_search_pending">
         <item quantity="one">Recherche… %1$d source n’a pas encore répondu</item>
         <item quantity="other">Recherche… %1$d sources n’ont pas encore répondu</item>
     </plurals>
-    <string name="admin_search_none">Aucune release trouvée. Essaie un autre titre (titre original, sans l’année).</string>
+    <string name="admin_search_none">Aucune version trouvée. Essayez un autre titre (titre original, sans l’année).</string>
     <plurals name="admin_search_count">
-        <item quantity="one">%1$d release, la plus adaptée en premier</item>
-        <item quantity="other">%1$d releases, les plus adaptées en premier</item>
+        <item quantity="one">%1$d version trouvée</item>
+        <item quantity="other">%1$d versions, les plus adaptées en premier</item>
     </plurals>
     <string name="admin_source_failed">%1$s : %2$s</string>
     <plurals name="admin_seeders">
         <item quantity="one">%1$d seeder</item>
         <item quantity="other">%1$d seeders</item>
     </plurals>
-    <string name="admin_send_title">Envoyer cette release à qBittorrent ?</string>
+    <string name="admin_send_title">Envoyer cette version à qBittorrent ?</string>
     <string name="admin_send_confirm">Envoyer</string>
     <string name="admin_send_category">Catégorie qBittorrent</string>
     <string name="admin_categories_loading">Lecture des catégories…</string>
-    <string name="admin_available_title">Marquer comme disponible ?</string>
-    <string name="admin_available_body">« %1$s » passera en « Disponible » sans prévenir personne. Vous pourrez le remettre en attente depuis cette fiche.</string>
-    <string name="admin_available_confirm">Marquer disponible</string>
+    <string name="admin_available_title">Marquer « Sur Plex » ?</string>
+    <string name="admin_available_body">« %1$s » passera « Sur Plex » sans prévenir personne. Vous pourrez le remettre en attente depuis cette fiche.</string>
+    <string name="admin_available_confirm">Marquer « Sur Plex »</string>
     <string name="admin_refuse_title">Refuser la demande ?</string>
-    <string name="admin_refuse_body">Les personnes qui la suivent verront qu’elle est refusée, avec ton motif s’il y en a un.</string>
+    <string name="admin_refuse_body">Les personnes qui la suivent verront qu’elle est refusée, avec votre motif s’il y en a un.</string>
     <string name="admin_refuse_label">Motif du refus</string>
     <string name="admin_refuse_placeholder">Motif (facultatif)</string>
     <string name="admin_refuse_confirm">Refuser</string>
@@ -105,7 +125,7 @@
     <string name="admin_source_timeout">pas de réponse en 6 secondes</string>
     <string name="admin_source_unreachable">injoignable</string>
     <string name="admin_source_auth_failed">clé d’API refusée</string>
-    <string name="admin_source_rate_limited">trop de requêtes, réessaie plus tard</string>
+    <string name="admin_source_rate_limited">trop de requêtes, réessayez plus tard</string>
     <string name="admin_source_server">erreur de la source</string>
     <string name="admin_source_invalid_response">réponse illisible</string>
     <string name="admin_source_invalid_address">adresse invalide (HTTPS obligatoire)</string>
@@ -162,10 +182,32 @@
     <string name="admin_size_gb">%1$s Go</string>
     <string name="admin_size_tb">%1$s To</string>
 
-    <!-- Serveurs -->
+    <!-- Réglages -->
+    <string name="admin_settings_services">Services</string>
+    <plurals name="admin_accounts_summary">
+        <item quantity="one">%1$d compte · %2$d actif ce mois-ci</item>
+        <item quantity="other">%1$d comptes · %2$d actifs ce mois-ci</item>
+    </plurals>
+    <plurals name="admin_stats_summary">
+        <item quantity="one">%1$d arrivée sur Plex en 30 jours</item>
+        <item quantity="other">%1$d arrivées sur Plex en 30 jours</item>
+    </plurals>
+    <string name="admin_plex_summary">Bibliothèque et notifications</string>
+    <string name="admin_qbit_summary">Téléchargements</string>
+    <string name="admin_sources_title">Sources</string>
+    <plurals name="admin_sources_summary">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <string name="admin_assistant_summary">Vos règles et termes exclus</string>
+    <string name="admin_service_tasks">Tâche horaire du serveur</string>
+    <string name="admin_service_ok">OK</string>
+    <string name="admin_service_partial">En partie</string>
+    <string name="admin_service_down">En panne</string>
+    <string name="admin_service_since">En panne depuis le %1$s</string>
     <string name="admin_servers_syncing">Lecture des réglages enregistrés…</string>
     <string name="admin_servers_local_copy">Affichage de la copie gardée sur ce téléphone.</string>
-    <string name="admin_sources_body">Ton Prowlarr (une adresse par indexeur) ou toute autre source Torznab. HTTPS obligatoire.</string>
+    <string name="admin_sources_body">Votre Prowlarr (une adresse par indexeur) ou toute autre source Torznab. HTTPS obligatoire.</string>
     <string name="admin_source_add">Ajouter une source</string>
     <string name="admin_source_name">Nom</string>
     <string name="admin_source_name_placeholder">Nom affiché</string>
@@ -192,18 +234,12 @@
     <string name="admin_qbit_token">Jeton d’accès</string>
     <string name="admin_qbit_token_placeholder">Jeton envoyé dans l’en-tête Authorization</string>
     <string name="admin_excluded_terms">Termes exclus</string>
-    <string name="admin_excluded_terms_body">Les releases dont le nom contient l’un de ces mots ne sont jamais proposées.</string>
-    <string name="admin_excluded_none">Aucun</string>
     <string name="admin_excluded_terms_placeholder">Séparés par des virgules</string>
     <string name="admin_servers_save">Enregistrer</string>
     <string name="admin_servers_saving">Enregistrement…</string>
-    <string name="admin_servers_section_search">Recherche</string>
-    <string name="admin_servers_section_download">Téléchargement</string>
-    <string name="admin_servers_section_data">Données</string>
     <string name="admin_clear_requests">Vider les demandes</string>
-    <string name="admin_clear_body">Efface toutes les demandes et les watchlists qui s’y rattachent. Les comptes, les accès, les réglages et Plex ne sont pas touchés.</string>
     <string name="admin_clear_title">Vider les demandes ?</string>
-    <string name="admin_clear_confirm_body">Toutes les demandes sont effacées, et la watchlist de chaque membre est vidée. C’est définitif.</string>
+    <string name="admin_clear_confirm_body">Toutes les demandes sont effacées, et la watchlist de chaque membre est vidée. C’est définitif. Les comptes, les accès, les réglages et Plex ne sont pas touchés.</string>
     <string name="admin_clear_confirm">Tout effacer</string>
     <plurals name="admin_clear_done">
         <item quantity="one">%d demande effacée.</item>
@@ -214,13 +250,10 @@
     <string name="admin_not_configured">Pas encore réglé</string>
     <string name="admin_status_ok">Connecté</string>
     <string name="admin_status_failed">Erreur</string>
-    <plurals name="admin_excluded_count">
-        <item quantity="one">%d terme exclu</item>
-        <item quantity="other">%d termes exclus</item>
-    </plurals>
     <string name="admin_servers_saved">Réglages enregistrés, chiffrés sur le serveur.</string>
 
-    <!-- Accès des comptes -->
+    <!-- Comptes -->
+    <string name="admin_accounts_title">Comptes</string>
     <string name="admin_access_search">Chercher un prénom ou une adresse</string>
     <string name="admin_access_search_clear">Effacer la recherche</string>
     <string name="admin_access_search_none">Aucun compte ne correspond.</string>
@@ -260,14 +293,19 @@
         <item quantity="other">Watchlist : %1$d titres, %2$d sur Plex, %3$d en attente</item>
     </plurals>
     <string name="admin_access_info_watchlist_empty">Watchlist : vide</string>
-    <string name="admin_access_info_picks">Choisi pour toi : accord donné, mis à jour le %1$s</string>
-    <string name="admin_access_info_picks_waiting">Choisi pour toi : accord donné, pas encore calculé</string>
-    <string name="admin_access_info_picks_none">Choisi pour toi : pas d’accord</string>
+    <string name="admin_access_info_picks">Suggestions de l’IA : accord donné, mis à jour le %1$s</string>
+    <string name="admin_access_info_picks_waiting">Suggestions de l’IA : accord donné, pas encore calculé</string>
+    <string name="admin_access_info_picks_none">Suggestions de l’IA : pas d’accord</string>
     <string name="admin_access_restore">Débloquer</string>
     <string name="admin_access_remove_title">Bloquer %1$s ?</string>
-    <string name="admin_access_remove_body">La personne ne pourra plus rien faire dans l’app. Sa watchlist est gardée : tu peux la débloquer plus tard.</string>
+    <string name="admin_access_remove_body">La personne ne pourra plus rien faire dans l’app. Sa watchlist est gardée : vous pourrez la débloquer plus tard.</string>
     <string name="admin_access_remove_confirm">Bloquer</string>
-    <string name="admin_access_emails_title">Associer une adresse d’avance</string>
+    <string name="admin_access_emails_title">Adresses associées d’avance</string>
+    <string name="admin_access_emails_none">Aucune adresse</string>
+    <plurals name="admin_access_emails_count">
+        <item quantity="one">%1$d adresse</item>
+        <item quantity="other">%1$d adresses</item>
+    </plurals>
     <string name="admin_access_email_label">Adresse e-mail</string>
     <string name="admin_access_email_placeholder">prenom@example.com</string>
     <string name="admin_access_email_add">Associer cette adresse</string>
@@ -281,7 +319,7 @@
 
     <!-- Premier administrateur, sur l’écran d’attente -->
     <string name="admin_bootstrap_title">Code administrateur</string>
-    <string name="admin_bootstrap_body">Premier lancement du serveur : saisis le code administrateur (dans hey-kit, Mes apps) pour devenir l’administrateur. Il ne sert qu’une fois.</string>
+    <string name="admin_bootstrap_body">Premier lancement du serveur : saisissez le code administrateur (dans hey-kit, Mes apps) pour devenir l’administrateur. Il ne sert qu’une fois.</string>
     <string name="admin_bootstrap_label">Code administrateur</string>
     <string name="admin_bootstrap_placeholder">XXXX-XXXX-XXXX</string>
     <string name="admin_bootstrap_submit">Valider le code</string>
@@ -289,22 +327,22 @@
     <string name="admin_bootstrap_refused">Code refusé : il est faux, ou un administrateur existe déjà.</string>
 
     <!-- Échecs -->
-    <string name="admin_error_network">Pas de connexion au serveur. Vérifie le réseau et réessaie.</string>
-    <string name="admin_error_signed_out">Ta session a expiré. Reconnecte-toi depuis Réglages.</string>
+    <string name="admin_error_network">Pas de connexion au serveur. Vérifiez le réseau et réessayez.</string>
+    <string name="admin_error_signed_out">Votre session a expiré. Reconnectez-vous depuis les réglages de l’app.</string>
     <string name="admin_error_forbidden">Ce compte n’est pas administrateur.</string>
     <string name="admin_error_not_found">Cette demande n’existe plus.</string>
-    <string name="admin_error_conflict">La demande a changé entre-temps. Actualise la liste.</string>
-    <string name="admin_error_server">Le serveur ne répond pas correctement. Réessaie dans un moment.</string>
+    <string name="admin_error_conflict">La demande a changé entre-temps. Actualisez la liste.</string>
+    <string name="admin_error_server">Le serveur ne répond pas correctement. Réessayez dans un moment.</string>
     <string name="admin_error_invalid_settings">Réglages incomplets : chaque adresse doit être en HTTPS, avec nom et clé.</string>
-    <string name="admin_error_not_configured">Il manque un réglage : ajoute une source et qBittorrent dans Serveurs.</string>
-    <string name="admin_error_qbit_unreachable">qBittorrent est injoignable. Vérifie l’adresse et le certificat.</string>
+    <string name="admin_error_not_configured">Il manque un réglage : ajoutez une source et qBittorrent dans Réglages.</string>
+    <string name="admin_error_qbit_unreachable">qBittorrent est injoignable. Vérifiez l’adresse et le certificat.</string>
     <string name="admin_error_qbit_auth">qBittorrent refuse l’identifiant ou le jeton.</string>
     <string name="admin_error_qbit_banned">qBittorrent a bloqué cette adresse après trop d’échecs de connexion.</string>
     <string name="admin_error_qbit_version">Cette version de qBittorrent n’est pas prise en charge (4.1 minimum).</string>
     <string name="admin_error_qbit_rejected">qBittorrent a refusé le torrent.</string>
     <string name="admin_error_torrent_not_found">Ce téléchargement n’est plus dans qBittorrent.</string>
-    <string name="admin_error_release_expired">Cette release n’est plus disponible. Relance la recherche.</string>
-    <string name="admin_error_status_not_saved">Le torrent est bien parti dans qBittorrent, mais la demande n’a pas pu être marquée « en cours ».</string>
+    <string name="admin_error_release_expired">Cette version n’est plus disponible. Relancez la recherche.</string>
+    <string name="admin_error_status_not_saved">Le torrent est bien parti dans qBittorrent, mais la demande n’a pas pu passer « Bientôt sur Plex ».</string>
 
     <!-- Étiquettes techniques des releases : identiques dans toutes les langues. -->
     <string name="admin_tag_multi_vff" translatable="false">MULTi VFF</string>
@@ -332,7 +370,7 @@
     <string name="admin_tag_hdr" translatable="false">HDR</string>
 
     <string name="admin_plex_title">Plex</string>
-    <string name="admin_plex_body">Avec l’adresse et le jeton, le serveur lit votre bibliothèque toutes les 6 h et passe « Disponible » ce qui y est déjà. Les webhooks, plus bas, préviennent dès qu’un titre arrive.</string>
+    <string name="admin_plex_body">Avec l’adresse et le jeton, le serveur lit votre bibliothèque toutes les 6 h et passe « Sur Plex » ce qui y est déjà. Les notifications, plus bas, préviennent dès qu’un titre arrive.</string>
     <string name="admin_webhook_title">Notifications Plex</string>
     <string name="admin_webhook_body">Collez l’adresse Plex dans Plex (Réglages, Webhooks) et l’adresse Tautulli dans un agent « Webhook » de Tautulli (déclencheur « Recently Added », méthode POST, avec le corps JSON). Chaque arrivée prévient les personnes qui l’attendent.</string>
     <string name="admin_webhook_none">Pas encore d’adresse</string>
@@ -350,15 +388,13 @@
     <string name="admin_webhook_regenerate">Créer une nouvelle adresse (coupe l’ancienne)</string>
     <string name="admin_webhook_creating">Création…</string>
     <!-- Claude et recherche automatique -->
-    <string name="admin_error_assistant_not_configured">Ajoutez la clé d’API Anthropic dans Serveurs.</string>
-    <string name="admin_error_assistant_auth">Anthropic refuse la clé d’API : vérifiez-la dans Serveurs.</string>
+    <string name="admin_error_assistant_not_configured">Ajoutez la clé d’API Anthropic dans Réglages, Claude.</string>
+    <string name="admin_error_assistant_auth">Anthropic refuse la clé d’API : vérifiez-la dans Réglages, Claude.</string>
     <string name="admin_error_assistant_unavailable">Claude n’a pas pu répondre. Réessayez plus tard.</string>
     <string name="admin_error_plex_unreachable">Le serveur ne joint pas Plex : vérifiez l’adresse (HTTPS, joignable depuis Internet).</string>
     <string name="admin_error_plex_auth">Plex refuse le jeton.</string>
-    <string name="admin_servers_section_auto">Automatique</string>
-    <string name="admin_status_active">Actif</string>
     <string name="admin_assistant_title">Claude</string>
-    <string name="admin_assistant_body">Claude compare les versions trouvées et conseille la meilleure selon vos règles. Toutes les 6 h, le serveur cherche aussi seul les demandes en attente. Avec l’envoi automatique, la version choisie part aussitôt dans qBittorrent et la demande passe « En cours » ; sinon, ou si qBittorrent ne répond pas, elle attend dans « À traiter ».</string>
+    <string name="admin_assistant_body">Claude compare les versions trouvées et conseille la meilleure selon vos règles. Toutes les 6 h, le serveur cherche aussi seul les demandes en attente. Avec l’envoi automatique, la version choisie part aussitôt dans qBittorrent et la demande passe « Bientôt sur Plex » ; sinon, ou si qBittorrent ne répond pas, elle attend dans « À faire ».</string>
     <string name="admin_assistant_auto_send">Envoi automatique à qBittorrent</string>
     <string name="admin_auto_send_on">Activé</string>
     <string name="admin_auto_send_off">Désactivé</string>
@@ -368,10 +404,9 @@
     <string name="admin_assistant_rules">Vos règles</string>
     <string name="admin_assistant_rules_placeholder">4K léger en MULTi VFF, 15 Go maximum</string>
     <string name="admin_assistant_needs_source">Ajoutez une source active pour la recherche automatique.</string>
-    <string name="admin_assistant_no_rules">Sans règle particulière</string>
     <string name="admin_assistant_last_run">Dernier passage : %1$s</string>
     <string name="admin_assistant_source_blocked">%1$s, vue du serveur : %2$s. Elle reste cherchable depuis le téléphone.</string>
-    <string name="admin_plex_webhooks_only">Webhooks seulement</string>
+    <string name="admin_plex_webhooks_only">Notifications seulement</string>
     <string name="admin_plex_url">Adresse de Plex (HTTPS)</string>
     <string name="admin_plex_url_placeholder">https://plex.exemple.fr</string>
     <string name="admin_plex_token">Jeton Plex (X-Plex-Token)</string>
@@ -384,35 +419,16 @@
     <string name="admin_advice_none_title">Claude ne conseille aucune version</string>
     <string name="admin_advice_badge">Conseillée par Claude</string>
     <string name="admin_advice_found">Trouvée par Claude</string>
-    <string name="admin_candidate_found">Version trouvée automatiquement : %1$s</string>
     <string name="admin_candidate_badge">Version trouvée</string>
-    <string name="admin_candidate_waiting">En attente d’une version</string>
+    <string name="admin_candidate_none">À chercher</string>
 
     <!-- Statistiques -->
     <string name="admin_stats_title">Statistiques</string>
-    <string name="admin_stats_services">Services</string>
-    <string name="admin_stats_service_plex">Plex</string>
-    <string name="admin_stats_service_qbit">qBittorrent</string>
-    <string name="admin_stats_service_sources">Sources de la recherche automatique</string>
-    <string name="admin_stats_service_assistant">Claude</string>
-    <string name="admin_stats_service_tasks">Tâche horaire du serveur</string>
-    <string name="admin_stats_service_since">En panne depuis le %1$s</string>
-    <string name="admin_stats_service_checked">Vérifié le %1$s</string>
-    <string name="admin_stats_service_off_detail">Pas réglé dans Serveurs</string>
-    <string name="admin_stats_state_ok">OK</string>
-    <string name="admin_stats_state_warning">En partie</string>
-    <string name="admin_stats_state_down">En panne</string>
-    <string name="admin_stats_state_unknown">Pas encore vu</string>
-    <string name="admin_stats_state_off">Éteint</string>
     <string name="admin_stats_period_30_days">30 jours</string>
     <string name="admin_stats_period_all_time">Depuis le début</string>
-    <string name="admin_stats_requests">Demandes</string>
-    <string name="admin_stats_added">ajoutées</string>
+    <string name="admin_stats_added">demandes ajoutées</string>
     <string name="admin_stats_available">arrivées sur Plex</string>
     <string name="admin_stats_median_delay">délai médian</string>
-    <string name="admin_stats_movies">films</string>
-    <string name="admin_stats_series">séries</string>
-    <string name="admin_stats_refused">refusées</string>
     <string name="admin_stats_none">–</string>
     <string name="admin_stats_delay_under_hour">&lt; 1 h</string>
     <string name="admin_stats_delay_hours">%1$d h</string>
@@ -424,21 +440,6 @@
         <item quantity="one">%1$d pers.</item>
         <item quantity="other">%1$d pers.</item>
     </plurals>
-    <string name="admin_stats_queue">File d’attente</string>
-    <string name="admin_stats_waiting">en attente</string>
-    <string name="admin_stats_in_progress">en téléchargement</string>
-    <string name="admin_stats_waiting_long">depuis plus de 3 semaines</string>
-    <string name="admin_stats_without_release">sans version trouvée</string>
-    <string name="admin_stats_search_failed">recherche impossible</string>
-    <string name="admin_stats_circle">Cercle</string>
-    <string name="admin_stats_members">membres</string>
-    <string name="admin_stats_active_7_days">actifs sur 7 jours</string>
-    <string name="admin_stats_active_30_days">actifs sur 30 jours</string>
-    <string name="admin_stats_new_30_days">nouveaux sur 30 jours</string>
-    <string name="admin_stats_associated">associés à Plex</string>
-    <string name="admin_stats_free">comptes libres</string>
-    <string name="admin_stats_platforms">Android · iPhone</string>
-    <string name="admin_stats_platforms_value">%1$d · %2$d</string>
     <string name="admin_stats_ai">Claude ce mois-ci</string>
     <string name="admin_stats_cost">%1$s $</string>
     <plurals name="admin_stats_ai_calls">
@@ -448,5 +449,5 @@
     <string name="admin_stats_ai_recommend">Choix des versions</string>
     <string name="admin_stats_ai_picks">« Suggestions de l’IA »</string>
     <string name="admin_stats_ai_ask">Recherche avec l’IA</string>
-    <string name="admin_stats_ai_note">Estimation au tarif public de Claude, mois en temps universel. Le montant exact est sur la console Anthropic.</string>
+    <string name="admin_stats_ai_note">Estimation. Le montant exact est sur la console Anthropic.</string>
 </resources>

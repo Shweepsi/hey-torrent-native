@@ -5,6 +5,24 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.37.0] - 2026-12-27
+
+### Modifié
+
+- **Espace admin simplifié** (APK admin) : trois onglets au lieu de cinq,
+  Demandes, Suivi et Réglages. Réglages réunit les comptes, les statistiques et
+  une ligne par service, avec un seul état chacun ; les notifications Plex sont
+  dans la feuille de Plex, les termes exclus dans celle de Claude.
+- **Demandes** : « À faire » (envois à vérifier, puis versions à valider),
+  « Bientôt sur Plex », et « Toutes les demandes » derrière une ligne.
+- **Fiche d'une demande** : la version conseillée par Claude et un seul gros
+  bouton, « Envoyer à qBittorrent » ; autres versions, recherche avec un autre
+  titre, « Déjà sur Plex » et refus en lignes dessous.
+- **Statistiques** : seulement l'essentiel (ajoutées, arrivées sur Plex, délai,
+  trois titres les plus suivis, coût de Claude).
+- Textes de l'espace admin tous au « vous ». Les alertes de panne renvoient à
+  l'onglet Réglages (Android et iPhone).
+
 ## [0.36.0] - 2026-12-23
 
 ### Ajouté

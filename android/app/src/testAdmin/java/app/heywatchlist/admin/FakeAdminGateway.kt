@@ -108,10 +108,6 @@ class FakeAdminGateway : AdminGateway {
 
     override suspend fun stats(): AdminStats = statsResult.getOrThrow()
 
-    var qbitHealth = ServiceHealth(MonitoredService.QBITTORRENT, ServiceState.OK, since = null, checkedAt = 1_790_000_000L)
-
-    override suspend fun qbitHealth(): ServiceHealth = qbitHealth
-
     var plexResult: Result<Int> = Result.success(2)
 
     override suspend fun testPlex(settings: PlexSettings): Int {

@@ -526,7 +526,7 @@ async function plexTest(request: Request, env: Env, now: number, _push: PushSend
   return json({ sections: await testPlex({ url, token }, fetcher) });
 }
 
-/** `GET /v1/admin/plex/accounts` : comptes du serveur Plex réglé dans Serveurs. */
+/** `GET /v1/admin/plex/accounts` : comptes du serveur Plex réglé dans Réglages (espace admin). */
 async function plexAccountList(request: Request, env: Env, now: number, _push: PushSender, fetcher: FetchLike): Promise<Response> {
   const admin = await requireAdmin(request, env, now);
   return listPlexAccounts((await loadSettings(env, admin.id))?.plex ?? null, fetcher);

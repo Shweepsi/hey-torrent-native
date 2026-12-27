@@ -61,16 +61,18 @@ class AdminActivity : ComponentActivity() {
 internal enum class AdminTab(@param:StringRes val labelRes: Int, val icon: ImageVector) {
     Requests(R.string.admin_tab_requests, HeyIcons.Inbox),
     Downloads(R.string.admin_tab_downloads, HeyIcons.Download),
-    Servers(R.string.admin_tab_servers, HeyIcons.Server),
-    Access(R.string.admin_tab_access, HeyIcons.People),
-    Stats(R.string.admin_tab_stats, HeyIcons.Chart),
+    Settings(R.string.admin_tab_settings, HeyIcons.Sliders),
 }
+
+/** Écrans empilés sur « Réglages ». */
+internal enum class SettingsPage { Accounts, Stats }
 
 @Composable
 private fun AdminRoot(gateway: AdminGateway, onClose: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(AdminTab.Requests) }
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // La fiche ouverte garde la demande telle qu'à l'ouverture, même si elle sort de la liste
-    // (refusée depuis « À traiter ») ; après une rotation, on la retrouve dans la liste.
+    // (refusée depuis « À faire ») ; après une rotation, on la retrouve dans la liste.
     var openRequestId by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf<AdminRequest?>(null) }
     val requests: RequestsViewModel = viewModel(factory = remember(gateway) { RequestsViewModel.factory(gateway) })
@@ -101,20 +103,32 @@ private fun AdminRoot(gateway: AdminGateway, onClose: () -> Unit) {
                         AdminTab.Downloads -> DownloadsScreen(
                             viewModel = viewModel(factory = remember(gateway) { DownloadsViewModel.factory(gateway) }),
                         )
-                        AdminTab.Servers -> ServersScreen(
-                            viewModel = viewModel(factory = remember(gateway) { ServersViewModel.factory(gateway) }),
-                            plexCard = { WebhookCard(LocalContext.current.appServices.account) },
-                        )
-                        AdminTab.Access -> AccessScreen(
-                            viewModel = viewModel(factory = remember(gateway) { AccessViewModel.factory(gateway) }),
-                        )
-                        AdminTab.Stats -> StatsScreen(
-                            viewModel = viewModel(factory = remember(gateway) { StatsViewModel.factory(gateway) }),
-                        )
+                        AdminTab.Settings -> {
+                            // Partagé par Réglages (état des services) et Statistiques.
+                            val stats: StatsViewModel = viewModel(factory = remember(gateway) { StatsViewModel.factory(gateway) })
+                            val back = { page = null }
+                            BackHandler(enabled = page != null, onBack = back)
+                            when (page) {
+                                null -> SettingsScreen(
+                                    viewModel = viewModel(factory = remember(gateway) { ServersViewModel.factory(gateway) }),
+                                    stats = stats,
+                                    onOpenAccounts = { page = SettingsPage.Accounts },
+                                    onOpenStats = { page = SettingsPage.Stats },
+                                    plexNotifications = { WebhookCard(LocalContext.current.appServices.account) },
+                                )
+                                SettingsPage.Accounts -> AccessScreen(
+                                    viewModel = viewModel(factory = remember(gateway) { AccessViewModel.factory(gateway) }),
+                                    onBack = back,
+                                )
+                                SettingsPage.Stats -> StatsScreen(viewModel = stats, onBack = back)
+                            }
+                        }
                     }
                 }
             }
-            if (openRequest == null) AdminTabBar(selected = tab, onSelect = { tab = it }, onClose = onClose)
+            // Les écrans empilés (fiche, toutes les demandes, comptes, statistiques) ont un retour, pas d'onglets.
+            val stacked = openRequest != null || page != null || requestsState.filter == RequestsFilter.All
+            if (!stacked) AdminTabBar(selected = tab, onSelect = { tab = it }, onClose = onClose)
         }
     }
 }

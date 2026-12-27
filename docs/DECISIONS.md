@@ -801,6 +801,28 @@ téléchargeait.
   promotion, qu'Apple (règle 4.5.4) réserve aux personnes qui l'ont acceptée
   explicitement dans l'app, avec un moyen de l'arrêter. L'app n'a pas ce choix.
 
+## Décidé le 2026-12-27 : espace admin simplifié
+
+Demande du propriétaire (« Peut-on simplifier l'interface admin ? »), quatre
+choix sur maquettes. Serveurs, Accès et Stats, cités plus haut, sont depuis
+dans Réglages.
+
+- **Trois onglets** : Demandes, Suivi, Réglages. Réglages réunit les comptes,
+  les statistiques et une ligne par service ; les notifications Plex sont dans
+  la feuille de Plex, les termes exclus dans celle de Claude, les adresses
+  associées d'avance derrière une ligne.
+- **Un seul état par service** : le test fait du téléphone, plus frais, passe
+  avant la surveillance horaire du Worker ; pour les sources, le pire des deux.
+  La tâche horaire du serveur n'apparaît que si elle a un problème.
+- **Demandes** : « À faire » (problèmes, puis versions à valider), « Bientôt
+  sur Plex », et la liste complète à part, avec le nombre de demandes qui
+  attendent une version.
+- **Fiche** : la version conseillée et « Envoyer à qBittorrent » en premier ;
+  la catégorie se confirme toujours avant l'envoi.
+- **Statistiques** : ajoutées, arrivées, délai, trois titres les plus suivis,
+  coût de Claude. Le Worker envoie encore les autres chiffres : les APK déjà
+  installés les lisent.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le
