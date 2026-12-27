@@ -5,6 +5,18 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.38.0] - 2026-12-27
+
+### Ajouté
+
+- **Android 10 et 11** : l'app s'installe à partir d'Android 10 (Android 12
+  avant). Sur ces deux versions, le verre est translucide sans flou et la fiche
+  d'un titre a un fond uni ; rien ne change à partir d'Android 12.
+
+### Corrigé
+
+- Avant Android 13, une notification reçue app ouverte ne s'affichait pas.
+
 ## [0.37.0] - 2026-12-27
 
 ### Modifié

@@ -236,7 +236,7 @@ Appareils récents uniquement. Valeurs par défaut (modifiables) :
 | Plateforme | Minimum | Pourquoi |
 |---|---|---|
 | iOS | **iOS 26** | Liquid Glass natif partout, sans repli ; codes visuels d'iOS 26 (prêt pour 2027) |
-| Android | **Android 12 (API 31)**, cible la dernière API | Flou natif (`RenderEffect`) pour le verre dépoli, gestes, thème sombre |
+| Android | **Android 10 (API 29)** depuis le 2026-12-27 (Android 12 avant), cible la dernière API | Flou natif (`RenderEffect`) pour le verre dépoli dès Android 12, verre translucide sans flou avant, gestes, thème sombre |
 
 Architectures compilées : `aarch64-apple-ios`, `aarch64-apple-ios-sim`,
 `aarch64-linux-android`, `x86_64-linux-android` (émulateur).
@@ -329,8 +329,8 @@ défaut.
 - **Android** : thème Compose maison (`HeyTheme` : palette claire et sombre,
   typographie, formes, une dizaine de composants) construit sur Compose
   Foundation, sans composants Material visibles. Flou par
-  `Modifier.blur` / `RenderEffect` ou la bibliothèque **Haze** (minimum
-  Android 12, donc flou disponible partout). Les
+  `Modifier.blur` / `RenderEffect` ou la bibliothèque **Haze** (flou à
+  partir d'Android 12, verre translucide sans flou avant). Les
   comportements restent ceux d'Android (retour, gestes, barres système).
 - **Lisibilité d'abord** : le texte sur verre garde un contraste suffisant
   (WCAG AA), en clair comme en sombre. Respecter les réglages système

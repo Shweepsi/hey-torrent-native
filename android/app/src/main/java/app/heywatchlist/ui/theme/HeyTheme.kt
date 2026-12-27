@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.theme
 
+import android.content.res.Configuration
 import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -208,6 +209,10 @@ object HeyTheme {
         @Composable @ReadOnlyComposable
         get() = LocalHeyShapes.current
 }
+
+/** Thème sombre du téléphone (`isNightModeActive` n'existe que depuis Android 11). */
+val Configuration.isNight: Boolean
+    get() = uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 /**
  * Barres système transparentes (bord à bord), icônes accordées au thème

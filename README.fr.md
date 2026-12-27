@@ -7,7 +7,7 @@ prévenus quand le média est disponible sur Plex. L'administrateur traite les
 demandes.
 
 Applications natives : **SwiftUI** sur iPhone (iOS 26 minimum), **Jetpack
-Compose** sur Android (Android 12 minimum), avec un cœur **Rust** partagé.
+Compose** sur Android (Android 10 minimum), avec un cœur **Rust** partagé.
 Interface en français, style verre dépoli (voir `docs/DESIGN.md`).
 
 ## État du projet
@@ -27,7 +27,7 @@ compilent que sur la CI.
 ```text
 ┌─────────────────────────────┐   ┌──────────────────────────────┐
 │ iPhone : SwiftUI            │   │ Android : Jetpack Compose    │
-│ Liquid Glass, iOS 26        │   │ HeyTheme + Haze, API 31      │
+│ Liquid Glass, iOS 26        │   │ HeyTheme + Haze, API 29      │
 └──────────────┬──────────────┘   └───────────────┬──────────────┘
                │                                  │
                │ affichent seulement et           │
@@ -119,7 +119,7 @@ par la CI :
 | Script | Rôle |
 |---|---|
 | `scripts/generate-bindings.sh` | Liaisons UniFFI (Kotlin ou Swift) depuis la bibliothèque compilée |
-| `scripts/build-android-core.sh` | Cœur pour Android avec `cargo-ndk` (`arm64-v8a`, `x86_64`, API 31) et liaisons Kotlin |
+| `scripts/build-android-core.sh` | Cœur pour Android avec `cargo-ndk` (`arm64-v8a`, `x86_64`, API 29) et liaisons Kotlin |
 | `scripts/build-ios-xcframework.sh` | Cœur pour iOS en XCFramework, liaisons Swift, version de l'app |
 
 Détails par plateforme : `android/README.md` et `ios/README.md`.

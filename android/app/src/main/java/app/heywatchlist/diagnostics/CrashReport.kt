@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 import app.heywatchlist.BuildConfig
 import java.io.File
 
@@ -15,7 +16,8 @@ import java.io.File
  *
  * Deux sources : l'exception Kotlin non rattrapée (pile complète, écrite au
  * moment du plantage) et, à défaut, la raison d'arrêt donnée par Android
- * (plantage natif, application figée : pile des fils pour ce dernier cas).
+ * (plantage natif, application figée : pile des fils pour ce dernier cas ;
+ * Android 11 et plus).
  * Rien n'est envoyé : le rapport reste sur le téléphone tant qu'on ne le copie pas.
  * Son contenu est technique (anglais, comme un journal), pas un texte d'interface.
  */
@@ -43,6 +45,11 @@ object CrashReport {
     fun pending(context: Context): String? {
         val file = reportFile(context)
         if (file.exists()) return file.readText()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) systemReport(context) else null
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun systemReport(context: Context): String? {
         val exit = lastUnseenExit(context) ?: return null
         val trace = if (exit.reason == ApplicationExitInfo.REASON_ANR) {
             exit.traceInputStream?.use { it.bufferedReader().readText().take(MAX_CHARS) }
@@ -60,6 +67,7 @@ object CrashReport {
     /** Rapport lu et fermé : on ne le remontre plus. */
     fun dismiss(context: Context) {
         reportFile(context).delete()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val latest = latestExit(context)?.timestamp ?: return
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .edit().putLong(KEY_SEEN_EXIT, latest).apply()
@@ -67,11 +75,13 @@ object CrashReport {
 
     private fun reportFile(context: Context) = File(context.noBackupFilesDir, FILE)
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun latestExit(context: Context): ApplicationExitInfo? {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return null
         return manager.getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun lastUnseenExit(context: Context): ApplicationExitInfo? {
         val exit = latestExit(context) ?: return null
         if (exit.reason !in REPORTED_REASONS) return null

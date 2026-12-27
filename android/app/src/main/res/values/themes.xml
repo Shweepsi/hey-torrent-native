@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Thème système minimal : tout l'habillage vient de HeyTheme (Compose). -->
-    <style name="Theme.HeyWatchlist" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <style name="Theme.HeyWatchlist.Base" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/hey_window_background</item>
-        <item name="android:windowSplashScreenBackground">@color/hey_window_background</item>
-        <!-- Pas d'icône : Android met sinon celle de l'app. -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
+
+    <!-- Complété par values-v31 (écran de lancement du système). -->
+    <style name="Theme.HeyWatchlist" parent="Theme.HeyWatchlist.Base" />
 </resources>

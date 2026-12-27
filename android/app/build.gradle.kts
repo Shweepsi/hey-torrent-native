@@ -59,7 +59,8 @@ android {
         // après publication ; l'édition admin ajoute le suffixe `.admin`. Il
         // doit rester celui des apps déclarées dans Firebase.
         applicationId = "io.github.shweepsi.heywatchlist"
-        minSdk = 31
+        // Android 10. Le flou natif demande Android 12 : replis dans docs/DESIGN.md.
+        minSdk = 29
         targetSdk = 36
         versionCode = appVersion.code
         versionName = appVersion.name
@@ -128,6 +129,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // Un appel absent d'Android 10 ferme l'app sur ces téléphones : il bloque aussi
+    // la lint de release (`lintVital…Release`), pas seulement la lint complète.
+    lint {
+        fatal += "NewApi"
     }
 
     // Robolectric (captures d'écran) lit les ressources de l'app.

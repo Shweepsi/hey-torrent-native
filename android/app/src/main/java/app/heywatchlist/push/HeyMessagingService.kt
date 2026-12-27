@@ -1,9 +1,7 @@
 package app.heywatchlist.push
 
-import android.Manifest
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.app.Notification
 import android.app.NotificationManager
 import androidx.annotation.StringRes
@@ -34,7 +32,9 @@ class HeyMessagingService : FirebaseMessagingService() {
         val notification = message.notification ?: return
         val body = bodyText(notification.bodyLocalizationKey, notification.bodyLocalizationArgs.orEmpty())
             ?: return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        // Et non `checkSelfPermission` : avant Android 13 cette permission n'existe pas, donc toujours « refusée ».
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (!manager.areNotificationsEnabled()) return
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -49,7 +49,7 @@ class HeyMessagingService : FirebaseMessagingService() {
             .setContentIntent(open)
             .build()
         val tag = notification.tag ?: message.collapseKey
-        getSystemService(NotificationManager::class.java)?.notify(tag, 0, built)
+        manager.notify(tag, 0, built)
     }
 
     /** Corps traduit d'une clé envoyée par le serveur ; `null` si la clé est inconnue. */

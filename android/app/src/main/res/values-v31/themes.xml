@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Écran de lancement du système, à partir d'Android 12. -->
+    <style name="Theme.HeyWatchlist" parent="Theme.HeyWatchlist.Base">
+        <item name="android:windowSplashScreenBackground">@color/hey_window_background</item>
+        <!-- Pas d'icône : Android met sinon celle de l'app. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+    </style>
+</resources>

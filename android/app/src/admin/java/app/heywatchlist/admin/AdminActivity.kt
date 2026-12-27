@@ -38,6 +38,7 @@ import app.heywatchlist.ui.components.GlassTabBar
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.theme.HeyTheme
+import app.heywatchlist.ui.theme.isNight
 import app.heywatchlist.ui.theme.transparentBars
 import uniffi.heywatchlist_core.AdminRequest
 
@@ -45,7 +46,7 @@ import uniffi.heywatchlist_core.AdminRequest
 class AdminActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Un changement de thème du téléphone recrée l'activité : les barres suivent.
-        val bars = transparentBars(dark = resources.configuration.isNightModeActive)
+        val bars = transparentBars(dark = resources.configuration.isNight)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         val gateway = adminGateway(this)

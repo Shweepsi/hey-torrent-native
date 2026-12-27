@@ -104,8 +104,9 @@ facile.
 
 ## Plateformes et compilation
 
-- **iOS 26 minimum** (Liquid Glass natif partout, sans repli) ; **Android 12
-  (API 31) minimum** (flou natif), cible la dernière API.
+- **iOS 26 minimum** (Liquid Glass natif partout, sans repli) ; **Android 10
+  (API 29) minimum** (décidé le 2026-12-27, Android 12 avant ; flou natif à
+  partir d'Android 12, verre translucide sans flou avant), cible la dernière API.
 - Architectures : `aarch64-apple-ios`, `aarch64-apple-ios-sim`,
   `aarch64-linux-android`, `x86_64-linux-android`.
 - **Pas de Mac : GitHub Actions compile l'app iPhone** et l'envoie à
