@@ -1,7 +1,5 @@
 package app.heywatchlist.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +16,7 @@ import app.heywatchlist.ui.theme.HeyTheme
 
 /**
  * Grand titre d'un onglet, en tête du contenu qui défile, identique sur les
- * trois onglets : même marge, même taille, sous-titre estompé facultatif. Au
+ * trois onglets : même marge, même taille. Au
  * défilement, il passe sous la barre flottante, qui reprend le titre en petit.
  *
  * [refreshLabel] : sans geste de tirer avec TalkBack, « Actualiser » devient
@@ -28,31 +26,25 @@ import app.heywatchlist.ui.theme.HeyTheme
 fun LargeTitle(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     refreshLabel: String? = null,
     onRefresh: () -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HeyText(
-                text = title,
-                style = HeyTheme.typography.display,
-                maxLines = 1,
-                modifier = Modifier.weight(1f).semantics {
-                    heading()
-                    if (refreshLabel != null) {
-                        customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
-                    }
-                },
-            )
-            trailing()
-        }
-        if (subtitle != null) {
-            HeyText(text = subtitle, style = HeyTheme.typography.label, color = HeyTheme.colors.onBackgroundMuted)
-        }
+        HeyText(
+            text = title,
+            style = HeyTheme.typography.display,
+            maxLines = 1,
+            modifier = Modifier.weight(1f).semantics {
+                heading()
+                if (refreshLabel != null) {
+                    customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
+                }
+            },
+        )
+        trailing()
     }
 }

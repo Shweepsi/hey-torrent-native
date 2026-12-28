@@ -35,8 +35,12 @@ import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyPullToRefresh
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.IconBadge
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
+import app.heywatchlist.ui.components.RowChevron
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.theme.HeyTheme
@@ -169,8 +173,8 @@ private fun ActionPill(request: AdminRequest) = when {
 
 @Composable
 private fun AllRequests(waiting: Int?, onClick: () -> Unit) {
-    ServiceGroup {
-        ServiceRow(
+    HeyRowGroup {
+        HeyRow(
             title = stringResource(R.string.admin_requests_all),
             subtitle = waiting?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.admin_requests_waiting, it, it) },
             badge = { IconBadge(HeyIcons.Inbox) },

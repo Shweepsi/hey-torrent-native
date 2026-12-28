@@ -123,6 +123,20 @@ class WatchlistViewModelTest {
         assertTrue(viewModel.uiState.value.busy.isEmpty())
     }
 
+    /** « Prêts à regarder » en mode Plex : arrivé, gardé sans demande, ou des saisons sur Plex. */
+    @Test
+    fun onlyWhatCanBeWatchedIsReady() {
+        assertTrue(entryOf(1, state = RequestState.Available).readyToWatch)
+        assertTrue(entryOf(1, state = null).readyToWatch)
+        assertFalse(entryOf(1, state = null, pending = true).readyToWatch)
+        assertFalse(entryOf(1, state = RequestState.Requested).readyToWatch)
+        assertFalse(entryOf(1, state = RequestState.InProgress).readyToWatch)
+        assertFalse(entryOf(1, state = RequestState.Refused).readyToWatch)
+        val partly = entryOf(95, MediaKind.Tv).copy(seasonProgress = SeasonProgress(onPlex = listOf(1), waiting = listOf(2)))
+        assertTrue(partly.readyToWatch)
+        assertFalse(partly.copy(seasonProgress = SeasonProgress(onPlex = listOf(1), seen = listOf(1), waiting = listOf(2))).readyToWatch)
+    }
+
     @Test
     fun seasonsMarkedSeenKeepTheRequest() = runTest(main.dispatcher) {
         val waiting = entryOf(95, MediaKind.Tv, seasons = listOf(1, 2, 3))

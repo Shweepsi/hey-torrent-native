@@ -120,18 +120,6 @@ fun AdminHeader(title: String, onBack: (() -> Unit)? = null) {
     }
 }
 
-/** Chevron d'une ligne qui ouvre un autre écran ou une liste ; [expanded] : vers le bas. */
-@Composable
-fun RowChevron(expanded: Boolean = false) {
-    HeyIcon(
-        icon = HeyIcons.ChevronDown,
-        contentDescription = null,
-        tint = HeyTheme.colors.onBackgroundMuted,
-        iconSize = 16.dp,
-        modifier = Modifier.rotate(if (expanded) 0f else -90f),
-    )
-}
-
 /** Message d'échec, en rouge avec son icône. */
 @Composable
 fun FailureText(failure: AdminFailure, modifier: Modifier = Modifier) {

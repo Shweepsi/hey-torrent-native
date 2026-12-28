@@ -30,9 +30,14 @@ import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPullToRefresh
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeySearchField
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.HeyTextField
+import app.heywatchlist.ui.components.IconBadge
+import app.heywatchlist.ui.components.RowChevron
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.theme.HeyTheme
@@ -103,8 +108,8 @@ fun AccessScreen(viewModel: AccessViewModel, onBack: () -> Unit) {
                     item(key = "free") { MemberGroup(free, onOpen = { opened = it.id }) }
                 }
                 item(key = "emails") {
-                    ServiceGroup {
-                        ServiceRow(
+                    HeyRowGroup {
+                        HeyRow(
                             title = stringResource(R.string.admin_access_emails_title),
                             subtitle = state.emails.size.let { count ->
                                 if (count == 0) {
@@ -277,9 +282,9 @@ private fun displayName(member: Member): String =
 /** Les comptes d'une section, une ligne chacun, dans un seul bloc. */
 @Composable
 private fun MemberGroup(members: List<Member>, onOpen: (Member) -> Unit) {
-    ServiceGroup {
+    HeyRowGroup {
         members.forEachIndexed { index, member ->
-            if (index > 0) RowDivider()
+            if (index > 0) HeyRowDivider()
             MemberRow(member = member, onClick = { onOpen(member) })
         }
     }
@@ -290,7 +295,7 @@ private fun MemberGroup(members: List<Member>, onOpen: (Member) -> Unit) {
 private fun MemberRow(member: Member, onClick: () -> Unit) {
     val name = displayName(member)
     val refused = member.access == AccessStatus.REFUSED
-    ServiceRow(
+    HeyRow(
         title = name,
         subtitle = when {
             refused -> stringResource(R.string.admin_access_refused_on, formatDate(member.statusChangedAt ?: member.createdAt))

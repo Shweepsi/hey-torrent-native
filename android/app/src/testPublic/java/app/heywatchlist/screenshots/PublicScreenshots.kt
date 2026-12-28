@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import app.heywatchlist.core.Access
@@ -12,6 +14,8 @@ import app.heywatchlist.core.Profile
 import app.heywatchlist.core.TitleDetail
 import app.heywatchlist.core.WatchlistEntry
 import app.heywatchlist.ui.account.AccountUiState
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.discover.DetailContent
 import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.discover.DiscoverContent
@@ -25,8 +29,11 @@ import app.heywatchlist.ui.discover.SearchUiState
 import app.heywatchlist.ui.discover.ShelfState
 import app.heywatchlist.ui.main.Tab
 import app.heywatchlist.ui.main.TabsScaffold
+import app.heywatchlist.ui.settings.AssistantPicksRow
+import app.heywatchlist.ui.settings.NotificationsRowContent
 import app.heywatchlist.ui.settings.SettingsContent
 import app.heywatchlist.ui.watchlist.WatchlistContent
+import app.heywatchlist.ui.watchlist.WatchlistTab
 import app.heywatchlist.ui.watchlist.WatchlistUiState
 import app.heywatchlist.ui.welcome.SuspendedContent
 import app.heywatchlist.ui.welcome.UpdateRequiredScreen
@@ -61,7 +68,6 @@ class PublicScreenshots {
     private val discover = DiscoverUiState(
         shelves = DiscoverShelves.mapIndexed { i, shelf -> shelf to ShelfState.Loaded(SampleData.titles(8, offset = i), stale = false) }
             .toMap(),
-        genres = GenresState.Loaded(SampleData.genres),
         personal = mapOf(
             PersonalRow.ForYou to SampleData.titles(8, offset = 5),
             PersonalRow.RecentlyOnPlex to SampleData.titles(6, offset = 2).map { it.copy(onPlex = true) },
@@ -114,10 +120,8 @@ class PublicScreenshots {
                 emptyWatchlist = true,
                 onRefresh = {},
                 onRetryShelf = {},
-                onRetryGenres = {},
                 onOpenTitle = {},
                 onOpenSearch = {},
-                onOpenGenre = {},
             )
         }
     }
@@ -201,6 +205,24 @@ class PublicScreenshots {
     @Test
     fun rechercheSombre() = Screenshots.capture(rule, "10b-recherche-sombre", dark = true) { SearchScene() }
 
+    // Rien de saisi : des idées pour l'IA et les genres.
+    @Test
+    fun rechercheVide() = Screenshots.capture(rule, "10c-recherche-vide") { EmptySearchScene() }
+
+    @Test
+    fun rechercheVideSombre() = Screenshots.capture(rule, "10d-recherche-vide-sombre", dark = true) { EmptySearchScene() }
+
+    @Composable
+    private fun EmptySearchScene() = SearchContent(
+        text = "",
+        onTextChange = {},
+        state = SearchUiState(genres = GenresState.Loaded(SampleData.genres)),
+        onBack = {},
+        onRetry = {},
+        onLoadMore = {},
+        onOpenTitle = {},
+    )
+
     @Composable
     private fun SearchScene() = SearchContent(
         text = "la",
@@ -235,7 +257,28 @@ class PublicScreenshots {
     }
 
     @Test
-    fun reglages() = Screenshots.capture(rule, "09-reglages") {
+    fun watchlistVus() = Screenshots.capture(rule, "08e-watchlist-vus") {
+        Tabs(Tab.Watchlist) {
+            WatchlistScene(SampleData.watchlist.take(2) + SampleData.watched, tab = WatchlistTab.Watched)
+        }
+    }
+
+    @Test
+    fun ficheChoixDesSaisons() = Screenshots.capture(
+        rule,
+        "06k-fiche-choix-des-saisons",
+        act = { onNodeWithText("Watchlist").performClick() },
+        sheet = true,
+    ) { DetailScene(entries = emptyList()) }
+
+    @Test
+    fun reglages() = Screenshots.capture(rule, "09-reglages") { SettingsScene() }
+
+    @Test
+    fun reglagesSombre() = Screenshots.capture(rule, "09b-reglages-sombre", dark = true) { SettingsScene() }
+
+    @Composable
+    private fun SettingsScene() {
         Tabs(Tab.Settings) {
             SettingsContent(
                 state = signedIn,
@@ -245,6 +288,13 @@ class PublicScreenshots {
                 onDelete = {},
                 onConfirmDelete = {},
                 onCancelDelete = {},
+                extras = {
+                    HeyRowGroup {
+                        AssistantPicksRow(granted = true, busy = false, onChange = {})
+                        HeyRowDivider()
+                        NotificationsRowContent(configured = true, allowed = true, plexMode = true, onOpenSettings = {})
+                    }
+                },
             )
         }
     }
@@ -254,17 +304,19 @@ class PublicScreenshots {
         state = discover,
         onRefresh = {},
         onRetryShelf = {},
-        onRetryGenres = {},
         onOpenTitle = {},
         onOpenSearch = {},
-        onOpenGenre = {},
     )
 
     @Composable
-    private fun WatchlistScene(entries: List<WatchlistEntry> = SampleData.watchlist) = WatchlistContent(
+    private fun WatchlistScene(
+        entries: List<WatchlistEntry> = SampleData.watchlist,
+        tab: WatchlistTab = WatchlistTab.ToWatch,
+    ) = WatchlistContent(
         state = WatchlistUiState(entries = entries, loaded = true, plexMode = true),
         onRefresh = {},
         onOpenTitle = {},
+        initialTab = tab,
     )
 
     /** Onglets comme dans `MainScreen` : l'écran bord à bord, la barre flottante par-dessus. */

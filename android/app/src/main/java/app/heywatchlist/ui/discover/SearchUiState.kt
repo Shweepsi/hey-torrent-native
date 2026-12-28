@@ -1,6 +1,7 @@
 package app.heywatchlist.ui.discover
 
 import app.heywatchlist.core.CatalogFailure
+import app.heywatchlist.core.Genre
 import app.heywatchlist.core.Title
 
 /** Ce que montre la liste de résultats. */
@@ -27,5 +28,19 @@ sealed interface SearchState {
     data class Failed(val failure: CatalogFailure) : SearchState
 }
 
+/** Genres de films, proposés tant que rien n'est saisi. */
+sealed interface GenresState {
+    data object Loading : GenresState
+
+    data class Loaded(val genres: List<Genre>) : GenresState
+
+    data class Failed(val failure: CatalogFailure) : GenresState
+}
+
 /** [query] : la requête en cours, telle que saisie. [asked] : elle est partie chez Claude (recherche avec l'IA). */
-data class SearchUiState(val query: String = "", val state: SearchState = SearchState.Idle, val asked: Boolean = false)
+data class SearchUiState(
+    val query: String = "",
+    val state: SearchState = SearchState.Idle,
+    val asked: Boolean = false,
+    val genres: GenresState = GenresState.Loading,
+)

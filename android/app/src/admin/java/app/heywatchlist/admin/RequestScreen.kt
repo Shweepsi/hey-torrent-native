@@ -47,10 +47,15 @@ import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeyTag
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.HeyTextField
+import app.heywatchlist.ui.components.IconBadge
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
+import app.heywatchlist.ui.components.RowChevron
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
 import app.heywatchlist.ui.theme.HeyTheme
@@ -313,18 +318,18 @@ private fun AdvisedCard(advised: AdvisedRelease, enabled: Boolean, onSend: () ->
 /** [others] : nombre d'autres versions, `null` s'il n'y a pas lieu de les montrer à part. */
 @Composable
 private fun VersionRows(others: Int?, expanded: Boolean, onToggleOthers: () -> Unit, onSearch: () -> Unit) {
-    ServiceGroup {
+    HeyRowGroup {
         if (others != null) {
-            ServiceRow(
+            HeyRow(
                 title = stringResource(R.string.admin_other_versions),
                 subtitle = pluralStringResource(R.plurals.admin_other_versions_count, others, others),
                 badge = { IconBadge(HeyIcons.Film) },
                 status = { RowChevron(expanded = expanded) },
                 onClick = onToggleOthers,
             )
-            RowDivider()
+            HeyRowDivider()
         }
-        ServiceRow(
+        HeyRow(
             title = stringResource(R.string.admin_search_other_title),
             subtitle = null,
             badge = { IconBadge(HeyIcons.Search) },
@@ -352,9 +357,9 @@ private fun RequestActions(
         if (status != RequestStatus.REQUESTED) add { ActionRow(R.string.admin_reopen, HeyIcons.Clock, enabled, onReopen) }
         if (status.isOpen()) add { ActionRow(R.string.admin_refuse, HeyIcons.Close, enabled, onRefuse, danger = true) }
     }
-    ServiceGroup {
+    HeyRowGroup {
         rows.forEachIndexed { index, row ->
-            if (index > 0) RowDivider()
+            if (index > 0) HeyRowDivider()
             row()
         }
     }
@@ -363,7 +368,7 @@ private fun RequestActions(
 @Composable
 private fun ActionRow(@StringRes title: Int, icon: ImageVector, enabled: Boolean, onClick: () -> Unit, danger: Boolean = false) {
     val colors = HeyTheme.colors
-    ServiceRow(
+    HeyRow(
         title = stringResource(title),
         subtitle = null,
         badge = { IconBadge(icon, tint = if (danger) colors.error else colors.primary) },

@@ -1,7 +1,6 @@
 package app.heywatchlist.ui.discover
 
 import java.net.URLEncoder
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -15,8 +14,9 @@ private val French: Locale = Locale.FRENCH
 /** Note sur 10 avec une décimale : « 7,8 ». */
 internal fun formatRating(rating: Double): String = String.format(French, "%.1f", rating)
 
-/** Nombre avec séparateur de milliers : « 12 345 ». */
-internal fun formatCount(count: Int): String = NumberFormat.getIntegerInstance(French).format(count)
+/** « Drame, science-fiction & fantastique » : une seule majuscule, au début. */
+internal fun genresLine(names: List<String>): String =
+    names.mapIndexed { index, name -> if (index == 0) name else name.lowercase(French) }.joinToString(", ")
 
 /** « 12 mars 2024 » à partir de `AAAA-MM-JJ` ; `null` si la date est absente ou illisible. */
 internal fun formatDate(isoDate: String?): String? {

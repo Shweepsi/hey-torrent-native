@@ -1,23 +1,14 @@
 package app.heywatchlist.admin
 
 import android.net.Uri
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,38 +16,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
-import app.heywatchlist.ui.components.AiMark
+import app.heywatchlist.ui.components.AiBadge
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
-import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeySegmented
 import app.heywatchlist.ui.components.HeySpinner
 import app.heywatchlist.ui.components.HeyStatusLine
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.HeyTextField
+import app.heywatchlist.ui.components.IconBadge
+import app.heywatchlist.ui.components.RowChevron
 import app.heywatchlist.ui.components.StatusKind
 import app.heywatchlist.ui.components.StatusPill
 import app.heywatchlist.ui.components.StatusTone
-import app.heywatchlist.ui.components.glassEdge
 import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.AdminStats
 import uniffi.heywatchlist_core.AssistantStatus
@@ -228,8 +215,8 @@ fun SettingsScreen(
 /** Les deux écrans rangés sous Réglages, avec le chiffre qui les résume. */
 @Composable
 private fun Pages(stats: AdminStats?, onOpenAccounts: () -> Unit, onOpenStats: () -> Unit) {
-    ServiceGroup {
-        ServiceRow(
+    HeyRowGroup {
+        HeyRow(
             title = stringResource(R.string.admin_accounts_title),
             subtitle = stats?.circle?.let {
                 val members = it.members.toInt()
@@ -239,8 +226,8 @@ private fun Pages(stats: AdminStats?, onOpenAccounts: () -> Unit, onOpenStats: (
             status = { RowChevron() },
             onClick = onOpenAccounts,
         )
-        RowDivider()
-        ServiceRow(
+        HeyRowDivider()
+        HeyRow(
             title = stringResource(R.string.admin_stats_title),
             subtitle = stats?.last30Days?.available?.toInt()?.let { pluralStringResource(R.plurals.admin_stats_summary, it, it) },
             badge = { IconBadge(HeyIcons.Chart) },
@@ -255,7 +242,7 @@ private fun Pages(stats: AdminStats?, onOpenAccounts: () -> Unit, onOpenStats: (
 private fun Services(form: ServerForm, state: ServersUiState, health: List<ServiceHealth>, onOpen: (Editing) -> Unit) {
     fun of(service: MonitoredService) = health.firstOrNull { it.service == service }
     val sources = form.sources.filter { it.enabled }
-    ServiceGroup {
+    HeyRowGroup {
         val plex = of(MonitoredService.PLEX)
         MonitoredRow(
             title = stringResource(R.string.admin_plex_title),
@@ -265,7 +252,7 @@ private fun Services(form: ServerForm, state: ServersUiState, health: List<Servi
             health = plex,
             onClick = { onOpen(Editing.Plex) },
         )
-        RowDivider()
+        HeyRowDivider()
         MonitoredRow(
             title = stringResource(R.string.admin_qbit_title),
             subtitle = stringResource(if (form.qbitUrl.isBlank()) R.string.admin_not_configured else R.string.admin_qbit_summary),
@@ -274,7 +261,7 @@ private fun Services(form: ServerForm, state: ServersUiState, health: List<Servi
             health = null,
             onClick = { onOpen(Editing.Qbit) },
         )
-        RowDivider()
+        HeyRowDivider()
         val search = of(MonitoredService.SOURCES)
         MonitoredRow(
             title = stringResource(R.string.admin_sources_title),
@@ -288,7 +275,7 @@ private fun Services(form: ServerForm, state: ServersUiState, health: List<Servi
             health = search,
             onClick = { onOpen(Editing.Sources) },
         )
-        RowDivider()
+        HeyRowDivider()
         val assistant = of(MonitoredService.ASSISTANT)
         MonitoredRow(
             title = stringResource(R.string.admin_assistant_title),
@@ -307,7 +294,7 @@ private fun Services(form: ServerForm, state: ServersUiState, health: List<Servi
         val tasks = of(MonitoredService.TASKS)
         val tasksLevel = serviceLevel(configured = true, test = null, health = tasks)
         if (tasksLevel == ServiceLevel.Down || tasksLevel == ServiceLevel.Partial) {
-            RowDivider()
+            HeyRowDivider()
             MonitoredRow(
                 title = stringResource(R.string.admin_service_tasks),
                 subtitle = null,
@@ -331,7 +318,7 @@ private fun MonitoredRow(
     onClick: (() -> Unit)?,
 ) {
     val since = health?.since?.takeIf { level == ServiceLevel.Down }
-    ServiceRow(
+    HeyRow(
         title = title,
         subtitle = since?.let { stringResource(R.string.admin_service_since, formatDateTime(it)) } ?: subtitle,
         badge = badge,
@@ -361,104 +348,6 @@ private fun SectionLabel(text: String) {
         color = HeyTheme.colors.onBackgroundMuted,
         modifier = Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() },
     )
-}
-
-/** Groupe de lignes sur une même surface de verre (sans flou : la liste défile). */
-@Composable
-internal fun ServiceGroup(content: @Composable () -> Unit) {
-    val colors = HeyTheme.colors
-    val shape = HeyTheme.shapes.card
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.glassFill)
-            .border(1.dp, glassEdge(colors), shape)
-            .padding(vertical = 4.dp),
-    ) { content() }
-}
-
-@Composable
-internal fun RowDivider() {
-    Box(
-        modifier = Modifier
-            .padding(start = 66.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(HeyTheme.colors.glassBorder),
-    )
-}
-
-/** Une ligne : pastille, nom, détail, état ; toute la ligne se touche si [onClick] est donné. */
-@Composable
-internal fun ServiceRow(
-    title: String,
-    subtitle: String?,
-    badge: @Composable () -> Unit,
-    status: @Composable () -> Unit,
-    onClick: (() -> Unit)?,
-    enabled: Boolean = true,
-    titleColor: Color = HeyTheme.colors.onBackground,
-) {
-    val touch = if (onClick != null) {
-        Modifier.clickable(
-            enabled = enabled,
-            indication = LocalIndication.current,
-            interactionSource = null,
-            role = Role.Button,
-            onClick = onClick,
-        )
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .then(touch)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        badge()
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            HeyText(text = title, style = HeyTheme.typography.label, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            subtitle?.let {
-                HeyText(
-                    text = it,
-                    style = HeyTheme.typography.caption,
-                    color = HeyTheme.colors.onBackgroundMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        status()
-    }
-}
-
-@Composable
-internal fun IconBadge(icon: ImageVector, tint: Color = HeyTheme.colors.primary) {
-    BadgeTile(tint) { HeyIcon(icon = icon, contentDescription = null, tint = tint, iconSize = 20.dp) }
-}
-
-/** La pastille de l'assistant : le libellé « IA » à la place d'une icône. */
-@Composable
-internal fun AiBadge() {
-    BadgeTile(HeyTheme.colors.primary) { AiMark(size = 15.sp) }
-}
-
-@Composable
-private fun BadgeTile(tint: Color, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(tint.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
 }
 
 /** État d'une connexion en pastille : rien tant qu'aucun test n'est parti. */
@@ -696,10 +585,10 @@ private fun SourcesSheet(
 ) {
     AdminDialog(title = stringResource(R.string.admin_sources_title), onDismiss = onDismiss) {
         if (form.sources.isNotEmpty()) {
-            ServiceGroup {
+            HeyRowGroup {
                 form.sources.forEachIndexed { index, source ->
-                    if (index > 0) RowDivider()
-                    ServiceRow(
+                    if (index > 0) HeyRowDivider()
+                    HeyRow(
                         title = source.name.ifBlank { stringResource(R.string.admin_source_unnamed) },
                         subtitle = if (source.enabled) hostOf(source.url) else stringResource(R.string.admin_disabled),
                         badge = { InitialAvatar(name = source.name.ifBlank { "?" }, size = 36.dp) },

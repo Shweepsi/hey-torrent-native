@@ -29,7 +29,6 @@ import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.discover.DiscoverContent
 import app.heywatchlist.ui.discover.DiscoverShelves
 import app.heywatchlist.ui.discover.DiscoverUiState
-import app.heywatchlist.ui.discover.GenresState
 import app.heywatchlist.ui.discover.ShelfState
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistContent
@@ -45,7 +44,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Garde-fous de « Vu » (2026-12-02) : le bouton existe aussi en mode Plex, les
- * titres vus ont leur section, une demande qui attend ne se marque pas « Vu »,
+ * titres vus ont leur liste, une demande qui attend ne se marque pas « Vu »
+ * depuis la Watchlist,
  * la pastille « Vu » l'emporte sur « Sur Plex »
  * sur une affiche, et Découvrir ne propose pas ce qui est vu. Lancés avec les
  * captures, comme [DesignGuard].
@@ -83,11 +83,17 @@ class WatchedGuard {
         rule.onAllNodesWithText("Vu").assertCountEquals(1)
     }
 
+    /** Fait défiler l'onglet jusqu'au titre. */
+    private fun scrollTo(title: String) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(title))
+    }
+
+    // Les titres vus ont leur liste, derrière « Vus » : jamais à la suite des titres à voir.
     @Test
-    fun watchedTitlesHaveTheirOwnSectionInPlexMode() {
+    fun watchedTitlesAreBehindTheirTab() {
         val entries = SampleData.watchlist
         // Un titre vu n'a plus de demande : son état est vide.
-        val seen = entries.last().copy(state = null, refusalReason = null, watchedAt = 1_790_000_000L)
+        val seen = entries.last().copy(state = null, refusalReason = null, pending = false, watchedAt = 1_790_000_000L)
         show {
             WatchlistContent(
                 state = WatchlistUiState(entries = entries.dropLast(1) + seen, loaded = true, plexMode = true),
@@ -95,16 +101,23 @@ class WatchedGuard {
                 onOpenTitle = {},
             )
         }
-        rule.onAllNodes(hasContentDescription("Marquer « ${entries.first().title} » comme vu")).assertCountEquals(1)
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(seen.title))
-        rule.onAllNodesWithText("Déjà vus").assertCountEquals(1)
-        rule.onAllNodes(hasContentDescription("Marquer « ${seen.title} » comme vu")).assertCountEquals(0)
+        rule.onNodeWithText("À voir").assertIsSelected()
+        entries.dropLast(1).forEach { scrollTo(it.title) }
+        rule.onAllNodesWithText(seen.title).assertCountEquals(0)
+        scrollTo("Vus")
+        rule.onNodeWithText("Vus").performClick()
+        rule.waitForIdle()
+        scrollTo(seen.title)
+        rule.onAllNodesWithText(entries.first().title).assertCountEquals(0)
+        rule.onAllNodes(hasContentDescription("Marquer «\u00A0${seen.title}\u00A0» comme vu")).assertCountEquals(0)
+        // Tout est vu dans cette liste : pas de pastille « Vu » sur l'affiche.
+        rule.onAllNodesWithText("Vu").assertCountEquals(0)
     }
 
-    // Une demande qui attend (demandée ou en cours) se marque « Vu » après confirmation :
-    // cela la retire (décision du propriétaire, 2026-12-03). Chaque titre à voir a « Vu ».
+    // Mode Plex : ce qui se regarde d'abord, avec « Vu » ; un titre en attente se marque
+    // depuis sa fiche, qui demande confirmation (choix du propriétaire, 2026-12-28).
     @Test
-    fun aPendingRequestIsMarkedWatchedAfterConfirmation() {
+    fun onlyAReadyTitleHasTheWatchedButtonInPlexMode() {
         val entries = SampleData.watchlist
         var marked = 0
         show {
@@ -115,18 +128,16 @@ class WatchedGuard {
                 onMarkWatched = { marked++ },
             )
         }
+        scrollTo("Prêts à regarder")
+        scrollTo("En attente")
         entries.forEach { entry ->
-            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(entry.title))
-            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(1)
+            scrollTo(entry.title)
+            val buttons = if (entry.state == RequestState.Available) 1 else 0
+            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(buttons)
         }
-        val requested = entries.first { it.state == RequestState.Requested }
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(requested.title))
-        rule.onNode(hasContentDescription("Marquer «\u00A0${requested.title}\u00A0» comme vu")).performClick()
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Marquer comme vu ?").assertCountEquals(1)
-        assertEquals("rien avant la confirmation", 0, marked)
-        rule.onNodeWithText("Marquer comme vu").performClick()
-        rule.waitForIdle()
+        val ready = entries.first { it.state == RequestState.Available }
+        scrollTo(ready.title)
+        rule.onNode(hasContentDescription("Marquer «\u00A0${ready.title}\u00A0» comme vu")).performClick()
         assertEquals(1, marked)
     }
 
@@ -135,6 +146,7 @@ class WatchedGuard {
         val detail = SampleData.seriesDetail
         val requested = SampleData.watchlist.first { it.state == RequestState.Requested }
             .copy(kind = detail.summary.kind, id = detail.summary.id, title = detail.summary.title)
+        var marked = 0
         show {
             DetailContent(
                 state = DetailUiState.Loaded(detail),
@@ -146,12 +158,17 @@ class WatchedGuard {
                 onRetrySeason = {},
                 onAddToWatchlist = {},
                 onRemoveFromWatchlist = {},
+                onSetWatched = { watched -> if (watched) marked++ },
             )
         }
         rule.onAllNodesWithText("Demandé").assertCountEquals(1)
         rule.onNodeWithText("Vu").performClick()
         rule.waitForIdle()
         rule.onAllNodesWithText("Marquer comme vu ?").assertCountEquals(1)
+        assertEquals("rien avant la confirmation", 0, marked)
+        rule.onNodeWithText("Marquer comme vu").performClick()
+        rule.waitForIdle()
+        assertEquals(1, marked)
     }
 
     // Une bascule allumée au plus (retour du propriétaire, 2026-12-03) : un titre vu
@@ -205,7 +222,6 @@ class WatchedGuard {
         val titles = SampleData.titles(4)
         val state = DiscoverUiState(
             shelves = DiscoverShelves.associateWith { ShelfState.Loaded(titles, stale = false) },
-            genres = GenresState.Loaded(SampleData.genres),
             forYouPending = false,
         )
         show {
@@ -215,10 +231,8 @@ class WatchedGuard {
                     emptyWatchlist = false,
                     onRefresh = {},
                     onRetryShelf = {},
-                    onRetryGenres = {},
                     onOpenTitle = {},
                     onOpenSearch = {},
-                    onOpenGenre = {},
                 )
             }
         }

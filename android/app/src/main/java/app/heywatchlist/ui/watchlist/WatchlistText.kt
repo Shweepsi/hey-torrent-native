@@ -125,6 +125,10 @@ internal val SeasonProgress.toSee: List<Int> get() = onPlex - seen.toSet()
 internal val WatchlistEntry.hasSeasonsToSee: Boolean
     get() = requestPending && !pending && seasonProgress?.toSee.orEmpty().isNotEmpty()
 
+/** Titre à voir qui se regarde déjà : arrivé sur Plex (au moins des saisons), ou gardé sans demande. */
+internal val WatchlistEntry.readyToWatch: Boolean
+    get() = !pending && (state == null || state == RequestState.Available || hasSeasonsToSee)
+
 /** La fiche a une saison que cette série n'a pas dans la watchlist. */
 internal fun WatchlistEntry?.lacksSeasonOf(choices: List<SeasonSummary>): Boolean =
     this?.seasons?.let { known -> choices.any { it.number !in known } } == true
@@ -163,7 +167,7 @@ internal fun DetailStatePill(entry: WatchlistEntry?, onPlex: Boolean, modifier: 
 }
 
 /** « 2 déc. » à partir de secondes Unix, dans le fuseau du téléphone. */
-private fun formatDay(epochSeconds: Long): String =
+internal fun formatDay(epochSeconds: Long): String =
     Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()).format(DayFormat)
 
 private val DayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)

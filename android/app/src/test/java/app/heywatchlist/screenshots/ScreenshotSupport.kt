@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -21,9 +22,9 @@ import coil3.intercept.Interceptor
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import com.github.takahirom.roborazzi.captureRoboImage
-import kotlinx.coroutines.Dispatchers
 import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Outils des captures d'écran : images factices (aucun appel réseau, aucune
@@ -54,12 +55,13 @@ object Screenshots {
         SingletonImageLoader.setUnsafe(loader)
     }
 
-    /** Pose [content] sur le décor de l'app, laisse finir les fondus, joue [act], puis écrit `<name>.png`. */
+    /** Pose [content] sur le décor de l'app, laisse finir les fondus, joue [act], puis écrit `<name>.png`. [sheet] : la feuille ouverte par [act]. */
     fun capture(
         rule: ComposeContentTestRule,
         name: String,
         dark: Boolean = false,
         act: ComposeContentTestRule.() -> Unit = {},
+        sheet: Boolean = false,
         content: @Composable () -> Unit,
     ) {
         rule.setContent {
@@ -74,7 +76,9 @@ object Screenshots {
         rule.act()
         rule.mainClock.advanceTimeBy(FADE_WAIT_MILLIS)
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "$name.png").absolutePath)
+        // Une feuille est une fenêtre à part, avec sa propre racine.
+        val shown = if (sheet) rule.onNode(isDialog()) else rule.onRoot()
+        shown.captureRoboImage(File(dir, "$name.png").absolutePath)
     }
 
     private const val FADE_WAIT_MILLIS = 1_500L

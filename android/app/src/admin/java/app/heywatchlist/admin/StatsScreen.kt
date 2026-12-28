@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
 import app.heywatchlist.ui.components.HeyPullToRefresh
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeySegmented
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.theme.HeyTheme
@@ -131,9 +133,9 @@ private fun Top(titles: List<TopTitle>) {
         EmptyText(stringResource(R.string.admin_stats_top_none))
         return
     }
-    ServiceGroup {
+    HeyRowGroup {
         titles.forEachIndexed { index, title ->
-            if (index > 0) RowDivider()
+            if (index > 0) HeyRowDivider()
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

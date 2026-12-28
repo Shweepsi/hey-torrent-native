@@ -6,9 +6,12 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -19,6 +22,7 @@ import app.heywatchlist.ui.discover.DetailContent
 import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistUiState
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -27,7 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.abs
 
 /**
  * Garde-fous du design validé par le propriétaire (v0.13.9, `docs/DESIGN.md`,
@@ -81,17 +84,48 @@ class DesignGuard {
         assertTrue("parts égales", abs((watched.width - watchlist.width).value) < 1f)
     }
 
-    // La bande-annonce (et « Regarder sur Plex ») sont dans « Où regarder » (2026-12-03),
-    // pas sous les bascules : pas de bloc de quatre boutons. Toujours un libellé : un
-    // rond ▶ seul désoriente.
+    // La bande-annonce (et « Regarder sur Plex ») suivent le synopsis (2026-12-03), pas les
+    // bascules : pas de bloc de quatre boutons. Toujours un libellé : un rond ▶ seul
+    // désoriente. « Où regarder » n'annonce que des plateformes (2026-12-28).
     @Test
-    fun trailerLivesInWhereToWatch() {
+    fun trailerFollowsTheOverviewUnderNoTitle() {
         showDetail(entries = emptyList())
         rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Bande-annonce"))
-        val section = rule.onNodeWithText("Où regarder").getBoundsInRoot()
+        val overview = rule.onNodeWithText(detail.summary.overview).getBoundsInRoot()
         val trailer = rule.onNodeWithText("Bande-annonce").getBoundsInRoot()
-        assertTrue("bande-annonce sous le titre de la section", trailer.top >= section.bottom)
+        assertTrue("bande-annonce sous le synopsis", trailer.top >= overview.bottom)
         assertTrue("libellé lisible", trailer.width > 120.dp)
+        rule.onAllNodesWithText("Où regarder").assertCountEquals(0)
+    }
+
+    // Fiche raccourcie (2026-12-28) : ni votes, ni accroche, ni titre « Synopsis ».
+    @Test
+    fun detailKeepsToWhatHelpsChoosing() {
+        showDetail(entries = emptyList())
+        rule.onAllNodes(hasText("votes", substring = true)).assertCountEquals(0)
+        rule.onAllNodesWithText("Synopsis").assertCountEquals(0)
+        rule.onAllNodesWithText(detail.tagline.orEmpty()).assertCountEquals(0)
+        rule.onAllNodesWithText("Drame, crime, mystère").assertCountEquals(1)
+    }
+
+    // « Modifier » est à côté de « Saisons », pas sous les bascules, et ouvre une feuille.
+    @Test
+    fun seasonsAreEditedNextToTheirList() {
+        showDetail(entries = SampleData.watchlist.filter { it.id == detail.summary.id })
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Saison 1"))
+        val title = rule.onNodeWithText("Saisons").getBoundsInRoot()
+        val edit = rule.onNodeWithContentDescription("Modifier les saisons")
+        assertTrue("même rangée", edit.getBoundsInRoot().let { it.top < title.bottom && it.bottom > title.top })
+        edit.performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Quelles saisons vous intéressent ?").assertCountEquals(1)
+    }
+
+    @Test
+    fun seasonsAreNotEditedBeforeTheSeriesIsAdded() {
+        showDetail(entries = emptyList())
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Saison 1"))
+        rule.onAllNodesWithContentDescription("Modifier les saisons").assertCountEquals(0)
     }
 
     // Titre dans la watchlist : les bascules restent à leur place, l'état est une

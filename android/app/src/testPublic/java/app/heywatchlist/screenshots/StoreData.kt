@@ -54,9 +54,6 @@ object StoreData {
     const val ASK_PHRASE = "Un film ou une série qui fait réfléchir"
     val askResults: List<Title> = listOf(6, 4, 5, 3, 10, 1).map(::title)
 
-    val genres = listOf("Action", "Animation", "Comédie", "Drame", "Science-fiction", "Thriller")
-        .mapIndexed { i, name -> Genre(id = i + 1, name = name) }
-
     /** Fiche de The Last of Us, pas encore demandée. Sans distribution : aucune photo de personne réelle. */
     val seriesDetail: TitleDetail
         get() = TitleDetail(
