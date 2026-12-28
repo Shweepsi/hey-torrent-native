@@ -61,14 +61,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.heywatchlist.R
-import app.heywatchlist.core.Genre
 import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
 import app.heywatchlist.core.Title
 import app.heywatchlist.ui.components.ErrorPanel
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.GlassSurface
-import app.heywatchlist.ui.components.HeyChip
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
@@ -105,9 +103,9 @@ private const val HERO_ASPECT_RATIO = 16f / 10f
 private const val SKELETON_CARDS = 6
 
 /**
- * Onglet Découvrir : recherche, carrousel des tendances, genres, puis les
- * rangées du catalogue. Les données viennent du [viewModel], qui survit au
- * changement d'onglet.
+ * Onglet Découvrir : recherche, carrousel des tendances, rangées personnelles,
+ * puis celles du catalogue. Les genres sont dans la recherche. Les données
+ * viennent du [viewModel], qui survit au changement d'onglet.
  */
 @Composable
 fun DiscoverScreen(
@@ -115,7 +113,6 @@ fun DiscoverScreen(
     emptyWatchlist: Boolean,
     onOpenTitle: (Title) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenGenre: (Genre) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DiscoverContent(
@@ -123,10 +120,8 @@ fun DiscoverScreen(
         emptyWatchlist = emptyWatchlist,
         onRefresh = viewModel::refresh,
         onRetryShelf = viewModel::retry,
-        onRetryGenres = viewModel::retryGenres,
         onOpenTitle = onOpenTitle,
         onOpenSearch = onOpenSearch,
-        onOpenGenre = onOpenGenre,
     )
 }
 
@@ -135,13 +130,11 @@ internal fun DiscoverContent(
     state: DiscoverUiState,
     onRefresh: () -> Unit,
     onRetryShelf: (Shelf) -> Unit,
-    onRetryGenres: () -> Unit,
     onOpenTitle: (Title) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenGenre: (Genre) -> Unit,
     emptyWatchlist: Boolean = false,
 ) {
-    val loading = state.genres is GenresState.Loading || state.shelves.values.any { it is ShelfState.Loading }
+    val loading = state.shelves.values.any { it is ShelfState.Loading }
     val pulse = rememberSkeletonPulse(active = loading)
     val listState = rememberLazyListState()
     val haze = LocalHazeState.current
@@ -160,10 +153,8 @@ internal fun DiscoverContent(
                     listState = listState,
                     onRefresh = onRefresh,
                     onRetryShelf = onRetryShelf,
-                    onRetryGenres = onRetryGenres,
                     onOpenTitle = onOpenTitle,
                     onOpenSearch = onOpenSearch,
-                    onOpenGenre = onOpenGenre,
                     modifier = Modifier.underBars(haze),
                 )
             }
@@ -197,7 +188,6 @@ private fun DiscoverHeader(onRefresh: () -> Unit, onOpenSearch: () -> Unit) {
     Column(modifier = Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LargeTitle(
             title = stringResource(R.string.tab_discover),
-            subtitle = stringResource(R.string.discover_subtitle),
             refreshLabel = stringResource(R.string.action_refresh),
             onRefresh = onRefresh,
         )
@@ -212,10 +202,8 @@ private fun DiscoverList(
     listState: LazyListState,
     onRefresh: () -> Unit,
     onRetryShelf: (Shelf) -> Unit,
-    onRetryGenres: () -> Unit,
     onOpenTitle: (Title) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenGenre: (Genre) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Les titres déjà vus ne sont pas proposés : ils restent trouvables par la recherche.
@@ -237,7 +225,15 @@ private fun DiscoverList(
     }
     // Une rangée lue mais vide (rien de lisible, ou tout vu) disparaît au lieu d'afficher un titre sans rien dessous.
     val personal = PersonalRow.entries.filter { personalTitles.getValue(it).isNotEmpty() }
-    val shelves = DiscoverShelves.filter { (shelfStates.getValue(it) as? ShelfState.Loaded)?.titles?.isEmpty() != true }
+    // « Tendances » continue le carrousel : ses titres ne sont pas répétés dans la rangée.
+    val rows = remember(shelfStates, heroes) {
+        if (trending !is ShelfState.Loaded) {
+            shelfStates
+        } else {
+            shelfStates + (Shelf.TrendingWeek to trending.copy(titles = trending.titles - heroes.toSet()))
+        }
+    }
+    val shelves = DiscoverShelves.filter { (rows.getValue(it) as? ShelfState.Loaded)?.titles?.isEmpty() != true }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -253,7 +249,6 @@ private fun DiscoverList(
                 if (heroes.isEmpty()) HeroSkeleton() else HeroCarousel(heroes, onOpenTitle)
             }
         }
-        item(key = "genres") { GenresSection(state.genres, onOpenGenre, onRetryGenres) }
         if (state.forYouPending && PersonalRow.ForYou !in personal) {
             item(key = PersonalRow.ForYou.name) {
                 ShelfRow(heading = stringResource(R.string.shelf_for_you), state = ShelfState.Loading, onOpen = onOpenTitle, onRetry = {}, caption = ::mixedCaption)
@@ -275,7 +270,7 @@ private fun DiscoverList(
         items(shelves, key = { it.name }) { shelf ->
             ShelfRow(
                 heading = stringResource(shelfTitleRes(shelf)),
-                state = shelfStates.getValue(shelf),
+                state = rows.getValue(shelf),
                 onOpen = onOpenTitle,
                 onRetry = { onRetryShelf(shelf) },
                 caption = { title, kind -> shelfCaption(shelf, title, kind) },
@@ -411,35 +406,6 @@ private const val HERO_AUTO_SCROLL_MS = 5_000L
 private const val HERO_SCRIM_HEIGHT = 0.7f
 private const val HERO_SIDE_SHRINK = 0.06f
 private val HeroEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.06f)))
-
-@Composable
-private fun GenresSection(state: GenresState, onOpenGenre: (Genre) -> Unit, onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(text = stringResource(R.string.discover_genres), modifier = Modifier.screenPadding())
-        when (state) {
-            GenresState.Loading -> {
-                val loading = stringResource(R.string.status_loading)
-                Row(
-                    modifier = Modifier.screenPadding().semantics { contentDescription = loading },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(3) { Skeleton(modifier = Modifier.size(width = 96.dp, height = 48.dp), shape = CircleShape) }
-                }
-            }
-
-            is GenresState.Loaded -> LazyRow(
-                contentPadding = PaddingValues(horizontal = ScreenPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.genres, key = { it.id }) { genre ->
-                    HeyChip(text = genre.name, onClick = { onOpenGenre(genre) })
-                }
-            }
-
-            is GenresState.Failed -> ErrorPanel(state.failure, onRetry, Modifier.screenPadding())
-        }
-    }
-}
 
 /** Une rangée de titres. [caption] : légende d'un titre, à partir de son type en toutes lettres. */
 @Composable

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import app.heywatchlist.core.TitleDetail
@@ -26,7 +28,6 @@ import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.discover.DiscoverContent
 import app.heywatchlist.ui.discover.DiscoverShelves
 import app.heywatchlist.ui.discover.DiscoverUiState
-import app.heywatchlist.ui.discover.GenresState
 import app.heywatchlist.ui.discover.PersonalRow
 import app.heywatchlist.ui.discover.ShelfState
 import app.heywatchlist.ui.theme.HeyTheme
@@ -124,8 +125,9 @@ class FreeAccountGuard {
         rule.onAllNodesWithText("Vu").assertCountEquals(1)
     }
 
+    // Aucune demande : une seule liste à voir, « Vu » sur chaque titre, et les vus derrière « Vus ».
     @Test
-    fun watchedTitlesHaveTheirOwnSection() {
+    fun everyTitleToWatchCanBeMarkedAndTheWatchedOnesHaveTheirTab() {
         val entries = SampleData.freeWatchlist
         val seen = entries.last().copy(watchedAt = 1_790_000_000L)
         show {
@@ -135,10 +137,16 @@ class FreeAccountGuard {
                 onOpenTitle = {},
             )
         }
-        // Un bouton « Vu » sur chaque titre à voir, aucun sur un titre déjà vu.
-        rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entries.first().title}\u00A0» comme vu")).assertCountEquals(1)
+        entries.dropLast(1).forEach { entry ->
+            scrollTo(entry.title)
+            rule.onAllNodes(hasContentDescription("Marquer «\u00A0${entry.title}\u00A0» comme vu")).assertCountEquals(1)
+        }
+        rule.onAllNodesWithText("Prêts à regarder").assertCountEquals(0)
+        rule.onAllNodesWithText("En attente").assertCountEquals(0)
+        scrollTo("Vus")
+        rule.onNodeWithText("Vus").performClick()
+        rule.waitForIdle()
         scrollTo(seen.title)
-        rule.onAllNodesWithText("Déjà vus").assertCountEquals(1)
         rule.onAllNodes(hasContentDescription("Marquer «\u00A0${seen.title}\u00A0» comme vu")).assertCountEquals(0)
     }
 
@@ -176,7 +184,6 @@ class FreeAccountGuard {
         val state = DiscoverUiState(
             shelves = DiscoverShelves.mapIndexed { i, shelf -> shelf to ShelfState.Loaded(SampleData.titles(8, offset = i), stale = false) }
                 .toMap(),
-            genres = GenresState.Loaded(SampleData.genres),
             forYouPending = false,
         )
         show {
@@ -185,10 +192,8 @@ class FreeAccountGuard {
                 emptyWatchlist = true,
                 onRefresh = {},
                 onRetryShelf = {},
-                onRetryGenres = {},
                 onOpenTitle = {},
                 onOpenSearch = {},
-                onOpenGenre = {},
             )
         }
         assertNoPlex()
@@ -200,7 +205,6 @@ class FreeAccountGuard {
     fun discoverWithSuggestionsHasNoStartCard() {
         val state = DiscoverUiState(
             shelves = DiscoverShelves.associateWith { ShelfState.Loaded(SampleData.titles(8), stale = false) },
-            genres = GenresState.Loaded(SampleData.genres),
             personal = mapOf(PersonalRow.ForYou to SampleData.titles(8, offset = 5)),
             forYouPending = false,
         )
@@ -210,10 +214,8 @@ class FreeAccountGuard {
                 emptyWatchlist = true,
                 onRefresh = {},
                 onRetryShelf = {},
-                onRetryGenres = {},
                 onOpenTitle = {},
                 onOpenSearch = {},
-                onOpenGenre = {},
             )
         }
         scrollTo("Pour vous")

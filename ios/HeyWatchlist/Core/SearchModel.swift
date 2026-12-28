@@ -15,11 +15,15 @@ final class SearchModel {
     /// Les résultats affichés viennent de l'IA (et non de la recherche par titre).
     private(set) var asked = false
 
+    /// Genres de films, proposés tant que le champ est vide.
+    private(set) var genres: Loadable<[TitleGenre]> = .loading
+
     private var text = ""
     private let client: any CatalogClient
     private let debounce: Duration
     /// Terme (sans espaces autour) que la liste montre ou charge.
     @ObservationIgnored private var term = ""
+    @ObservationIgnored private var started = false
     /// Attente du délai puis chargement de la première page (utile aux tests).
     @ObservationIgnored private(set) var pending: Task<Void, Never>?
 
@@ -27,6 +31,31 @@ final class SearchModel {
     init(client: any CatalogClient, debounce: Duration = .milliseconds(350)) {
         self.client = client
         self.debounce = debounce
+    }
+
+    /// Première ouverture de l'onglet : lit les genres. La copie gardée sur
+    /// l'appareil s'affiche d'abord et reste, comme dans Découvrir.
+    func start() async {
+        guard !started else { return }
+        started = true
+        await finishingEvenIfCancelled {
+            if let kept = await self.client.keptGenres(of: .movie) { self.genres = .loaded(kept) }
+            await self.loadGenres()
+        }
+    }
+
+    func retryGenres() async {
+        genres = .loading
+        await finishingEvenIfCancelled { await self.loadGenres() }
+    }
+
+    private func loadGenres() async {
+        do {
+            let read = try await client.genres(of: .movie)
+            if genres.value == nil { genres = .loaded(read) }
+        } catch {
+            if genres.value == nil { genres = .failed(CatalogFailure(error)) }
+        }
     }
 
     /// Texte du champ de recherche.
@@ -57,6 +86,12 @@ final class SearchModel {
             guard !Task.isCancelled else { return }
             await self.pager.begin(keepingItems: true) { page in try await client.search(newTerm, page: page) }
         }
+    }
+
+    /// Une des envies proposées : elle remplit le champ et part aussitôt chez Claude.
+    func ask(_ idea: String) {
+        text = idea
+        askAssistant()
     }
 
     /// Recherche avec l'IA : la phrase saisie part chez Claude, qui propose des

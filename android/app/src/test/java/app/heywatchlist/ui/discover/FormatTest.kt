@@ -13,13 +13,9 @@ class FormatTest {
     }
 
     @Test
-    fun countGroupsThousands() {
-        val text = formatCount(12_345)
-
-        // Le séparateur français est une espace insécable (fine ou non, selon le JDK).
-        assertEquals("12345", text.filter { it.isDigit() })
-        assertEquals(6, text.length)
-        assertEquals("999", formatCount(999))
+    fun genresReadAsOneSentence() {
+        assertEquals("Drame, science-fiction & fantastique", genresLine(listOf("Drame", "Science-Fiction & Fantastique")))
+        assertEquals("Comédie", genresLine(listOf("Comédie")))
     }
 
     @Test

@@ -13,8 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -39,6 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -86,7 +87,6 @@ import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
-import app.heywatchlist.ui.components.HeyTag
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.LocalSkeletonPulse
@@ -101,6 +101,7 @@ import app.heywatchlist.ui.components.rememberPress
 import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.DetailStatePill
+import app.heywatchlist.ui.watchlist.SeasonSheet
 import app.heywatchlist.ui.watchlist.WatchlistPanel
 import app.heywatchlist.ui.watchlist.WatchlistUiState
 import app.heywatchlist.ui.watchlist.WatchlistViewModel
@@ -186,6 +187,7 @@ internal fun DetailContent(
             val density = LocalDensity.current
             val revealStart = with(density) { (BackdropHeight - TopBarHeight * 2).toPx() }
             val revealLength = with(density) { TopBarHeight.toPx() }
+            var picking by rememberSaveable(state.preview.key) { mutableStateOf(false) }
             Box(modifier = Modifier.fillMaxSize().background(HeyTheme.colors.background)) {
                 AmbientArtwork(
                     url = state.posterUrl() ?: state.backdropUrl(),
@@ -202,6 +204,7 @@ internal fun DetailContent(
                     onRetrySeason = onRetrySeason,
                     onAddToWatchlist = onAddToWatchlist,
                     onRemoveFromWatchlist = onRemoveFromWatchlist,
+                    onChooseSeasons = { picking = true },
                     onSetWatched = onSetWatched,
                     onMarkSeasonsSeen = onMarkSeasonsSeen,
                 )
@@ -230,8 +233,26 @@ internal fun DetailContent(
                     },
                 )
             }
+            val seasons = state.seasonChoices().orEmpty()
+            if (picking && seasons.isNotEmpty()) {
+                val key = watchlistKey(state.preview.kind, state.preview.id)
+                SeasonSheet(
+                    seasons = seasons,
+                    initial = watchlist.entryFor(state.preview.kind, state.preview.id)?.seasons,
+                    busy = key in watchlist.busy,
+                    onSubmit = onAddToWatchlist,
+                    onDismiss = { picking = false },
+                )
+            }
         }
     }
+}
+
+/** Saisons à choisir : `null` pendant le chargement ; en échec, aucune (la série se demande entière). */
+private fun DetailUiState.seasonChoices(): List<SeasonSummary>? = when (this) {
+    is DetailUiState.Loaded -> detail.seasons.distinctBy { it.number }
+    is DetailUiState.Failed -> emptyList()
+    is DetailUiState.Loading -> null
 }
 
 /**
@@ -277,9 +298,12 @@ private fun DetailList(
     onRetrySeason: (Int) -> Unit,
     onAddToWatchlist: (seasons: List<Int>?) -> Unit,
     onRemoveFromWatchlist: () -> Unit,
+    onChooseSeasons: () -> Unit,
     onSetWatched: (watched: Boolean) -> Unit,
     onMarkSeasonsSeen: () -> Unit,
 ) {
+    val entry = watchlist.entryFor(state.preview.kind, state.preview.id)
+    val busy = watchlistKey(state.preview.kind, state.preview.id) in watchlist.busy
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         state = listState,
@@ -293,25 +317,20 @@ private fun DetailList(
                 posterUrl = state.posterUrl(),
                 backdropUrl = state.backdropUrl(),
                 loading = state is DetailUiState.Loading,
-                entry = watchlist.entryFor(state.preview.kind, state.preview.id),
+                entry = entry,
                 // Lu au dessin seulement : le défilement ne recompose pas l'en-tête.
                 scrollOffset = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
             )
         }
         item(key = "watchlist") {
-            val title = state.preview
             WatchlistPanel(
-                title = title,
-                entry = watchlist.entryFor(title.kind, title.id),
-                // En échec, la série se demande entière ; pendant le chargement, le choix attend.
-                seasons = when (state) {
-                    is DetailUiState.Loaded -> state.detail.seasons
-                    is DetailUiState.Failed -> emptyList()
-                    is DetailUiState.Loading -> null
-                },
-                busy = watchlistKey(title.kind, title.id) in watchlist.busy,
+                title = state.preview,
+                entry = entry,
+                seasons = state.seasonChoices(),
+                busy = busy,
                 onAdd = onAddToWatchlist,
                 onRemove = onRemoveFromWatchlist,
+                onChooseSeasons = onChooseSeasons,
                 modifier = Modifier.screenPadding().padding(top = SectionGap),
                 onSetWatched = onSetWatched,
                 onMarkSeasonsSeen = onMarkSeasonsSeen,
@@ -323,7 +342,14 @@ private fun DetailList(
                 ErrorPanel(state.failure, onRetry, Modifier.screenPadding().padding(top = SectionGap))
             }
 
-            is DetailUiState.Loaded -> loadedSections(state, onOpenTitle, onToggleSeason, onRetrySeason)
+            is DetailUiState.Loaded -> loadedSections(
+                state = state,
+                onOpenTitle = onOpenTitle,
+                onToggleSeason = onToggleSeason,
+                onRetrySeason = onRetrySeason,
+                // Série à voir : ses saisons se changent à côté de leur liste.
+                onEditSeasons = { if (!busy) onChooseSeasons() }.takeIf { entry != null && !entry.watched },
+            )
         }
     }
 }
@@ -333,6 +359,7 @@ private fun LazyListScope.loadedSections(
     onOpenTitle: (Title) -> Unit,
     onToggleSeason: (Int) -> Unit,
     onRetrySeason: (Int) -> Unit,
+    onEditSeasons: (() -> Unit)?,
 ) {
     val detail = state.detail
     if (detail.stale) {
@@ -349,12 +376,7 @@ private fun LazyListScope.loadedSections(
 
     val seasons = detail.seasons.distinctBy { it.number }
     if (detail.summary.kind == MediaKind.Tv && seasons.isNotEmpty()) {
-        item(key = "seasons-title") {
-            SectionTitle(
-                text = stringResource(R.string.detail_seasons_title),
-                modifier = Modifier.screenPadding().padding(top = SectionGap, bottom = 4.dp),
-            )
-        }
+        item(key = "seasons-title") { SeasonsTitle(onEditSeasons) }
         seasons.forEach { season -> seasonItems(season, state, onToggleSeason, onRetrySeason) }
     }
 
@@ -370,6 +392,33 @@ private fun LazyListScope.loadedSections(
         item(key = "similar") {
             TitlesSection(R.string.detail_similar, detail.similar, onOpenTitle, Modifier.padding(top = SectionGap))
         }
+    }
+}
+
+/** « Saisons », et « Modifier » à droite quand la série est dans la watchlist ([onEdit]). */
+@Composable
+private fun SeasonsTitle(onEdit: (() -> Unit)?) {
+    if (onEdit == null) {
+        SectionTitle(
+            text = stringResource(R.string.detail_seasons_title),
+            modifier = Modifier.screenPadding().padding(top = SectionGap, bottom = 4.dp),
+        )
+        return
+    }
+    val label = stringResource(R.string.watchlist_edit_seasons)
+    // Le bouton, plus haut que le titre, prend sur l'écart entre sections.
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = ScreenPadding, top = SectionGap / 2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionTitle(text = stringResource(R.string.detail_seasons_title), modifier = Modifier.weight(1f))
+        HeyButton(
+            text = stringResource(R.string.watchlist_edit),
+            kind = HeyButtonKind.Link,
+            compact = true,
+            modifier = Modifier.semantics { contentDescription = label },
+            onClick = onEdit,
+        )
     }
 }
 
@@ -423,10 +472,9 @@ private fun LazyListScope.seasonItems(
 
 /**
  * Fond du titre, qui défile moins vite que la page (parallaxe) et s'efface vers
- * le bas dans le fond de la fiche, avec l'affiche, le nom, l'année, la durée et
- * la note posés sur un dégradé sombre ; les genres en dessous.
+ * le bas dans le fond de la fiche, avec l'affiche, le nom, l'année, la durée
+ * (film) ou les saisons (série), les genres et la note.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeader(
     title: Title,
@@ -443,7 +491,7 @@ private fun DetailHeader(
         title.year?.let { add(it.toString()) }
         detail?.seasonsCount?.takeIf { it > 0 && title.kind == MediaKind.Tv }
             ?.let { add(pluralString(R.plurals.detail_seasons, it, it)) }
-        detail?.runtimeMinutes?.takeIf { it > 0 }?.let { add(runtimeLabel(it)) }
+        detail?.runtimeMinutes?.takeIf { it > 0 && title.kind == MediaKind.Movie }?.let { add(runtimeLabel(it)) }
     }.joinToString(META_SEPARATOR)
     Column {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -504,54 +552,33 @@ private fun DetailHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                     HeyText(text = meta, style = HeyTheme.typography.caption, color = colors.onBackgroundMuted)
-                    RatingBadge(rating = title.rating, voteCount = title.voteCount)
-                    if (title.voteCount > 0) {
+                    if (loading) {
+                        GenresSkeleton()
+                    } else if (detail != null && detail.genres.isNotEmpty()) {
                         HeyText(
-                            text = pluralString(R.plurals.detail_votes, title.voteCount, formatCount(title.voteCount)),
+                            text = genresLine(detail.genres.map { it.name }),
                             style = HeyTheme.typography.caption,
                             color = colors.onBackgroundMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    RatingBadge(rating = title.rating, voteCount = title.voteCount, outOfTen = false)
                     DetailStatePill(entry = entry, onPlex = title.onPlex)
                 }
             }
         }
-        if (loading) {
-            GenresSkeleton()
-        } else if (detail != null && detail.genres.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.screenPadding().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                detail.genres.forEach { HeyTag(text = it.name) }
-            }
-        }
     }
 }
 
-/** Place des genres pendant le chargement, à la hauteur d'une rangée d'étiquettes : rien ne descend ensuite. */
+/** Place des genres pendant le chargement, à la hauteur d'une ligne : rien ne bouge ensuite. */
 @Composable
 private fun GenresSkeleton() {
-    Row(
-        modifier = Modifier.screenPadding().padding(top = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        GenreTagWidths.forEach { width ->
-            Box(modifier = Modifier.width(width)) {
-                Skeleton(modifier = Modifier.matchParentSize(), shape = CircleShape)
-                // Texte invisible : la hauteur suit celle d'une vraie étiquette.
-                HeyText(
-                    text = " ",
-                    style = HeyTheme.typography.caption,
-                    modifier = Modifier.padding(vertical = 6.dp).alpha(0f),
-                )
-            }
-        }
+    val line = with(LocalDensity.current) { HeyTheme.typography.caption.lineHeight.toDp() }
+    Box(modifier = Modifier.height(line), contentAlignment = Alignment.CenterStart) {
+        Skeleton(modifier = Modifier.width(120.dp).height(12.dp), shape = HeyTheme.shapes.button)
     }
 }
-
-private val GenreTagWidths = listOf(72.dp, 96.dp, 64.dp)
 
 /** Images de la fiche : celles de la liste d'où l'on vient, sinon celles de la fiche. */
 private fun DetailUiState.posterUrl(): String? = artwork.posterUrl ?: preview.posterUrl
@@ -624,10 +651,6 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
     val colors = HeyTheme.colors
     val overview = detail.summary.overview
     Column(modifier = modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        detail.tagline?.takeIf { it.isNotBlank() }?.let {
-            HeyText(text = it, style = HeyTheme.typography.label, color = colors.onBackgroundMuted)
-        }
-        SectionTitle(text = stringResource(R.string.detail_overview))
         if (overview.isBlank()) {
             HeyText(text = stringResource(R.string.detail_overview_empty), color = colors.onBackgroundMuted)
         } else {
@@ -645,15 +668,17 @@ private fun OverviewSection(detail: TitleDetail, modifier: Modifier = Modifier) 
 }
 
 /**
- * « Où regarder » : « Regarder sur Plex » et la bande-annonce l'un sous l'autre,
- * en pleine largeur, puis, pour un compte libre,
- * les plateformes en France : abonnement, gratuit, location ou achat. Simple
- * affichage, les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
+ * « Regarder sur Plex » et la bande-annonce l'un sous l'autre, en pleine
+ * largeur. Pour un compte libre, sous le titre « Où regarder », les plateformes
+ * en France suivent : abonnement, gratuit, location ou achat. Simple affichage,
+ * les logos ne s'ouvrent pas. TMDB impose la mention de JustWatch.
  */
 @Composable
 private fun WatchSection(watch: WatchOptions?, trailer: Video?, plexLink: PlexLinks?, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle(text = stringResource(R.string.detail_watch_title), modifier = Modifier.screenPadding())
+        if (watch != null) {
+            SectionTitle(text = stringResource(R.string.detail_watch_title), modifier = Modifier.screenPadding())
+        }
         // L'un sous l'autre, en pleine largeur : côte à côte, « Regarder sur Plex » était coupé.
         if (trailer != null || plexLink != null) {
             Column(modifier = Modifier.screenPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -871,10 +896,10 @@ private fun DetailSkeleton() {
         modifier = Modifier.screenPadding().padding(top = SectionGap).semantics { contentDescription = loading },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Skeleton(modifier = Modifier.fillMaxWidth().height(48.dp), shape = HeyTheme.shapes.button)
         Skeleton(modifier = Modifier.fillMaxWidth().height(16.dp), shape = HeyTheme.shapes.button)
         Skeleton(modifier = Modifier.fillMaxWidth().height(16.dp), shape = HeyTheme.shapes.button)
         Skeleton(modifier = Modifier.fillMaxWidth(0.6f).height(16.dp), shape = HeyTheme.shapes.button)
+        Skeleton(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp), shape = HeyTheme.shapes.pill)
     }
 }
 

@@ -824,6 +824,23 @@ dans Réglages.
   coût de Claude. Le Worker envoie encore les autres chiffres : les APK déjà
   installés les lisent.
 
+## Décidé le 2026-12-28 : interface utilisateur simplifiée
+
+Demande du propriétaire (« Peut-on simplifier l'interface utilisateur ? »),
+quatre choix sur maquettes, pour Android et iPhone. Le détail visuel est dans
+`docs/DESIGN.md` (v0.39.0).
+
+- **Découvrir et Recherche** : les genres passent dans la recherche, avec trois
+  envies à demander à l'IA. « Tendances » ne répète pas le carrousel.
+- **Watchlist** : « À voir » et « Vus » séparés, car l'historique Plex remplit
+  les vus. En mode Plex, ce qui se regarde déjà passe avant ce qui attend. Un
+  titre en attente ne se marque « Vu » que depuis sa fiche, après confirmation.
+  Un titre refusé reste dans « En attente ».
+- **Fiche** : retiré ce qui n'aide pas à choisir (accroche, nombre de votes,
+  nombre d'épisodes, titre « Synopsis »).
+- **Réglages** : lignes groupées ; notifications en une ligne, qui pose la
+  question du système ou ouvre ses réglages.
+
 ## Par défaut, à confirmer par le propriétaire
 
 2. « Sur Plex » pour les invités : **tranché le 2026-11-29**, voir « Décidé le

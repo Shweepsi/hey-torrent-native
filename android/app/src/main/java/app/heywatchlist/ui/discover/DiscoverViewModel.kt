@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.heywatchlist.core.CatalogGateway
 import app.heywatchlist.core.CatalogResult
 import app.heywatchlist.core.ForYou
-import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.Shelf
 import app.heywatchlist.core.attempt
 import kotlinx.coroutines.Job
@@ -20,11 +19,11 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
- * Écran Découvrir : une page de chaque liste du catalogue et les genres de
- * films. Chaque rangée charge à part : l'échec de l'une n'empêche pas les
- * autres. Les rangées personnelles (« Pour vous », « Arrivé récemment sur
- * Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Il vit autant que l'activité, donc les données survivent au
- * changement d'onglet et à la rotation.
+ * Écran Découvrir : une page de chaque liste du catalogue. Chaque rangée charge
+ * à part : l'échec de l'une n'empêche pas les autres. Les rangées personnelles
+ * (« Pour vous », « Arrivé récemment sur Plex ») sont un plus : vides ou en
+ * échec, elles ne s'affichent pas. Il vit autant que l'activité, donc les
+ * données survivent au changement d'onglet et à la rotation.
  *
  * À l'ouverture, ce que l'appareil a gardé de la dernière fois s'affiche tout
  * de suite et reste à l'écran : la lecture du serveur, faite quand même, ne
@@ -37,12 +36,10 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
 
     private val shelfJobs = mutableMapOf<Shelf, Job>()
     private val personalJobs = mutableMapOf<PersonalRow, Job>()
-    private var genresJob: Job? = null
 
     init {
         PersonalRow.entries.forEach { loadPersonal(it) }
         DiscoverShelves.forEach { loadShelf(it) }
-        loadGenres()
     }
 
     /** Relance une rangée en échec. */
@@ -50,14 +47,9 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
         if (_uiState.value.shelf(shelf) is ShelfState.Failed) loadShelf(shelf)
     }
 
-    fun retryGenres() {
-        if (_uiState.value.genres is GenresState.Failed) loadGenres()
-    }
-
     /** Relance tout ce qui avait échoué (retour sur l'écran après une reconnexion, par exemple). */
     fun reloadFailed() {
         DiscoverShelves.forEach { retry(it) }
-        retryGenres()
     }
 
     /**
@@ -67,7 +59,7 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
     fun refresh() {
         if (_uiState.value.refreshing) return
         _uiState.update { it.copy(refreshing = true) }
-        val jobs = PersonalRow.entries.map { loadPersonal(it) } + DiscoverShelves.map { loadShelf(it) } + loadGenres()
+        val jobs = PersonalRow.entries.map { loadPersonal(it) } + DiscoverShelves.map { loadShelf(it) }
         viewModelScope.launch {
             jobs.joinAll()
             _uiState.update { it.copy(refreshing = false) }
@@ -141,26 +133,6 @@ class DiscoverViewModel(private val catalog: CatalogGateway) : ViewModel() {
 
     private fun setShelf(shelf: Shelf, state: ShelfState) {
         _uiState.update { it.copy(shelves = it.shelves + (shelf to state)) }
-    }
-
-    private fun loadGenres(): Job {
-        genresJob?.cancel()
-        if (_uiState.value.genres !is GenresState.Loaded) _uiState.update { it.copy(genres = GenresState.Loading) }
-        val job = viewModelScope.launch {
-            val kept = if (_uiState.value.genres is GenresState.Loaded || _uiState.value.refreshing) null else catalog.cachedGenres(MediaKind.Movie)
-            kept?.let { _uiState.update { state -> state.copy(genres = GenresState.Loaded(it.distinctBy { genre -> genre.id })) } }
-            val result = attempt { catalog.genres(MediaKind.Movie) }
-            // Copie de l'appareil affichée : elle reste, la lecture sert à la prochaine ouverture.
-            if (kept != null) return@launch
-            val next = when (result) {
-                is CatalogResult.Success -> GenresState.Loaded(result.value.distinctBy { it.id })
-                is CatalogResult.Failure ->
-                    _uiState.value.genres.takeIf { it is GenresState.Loaded } ?: GenresState.Failed(result.failure)
-            }
-            _uiState.update { it.copy(genres = next) }
-        }
-        genresJob = job
-        return job
     }
 
     companion object {

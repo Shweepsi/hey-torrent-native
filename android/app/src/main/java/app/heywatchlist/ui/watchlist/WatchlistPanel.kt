@@ -1,16 +1,5 @@
 package app.heywatchlist.ui.watchlist
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
@@ -50,19 +39,18 @@ import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeySheet
 import app.heywatchlist.ui.components.HeyText
-import app.heywatchlist.ui.components.rememberAnimationsEnabled
 import app.heywatchlist.ui.theme.HeyTheme
 
 /**
  * Zone d'actions de la fiche : deux bascules côte à côte, « Vu » à gauche et
  * « Watchlist » à droite (comme `WatchlistSection` d'iOS). L'état de la
  * demande se lit dans la pastille sous le titre ([DetailStatePill]) ; la
- * bande-annonce et « Regarder sur Plex » sont dans « Où regarder ».
+ * bande-annonce et « Regarder sur Plex » suivent le synopsis.
  *
  * Trois états, une bascule allumée au plus : rien, à voir (« Watchlist ») ou
  * vu (« Vu »). « Watchlist » ajoute (en mode Plex : demande ; une série ouvre
- * le choix des saisons, animé), remet à voir un titre vu, et, allumée, propose
- * de retirer après confirmation. « Vu » range le titre dans les « Déjà vus »
+ * le choix des saisons par [onChooseSeasons]), remet à voir un titre vu, et, allumée, propose
+ * de retirer après confirmation. « Vu » range le titre dans les « Vus »
  * (une demande qui attend, après confirmation, car elle est retirée) ; allumé,
  * il retire la marque, sans question. Un appui pendant un envoi ([busy]) est
  * ignoré : les bascules ne grisent pas, elles ne clignotent donc pas.
@@ -78,86 +66,52 @@ fun WatchlistPanel(
     busy: Boolean,
     onAdd: (seasons: List<Int>?) -> Unit,
     onRemove: () -> Unit,
+    onChooseSeasons: () -> Unit,
     modifier: Modifier = Modifier,
     onSetWatched: (watched: Boolean) -> Unit = {},
     onMarkSeasonsSeen: () -> Unit = {},
 ) {
     WatchlistHaptics(inList = entry != null)
-    var picking by rememberSaveable(title.key) { mutableStateOf(false) }
     var confirming by rememberSaveable(title.key) { mutableStateOf<Confirm?>(null) }
     val isSeries = title.kind == MediaKind.Tv
     val watched = entry?.watched == true
     // À voir : dans la watchlist et pas encore vu.
     val inList = entry != null && !watched
     val choices = seasons.orEmpty().distinctBy { it.number }
-    val showPicker = picking && isSeries && choices.isNotEmpty()
-    val animations = rememberAnimationsEnabled()
-    // Le choix des saisons s'ouvre (et se referme) en glissant : fondu et hauteur animée.
-    AnimatedContent(
-        targetState = showPicker,
-        modifier = modifier.fillMaxWidth(),
-        transitionSpec = { panelTransition(animations) },
-        label = "watchlist-panel",
-    ) { picker ->
-        if (picker) {
-            SeasonPicker(
-                seasons = choices,
-                initial = entry?.seasons,
-                busy = busy,
-                onSubmit = { chosen ->
-                    picking = false
-                    onAdd(chosen)
-                },
-                onCancel = { picking = false },
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WatchedToggle(
-                        watched = watched,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            when {
-                                busy -> Unit
-                                // Le titre n'était plus « à voir » : il quitte la watchlist.
-                                watched -> onRemove()
-                                // Des saisons à voir, la suite attendue : elle reste demandée.
-                                entry?.hasSeasonsToSee == true -> onMarkSeasonsSeen()
-                                entry?.requestPending == true -> confirming = Confirm.WatchPending
-                                else -> onSetWatched(true)
-                            }
-                        },
-                    )
-                    WatchlistToggle(
-                        inList = inList,
-                        enabled = !(entry == null && isSeries && seasons == null),
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            when {
-                                busy -> Unit
-                                inList -> confirming = Confirm.Remove
-                                // Vu, mais d'autres saisons existent : on choisit la suite.
-                                watched && entry.lacksSeasonOf(choices) -> picking = true
-                                // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
-                                watched -> onSetWatched(false)
-                                // Une série sans saison connue s'ajoute sans choix : le serveur prend toutes ses saisons.
-                                isSeries && choices.isNotEmpty() -> picking = true
-                                else -> onAdd(null)
-                            }
-                        },
-                    )
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WatchedToggle(
+            watched = watched,
+            modifier = Modifier.weight(1f),
+            onClick = {
+                when {
+                    busy -> Unit
+                    // Le titre n'était plus « à voir » : il quitte la watchlist.
+                    watched -> onRemove()
+                    // Des saisons à voir, la suite attendue : elle reste demandée.
+                    entry?.hasSeasonsToSee == true -> onMarkSeasonsSeen()
+                    entry?.requestPending == true -> confirming = Confirm.WatchPending
+                    else -> onSetWatched(true)
                 }
-                if (inList && isSeries) {
-                    // « Modifier les saisons » garde sa place pendant le chargement ; il agit une fois les saisons lues.
-                    HeyButton(
-                        text = stringResource(R.string.watchlist_edit_seasons),
-                        kind = HeyButtonKind.Link,
-                        enabled = choices.isNotEmpty(),
-                        onClick = { if (!busy) picking = true },
-                    )
+            },
+        )
+        WatchlistToggle(
+            inList = inList,
+            enabled = !(entry == null && isSeries && seasons == null),
+            modifier = Modifier.weight(1f),
+            onClick = {
+                when {
+                    busy -> Unit
+                    inList -> confirming = Confirm.Remove
+                    // Vu, mais d'autres saisons existent : on choisit la suite.
+                    watched && entry.lacksSeasonOf(choices) -> onChooseSeasons()
+                    // Vu, puis à revoir : remis à voir (en mode Plex, la demande revient).
+                    watched -> onSetWatched(false)
+                    // Une série sans saison connue s'ajoute sans choix : le serveur prend toutes ses saisons.
+                    isSeries && choices.isNotEmpty() -> onChooseSeasons()
+                    else -> onAdd(null)
                 }
-            }
-        }
+            },
+        )
     }
     confirming?.let { asked ->
         ConfirmSheet(
@@ -204,7 +158,7 @@ private fun WatchlistToggle(inList: Boolean, enabled: Boolean, modifier: Modifie
 }
 
 /** Ce qui se confirme avant de perdre quelque chose. */
-internal enum class Confirm {
+private enum class Confirm {
     /** Éteindre « Watchlist » : retire le titre (et sa demande, en mode Plex). */
     Remove,
 
@@ -218,7 +172,7 @@ internal enum class Confirm {
  * titre porte une demande (mode Plex).
  */
 @Composable
-internal fun ConfirmSheet(
+private fun ConfirmSheet(
     confirm: Confirm,
     hasRequest: Boolean,
     onConfirm: () -> Unit,
@@ -263,88 +217,61 @@ internal fun ConfirmSheet(
     }
 }
 
-/** Fondu enchaîné court et hauteur animée ; rien sans les animations du système. */
-private fun panelTransition(animations: Boolean): ContentTransform {
-    if (!animations) return EnterTransition.None togetherWith ExitTransition.None
-    return ContentTransform(
-        targetContentEnter = fadeIn(tween(PANEL_FADE_IN_MILLIS, delayMillis = PANEL_FADE_OUT_MILLIS)) +
-            expandVertically(tween(PANEL_SIZE_MILLIS)),
-        initialContentExit = fadeOut(tween(PANEL_FADE_OUT_MILLIS)),
-        sizeTransform = SizeTransform(clip = false) { _, _ -> tween(PANEL_SIZE_MILLIS, easing = FastOutSlowInEasing) },
-    )
-}
-
-private const val PANEL_FADE_OUT_MILLIS = 90
-private const val PANEL_FADE_IN_MILLIS = 210
-private const val PANEL_SIZE_MILLIS = 300
-
 /**
- * Choix des saisons : une case par saison, et « Tout cocher » / « Tout
- * décocher » en tête. Seules les saisons cochées comptent : une nouvelle
- * saison ne s'ajoute jamais seule. [initial] : saisons déjà choisies (`null` :
- * première demande, ou ancienne « série entière » pas encore figée, tout
- * coché).
+ * Choix des saisons, en feuille du bas : une case par saison, et « Tout
+ * cocher » / « Tout décocher » en tête. Seules les saisons cochées comptent :
+ * une nouvelle saison ne s'ajoute jamais seule. [initial] : saisons déjà
+ * choisies (`null` : première demande, ou ancienne « série entière » pas
+ * encore figée, tout coché).
  */
 @Composable
-private fun SeasonPicker(
+internal fun SeasonSheet(
     seasons: List<SeasonSummary>,
     initial: List<Int>?,
     busy: Boolean,
     onSubmit: (List<Int>) -> Unit,
-    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    val colors = HeyTheme.colors
-    val shape = HeyTheme.shapes.card
     val numbers = seasons.map { it.number }
     var chosen by rememberSaveable { mutableStateOf(initialSeasons(initial, numbers).toList()) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.glassFill)
-            .border(1.dp, colors.glassBorder, shape)
-            .padding(vertical = 8.dp),
-    ) {
-        HeyText(
-            text = stringResource(R.string.watchlist_choose_seasons),
-            style = HeyTheme.typography.title,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    HeySheet(title = stringResource(R.string.watchlist_choose_seasons), onDismiss = onDismiss) { sheet ->
+        Column {
+            HeyButton(
+                text = stringResource(
+                    if (allChosen(chosen.toSet(), numbers)) R.string.watchlist_select_none else R.string.watchlist_select_all,
+                ),
+                kind = HeyButtonKind.Link,
+                compact = true,
+                // Le texte du lien s'aligne sur les cases.
+                modifier = Modifier.offset(x = (-16).dp),
+                onClick = { chosen = toggleAll(chosen.toSet(), numbers).toList() },
+            )
+            seasons.forEach { season ->
+                val label = season.name.ifBlank { stringResource(R.string.detail_season_default, season.number) }
+                ChoiceRow(
+                    label = label,
+                    checked = season.number in chosen,
+                    onToggle = {
+                        chosen = if (season.number in chosen) chosen - season.number else chosen + season.number
+                    },
+                )
+            }
+        }
+        HeyButton(
+            text = stringResource(R.string.watchlist_seasons_submit),
+            enabled = !busy && chosen.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                onSubmit(chosen.sorted())
+                sheet.close()
+            },
         )
         HeyButton(
-            text = stringResource(
-                if (allChosen(chosen.toSet(), numbers)) R.string.watchlist_select_none else R.string.watchlist_select_all,
-            ),
+            text = stringResource(R.string.watchlist_seasons_cancel),
             kind = HeyButtonKind.Link,
-            modifier = Modifier.padding(horizontal = 4.dp),
-            onClick = { chosen = toggleAll(chosen.toSet(), numbers).toList() },
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { sheet.close() },
         )
-        seasons.forEach { season ->
-            val label = season.name.ifBlank { stringResource(R.string.detail_season_default, season.number) }
-            ChoiceRow(
-                label = label,
-                checked = season.number in chosen,
-                onToggle = {
-                    chosen = if (season.number in chosen) chosen - season.number else chosen + season.number
-                },
-            )
-        }
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HeyButton(
-                text = stringResource(R.string.watchlist_seasons_submit),
-                enabled = !busy && chosen.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onSubmit(chosen.sorted()) },
-            )
-            HeyButton(
-                text = stringResource(R.string.watchlist_seasons_cancel),
-                kind = HeyButtonKind.Secondary,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onCancel,
-            )
-        }
     }
 }
 
@@ -356,8 +283,7 @@ private fun ChoiceRow(label: String, checked: Boolean, onToggle: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 16.dp),
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

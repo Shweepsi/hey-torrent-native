@@ -38,6 +38,10 @@ extension WatchlistEntry {
     /// pour elles, la demande reste.
     var hasSeasonsToSee: Bool { requestPending && !pending && seasonStates?.toSee.isEmpty == false }
 
+    /// Se regarde dès maintenant : sur Plex, au moins en partie, ou sans demande
+    /// (compte libre). Le reste attend.
+    var readyToWatch: Bool { !pending && (state == nil || state == .available || hasSeasonsToSee) }
+
     /// La fiche a une saison que cette série n'a pas dans la watchlist.
     func lacksSeason(of choices: [SeasonEntry]) -> Bool {
         guard let seasons else { return false }

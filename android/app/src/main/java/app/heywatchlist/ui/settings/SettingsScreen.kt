@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,25 +42,33 @@ import app.heywatchlist.EditionContent
 import app.heywatchlist.R
 import app.heywatchlist.ui.account.AccountUiState
 import app.heywatchlist.ui.account.AccountViewModel
-import app.heywatchlist.ui.components.ContactButton
+import app.heywatchlist.ui.components.AiBadge
 import app.heywatchlist.ui.components.FloatingTopBar
 import app.heywatchlist.ui.components.GlassSurface
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcon
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowDivider
+import app.heywatchlist.ui.components.HeyRowGroup
+import app.heywatchlist.ui.components.HeySwitch
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.HeyTextRow
 import app.heywatchlist.ui.components.LargeTitle
 import app.heywatchlist.ui.components.LocalHazeState
+import app.heywatchlist.ui.components.TextRowPadding
 import app.heywatchlist.ui.components.barsPadding
+import app.heywatchlist.ui.components.rememberContact
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.underBars
 import app.heywatchlist.ui.theme.HeyTheme
 import uniffi.heywatchlist_core.privacyPolicyUrl
 
 /**
- * Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression
- * du compte, version, confidentialité, contact, mentions.
+ * Réglages : prénom, adresse et compte Plex du compte, puis des groupes de
+ * lignes (suggestions et notifications, contact et confidentialité, déconnexion
+ * et suppression du compte), enfin la version et les mentions.
  */
 @Composable
 fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) {
@@ -74,8 +84,11 @@ fun SettingsScreen(state: AccountUiState.SignedIn, viewModel: AccountViewModel) 
         onConfirmDelete = viewModel::confirmDeletion,
         onCancelDelete = viewModel::cancelDeletion,
         extras = {
-            AssistantPicksCard(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
-            NotificationsCard(plexMode = state.profile.plexMode)
+            HeyRowGroup {
+                AssistantPicksRow(granted = state.profile.aiConsent, busy = state.busy, onChange = viewModel::setAiConsent)
+                HeyRowDivider()
+                NotificationsRow(plexMode = state.profile.plexMode)
+            }
             EditionContent.SettingsExtras(
                 gateway = viewModel.gateway,
                 isAdmin = state.profile.isAdmin,
@@ -168,74 +181,59 @@ private fun SettingsPage(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        HeyButton(
-            text = stringResource(R.string.settings_sign_out),
-            onClick = onSignOut,
-            kind = HeyButtonKind.Secondary,
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        HeyButton(
-            text = stringResource(R.string.settings_delete),
-            onClick = onDelete,
-            kind = HeyButtonKind.Danger,
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (state.coreVersion.isNotEmpty()) {
-            HeyText(
-                text = stringResource(R.string.settings_version, state.coreVersion),
-                color = HeyTheme.colors.onBackgroundMuted,
+        if (contactEmail != null || privacyUrl != null) {
+            HeyRowGroup {
+                contactEmail?.let { email ->
+                    HeyTextRow(
+                        text = stringResource(R.string.settings_contact),
+                        onClick = rememberContact(email, subject = stringResource(R.string.contact_subject)),
+                    )
+                }
+                if (contactEmail != null && privacyUrl != null) HeyRowDivider(start = TextRowPadding)
+                privacyUrl?.let { url -> PrivacyRow(url) }
+            }
+        }
+        HeyRowGroup {
+            HeyTextRow(
+                text = stringResource(R.string.settings_sign_out),
+                onClick = onSignOut,
+                enabled = !state.busy,
+                chevron = false,
+            )
+            HeyRowDivider(start = TextRowPadding)
+            HeyTextRow(
+                text = stringResource(R.string.settings_delete),
+                onClick = onDelete,
+                enabled = !state.busy,
+                chevron = false,
+                color = HeyTheme.colors.error,
             )
         }
-        privacyUrl?.let { url -> PrivacyButton(url) }
-        contactEmail?.let { email ->
-            ContactButton(
-                email = email,
-                subject = stringResource(R.string.contact_subject),
-                text = stringResource(R.string.settings_contact),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        val notice = stringResource(R.string.settings_tmdb_notice)
         HeyText(
-            text = stringResource(R.string.settings_tmdb_notice),
+            text = if (state.coreVersion.isEmpty()) notice else stringResource(R.string.settings_version, state.coreVersion) + " " + notice,
             style = HeyTheme.typography.caption,
             color = HeyTheme.colors.onBackgroundMuted,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 }
 
 /**
- * « Suggestions de l’IA » sur une rangée : le nom, une phrase, et le bouton qui
- * donne ou retire l'accord (« Désactiver » dit que c'est activé). Montrée à
- * tout compte.
+ * « Suggestions de l’IA » : l'interrupteur donne ou retire l'accord, toute la
+ * ligne se touche. Montrée à tout compte.
  */
 @Composable
-internal fun AssistantPicksCard(granted: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
-    GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HeyText(text = stringResource(R.string.settings_ai_title), style = HeyTheme.typography.label)
-                HeyText(
-                    text = stringResource(R.string.settings_ai_body),
-                    style = HeyTheme.typography.caption,
-                    color = HeyTheme.colors.onBackgroundMuted,
-                )
-            }
-            HeyButton(
-                text = stringResource(if (granted) R.string.settings_ai_disable else R.string.settings_ai_enable),
-                onClick = { onChange(!granted) },
-                kind = if (granted) HeyButtonKind.Secondary else HeyButtonKind.Primary,
-                compact = true,
-                enabled = !busy,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
+internal fun AssistantPicksRow(granted: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
+    HeyRow(
+        title = stringResource(R.string.settings_ai_title),
+        subtitle = stringResource(R.string.settings_ai_body),
+        subtitleLines = 2,
+        badge = { AiBadge() },
+        status = { HeySwitch(checked = granted, enabled = !busy) },
+        onClick = null,
+        modifier = Modifier.toggleable(value = granted, enabled = !busy, role = Role.Switch, onValueChange = onChange),
+    )
 }
 
 /** Pastille ronde à l'initiale du prénom (ou une silhouette), en dégradé. Décorative. */
@@ -264,10 +262,10 @@ private fun ProfileBadge(name: String?) {
  * l'app (Custom Tabs, convention Android) : « retour » ramène aux Réglages.
  */
 @Composable
-private fun PrivacyButton(url: String) {
+private fun PrivacyRow(url: String) {
     val context = LocalContext.current
     val unavailable = stringResource(R.string.settings_privacy_unavailable)
-    HeyButton(
+    HeyTextRow(
         text = stringResource(R.string.settings_privacy),
         onClick = {
             try {
@@ -276,8 +274,6 @@ private fun PrivacyButton(url: String) {
                 Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             }
         },
-        kind = HeyButtonKind.Secondary,
-        modifier = Modifier.fillMaxWidth(),
     )
 }
 

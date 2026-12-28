@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.heywatchlist.core.CatalogGateway
 import app.heywatchlist.core.CatalogResult
+import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.TitlePage
 import app.heywatchlist.core.attempt
 import kotlinx.coroutines.Job
@@ -20,7 +21,8 @@ import kotlinx.coroutines.launch
 /**
  * Recherche instantanée : la lecture part [debounceMillis] après la dernière
  * frappe, annule la précédente, et une réponse devenue obsolète est ignorée.
- * Les pages suivantes se lisent au défilement.
+ * Les pages suivantes se lisent au défilement. Les genres, proposés tant que
+ * rien n'est saisi, se lisent à l'ouverture.
  */
 class SearchViewModel(
     private val catalog: CatalogGateway,
@@ -34,6 +36,14 @@ class SearchViewModel(
 
     /** Numéro de la requête en cours : une réponse d'un autre numéro est obsolète. */
     private var generation = 0
+
+    init {
+        loadGenres()
+    }
+
+    fun retryGenres() {
+        if (_uiState.value.genres is GenresState.Failed) loadGenres()
+    }
 
     fun onQueryChange(text: String) {
         val previous = _uiState.value
@@ -113,6 +123,27 @@ class SearchViewModel(
                     updateResults { it.copy(loadingMore = false, moreFailure = result.failure) }
             }
         }
+    }
+
+    /** La copie de l'appareil s'affiche tout de suite et reste ; la lecture la met à jour pour la prochaine fois. */
+    private fun loadGenres() {
+        _uiState.update { it.copy(genres = GenresState.Loading) }
+        viewModelScope.launch {
+            val kept = catalog.cachedGenres(MediaKind.Movie)
+            if (kept != null) setGenres(GenresState.Loaded(kept.distinctBy { it.id }))
+            val result = attempt { catalog.genres(MediaKind.Movie) }
+            if (kept != null) return@launch
+            setGenres(
+                when (result) {
+                    is CatalogResult.Success -> GenresState.Loaded(result.value.distinctBy { it.id })
+                    is CatalogResult.Failure -> GenresState.Failed(result.failure)
+                },
+            )
+        }
+    }
+
+    private fun setGenres(genres: GenresState) {
+        _uiState.update { it.copy(genres = genres) }
     }
 
     private fun start(query: String, waitForTyping: Boolean) {

@@ -160,6 +160,25 @@ lancés avec les captures d'écran de la CI Android.
   conseillée ; le reste en lignes dessous, le refus en rouge. Réglages :
   Comptes et Statistiques, puis une ligne et une pastille par service (« OK »,
   « En partie », « En panne »). Un écran empilé a un retour et pas d'onglets.
+- **Interface simplifiée (v0.39.0)**, choix du propriétaire sur maquettes,
+  Android et iPhone :
+  - Découvrir : plus de sous-titre ni de genres ; « Tendances » ne répète pas
+    les titres du carrousel.
+  - Recherche, champ vide : « Demandez à l'IA » (trois envies en lignes,
+    touchées, elles partent aussitôt) puis « Genres » en pastilles qui passent
+    à la ligne. « Demander à l'IA » est un bouton sous le champ, dès qu'il y a
+    un texte ; il s'efface une fois la réponse affichée.
+  - Watchlist : sélecteur « À voir | Vus » (remplace la section « Déjà vus »).
+    En mode Plex, « À voir » se partage entre « Prêts à regarder » et « En
+    attente » ; l'œil « Vu » n'est que sur les titres qui se regardent. « Vus »
+    est une grille d'affiches avec la date, sans pastille.
+  - Fiche : genres en une ligne de texte, note sans « / 10 » ni nombre de
+    votes, plus de phrase d'accroche ni de titre « Synopsis » ; « Où regarder »
+    n'a son titre que s'il y a des plateformes ; « Modifier » à côté de
+    « Saisons » ouvre le choix des saisons.
+  - Réglages : des lignes groupées au lieu de gros boutons. Android :
+    `HeyRowGroup` et `HeyRow`, partagés avec l'espace admin ; iPhone : `Form`
+    du système.
 - **Ouverture de l'app** : l'effet « œil qui s'ouvre » vient du lanceur du
   téléphone, pas de l'app ; on n'y touche pas.
 - **Thème** : clair ou sombre selon le réglage du téléphone.
@@ -236,7 +255,7 @@ Barre d'onglets en verre, identique pour tout le monde :
 
 | Onglet | Rôle | Priorité |
 |---|---|---|
-| Découvrir | Écran d'accueil et le plus soigné : carrousel, rangées (tendances, nouveautés, à venir, par genre), recherche instantanée, fiche détail plein écran. Badge « Sur Plex » | 1 |
+| Découvrir | Écran d'accueil et le plus soigné : carrousel, rangées (tendances, nouveautés, à venir), recherche instantanée (envies pour l'IA et genres quand le champ est vide), fiche détail plein écran. Badge « Sur Plex » | 1 |
 | Watchlist | Ce que je veux voir, avec l'état de chaque demande (demandée, en cours, disponible, refusée) ; ajout en un geste depuis toute affiche | 2 |
 | Réglages | Compte, notifications, « À propos » (attribution TMDB), conditions et confidentialité, déconnexion, suppression du compte | 3 |
 
@@ -379,8 +398,8 @@ sous-titre ; aucun tracker nommé, nulle part.
 | Onglets | Barre système | `GlassTabBar` : icône et libellé, pastille qui glisse |
 | États | | `StatusPill` : icône, texte et teinte (`success`, `warning`, `primary`, `error`) |
 | Mouvement | | `EnterMotion` (écran ouvert ou retrouvé), `rememberPress` (enfoncement), fondus entre écrans et onglets |
-| Découvrir | `DiscoverView` (carrousel, rangées, genres), `GenreView` | `DiscoverScreen`, `GenreScreen` |
-| Recherche | `SearchView`, onglet `Tab(role: .search)`, résultats en liste comme Android (`TitleRows`) | `SearchScreen`, champ en tête de Découvrir |
+| Découvrir | `DiscoverView` (carrousel, rangées) | `DiscoverScreen` |
+| Recherche | `SearchView`, onglet `Tab(role: .search)`, envies pour l'IA et genres (`GenreView`), résultats en liste comme Android (`TitleRows`) | `SearchScreen`, `GenreScreen` ; champ en tête de Découvrir |
 | Fiche détail | `TitleDetailView` (transition zoom) | `DetailScreen` |
 | Affiches | `PosterView` (`AsyncImage`) | `HeyPoster` (Coil) |
 

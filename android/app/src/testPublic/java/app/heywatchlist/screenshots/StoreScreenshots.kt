@@ -9,7 +9,6 @@ import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.discover.DiscoverContent
 import app.heywatchlist.ui.discover.DiscoverShelves
 import app.heywatchlist.ui.discover.DiscoverUiState
-import app.heywatchlist.ui.discover.GenresState
 import app.heywatchlist.ui.discover.PersonalRow
 import app.heywatchlist.ui.discover.SearchContent
 import app.heywatchlist.ui.discover.SearchState
@@ -54,16 +53,13 @@ class StoreScreenshots {
                     shelves = DiscoverShelves.mapIndexed { i, shelf ->
                         shelf to ShelfState.Loaded(StoreData.titles(i * 3 + 1), stale = false)
                     }.toMap(),
-                    genres = GenresState.Loaded(StoreData.genres),
                     // « Pour vous », sans Plex.
                     personal = mapOf(PersonalRow.ForYou to StoreData.titles(6)),
                 ),
                 onRefresh = {},
                 onRetryShelf = {},
-                onRetryGenres = {},
                 onOpenTitle = {},
                 onOpenSearch = {},
-                onOpenGenre = {},
             )
         }
     }

@@ -245,4 +245,49 @@ struct SearchModelTests {
         #expect(await client.askCalls.count == 2)
         #expect(model.pager.items.map(\.ref.id) == [9])
     }
+
+    @Test func anIdeaFillsTheFieldAndGoesStraightToTheAssistant() async {
+        let client = FakeCatalogClient()
+        let model = makeModel(client)
+        model.ask("Un thriller nordique")
+        #expect(model.query == "Un thriller nordique")
+        #expect(model.asked)
+        await model.pending?.value
+        #expect(await client.askCalls == ["Un thriller nordique"])
+        #expect(await client.searchCalls.isEmpty)
+    }
+
+    @Test func theGenresLoadOnceWhenTheTabOpens() async {
+        let client = FakeCatalogClient()
+        let model = makeModel(client)
+        #expect(model.genres == .loading)
+        await model.start()
+        await model.start()
+        #expect(model.genres.value?.map(\.name) == ["Action", "Comédie"])
+        #expect(await client.genreCalls == [.movie])
+    }
+
+    @Test func failedGenresCanBeRetried() async {
+        let client = FakeCatalogClient()
+        await client.set(genres: .failure(.server))
+        let model = makeModel(client)
+        await model.start()
+        #expect(model.genres == .failed(.server))
+
+        await client.set(genres: .success([TitleGenre(id: 18, name: "Drame")]))
+        await model.retryGenres()
+        #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
+    }
+
+    /// La copie de l'appareil reste, que la lecture réussisse ou non.
+    @Test(arguments: [Result<[TitleGenre], CatalogFailure>.success([TitleGenre(id: 28, name: "Action")]), .failure(.server)])
+    func theGenresTheDeviceKeptStay(read: Result<[TitleGenre], CatalogFailure>) async {
+        let client = FakeCatalogClient()
+        await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
+        await client.set(genres: read)
+        let model = makeModel(client)
+        await model.start()
+        #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
+        #expect(await client.genreCalls == [.movie])
+    }
 }

@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -59,7 +61,7 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Étoile et note sur 10 ; rien si le titre n'a pas de note. */
+/** Étoile et note, « 8,6 / 10 » ou « 8,6 » sans [outOfTen] ; rien si le titre n'a pas de note. */
 @Composable
 internal fun RatingBadge(
     rating: Double,
@@ -67,15 +69,18 @@ internal fun RatingBadge(
     modifier: Modifier = Modifier,
     color: Color = HeyTheme.colors.onBackground,
     style: TextStyle = HeyTheme.typography.caption,
+    outOfTen: Boolean = true,
 ) {
     if (rating <= 0.0 || voteCount <= 0) return
+    val value = formatRating(rating)
+    val full = stringResource(R.string.rating_out_of_ten, value)
     Row(
-        modifier = modifier,
+        modifier = if (outOfTen) modifier else modifier.clearAndSetSemantics { contentDescription = full },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         HeyIcon(icon = HeyIcons.Star, contentDescription = null, tint = StarColor, iconSize = 16.dp)
-        HeyText(text = stringResource(R.string.rating_out_of_ten, formatRating(rating)), style = style, color = color)
+        HeyText(text = if (outOfTen) full else value, style = style, color = color)
     }
 }
 

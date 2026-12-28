@@ -157,6 +157,24 @@ object SampleData {
         return listOf(entry) + watchlist.filter { it.key != entry.key }
     }
 
+    /** Titres vus, sans demande. */
+    val watched: List<WatchlistEntry>
+        get() = titles(7, offset = 6).mapIndexed { i, title ->
+            WatchlistEntry(
+                kind = title.kind,
+                id = title.id,
+                title = title.title,
+                year = title.year,
+                posterUrl = title.posterUrl,
+                seasons = null,
+                addedAt = 1_780_000_000L,
+                state = null,
+                refusalReason = null,
+                pending = false,
+                watchedAt = 1_790_000_000L - i * 5 * 86_400L,
+            )
+        }
+
     /** Watchlist : un titre dans chaque état. */
     val watchlist: List<WatchlistEntry> = listOf(
         RequestState.Available to null,

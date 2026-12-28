@@ -5,25 +5,22 @@ import Testing
 
 @MainActor
 struct DiscoverModelTests {
-    @Test func everyRowAndTheGenresStartAsSkeletons() {
+    @Test func everyRowStartsAsASkeleton() {
         let model = DiscoverModel(client: FakeCatalogClient())
         for shelf in DiscoverShelf.allCases {
             #expect(model.state(of: shelf) == .loading)
         }
-        #expect(model.genres == .loading)
         #expect(model.heroTitles().isEmpty)
     }
 
-    @Test func startLoadsEveryShelfAndTheMovieGenres() async {
+    @Test func startLoadsEveryShelf() async {
         let client = FakeCatalogClient()
         let model = DiscoverModel(client: client)
         await model.start()
         for shelf in DiscoverShelf.allCases {
             #expect(model.state(of: shelf).value != nil)
         }
-        #expect(model.genres.value?.map(\.name) == ["Action", "Comédie"])
         #expect(await client.shelfCalls.count == DiscoverShelf.allCases.count)
-        #expect(await client.genreCalls == [.movie])
     }
 
     @Test func personalRowsShowOnlyWhenTheyHaveTitles() async {
@@ -74,7 +71,6 @@ struct DiscoverModelTests {
         #expect(model.state(of: .upcoming) == .failed(.unavailable))
         #expect(model.state(of: .trending).value?.ids == [1])
         #expect(model.state(of: .onTheAirSeries).value?.ids == [1])
-        #expect(model.genres.value != nil)
     }
 
     @Test func retryReloadsOnlyTheFailedRow() async {
@@ -90,18 +86,6 @@ struct DiscoverModelTests {
         #expect(model.state(of: .upcoming) == .failed(.network))
     }
 
-    @Test func aFailedGenresRowCanBeRetried() async {
-        let client = FakeCatalogClient()
-        await client.set(genres: .failure(.server))
-        let model = DiscoverModel(client: client)
-        await model.start()
-        #expect(model.genres == .failed(.server))
-
-        await client.set(genres: .success([TitleGenre(id: 18, name: "Drame")]))
-        await model.retryGenres()
-        #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
-    }
-
     @Test func pullToRefreshKeepsWhatIsShownWhenTheNetworkFails() async {
         let client = FakeCatalogClient()
         let model = DiscoverModel(client: client)
@@ -109,10 +93,8 @@ struct DiscoverModelTests {
         let before = model.state(of: .trending)
 
         await client.set(shelf: { _, _ in throw CatalogFailure.network })
-        await client.set(genres: .failure(.network))
         await model.refresh()
         #expect(model.state(of: .trending) == before)
-        #expect(model.genres.value != nil)
     }
 
     @Test func pullToRefreshReplacesTheContent() async {
@@ -141,6 +123,22 @@ struct DiscoverModelTests {
         #expect(model.heroTitles(hiding: seen).map(\.ref.id) == [3, 5, 6, 7, 8, 9])
     }
 
+    /// « Tendances » suit le carrousel : elle ne répète pas ses titres.
+    @Test func trendingLeavesOutTheTitlesOfTheCarousel() async {
+        let client = FakeCatalogClient()
+        await client.set(shelf: { _, _ in
+            TitleList(items: (1...10).map { Title.sample($0, backdrop: $0 != 2) }, totalPages: 1, stale: false)
+        })
+        let model = DiscoverModel(client: client)
+        #expect(model.row(.trending) == .loading)
+        await model.start()
+        #expect(model.row(.trending).value?.ids == [2, 8, 9, 10])
+        #expect(model.row(.nowPlaying).value?.ids == Array(1...10))
+        let seen: Set<TitleRef> = [Title.sample(1).ref]
+        #expect(model.row(.trending, hiding: seen).value?.ids == [2, 9, 10])
+        #expect(model.row(.nowPlaying, hiding: seen).value?.ids == Array(2...10))
+    }
+
     @Test func aListWithoutTheSeenTitlesKeepsItsOtherFields() {
         var list = TitleList.sample([1, 2, 3], totalPages: 4, stale: true)
         list.page = 2
@@ -166,7 +164,6 @@ struct DiscoverModelTests {
         let client = FakeCatalogClient()
         let gate = Gate()
         await client.set(kept: .sample([1, 2]), for: .trending)
-        await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
         await client.set(kept: .sample([3]), for: .recentlyOnPlex)
         await client.set(shelf: { _, _ in
             await gate.wait()
@@ -194,7 +191,6 @@ struct DiscoverModelTests {
         await loading.value
         #expect(model.state(of: .trending).value?.ids == [1, 2])
         #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [3])
-        #expect(model.genres.value?.map(\.name) == ["Drame"])
         #expect(await client.shelfCalls.count == DiscoverShelf.allCases.count)
         // Sans copie gardée, la lecture s'affiche.
         #expect(model.state(of: .nowPlaying).value?.ids == [9])
@@ -203,19 +199,15 @@ struct DiscoverModelTests {
         await model.refresh()
         #expect(model.state(of: .trending).value?.ids == [9])
         #expect(model.personal[.recentlyOnPlex]?.map(\.ref.id) == [4])
-        #expect(model.genres.value?.map(\.name) == ["Action", "Comédie"])
     }
 
     @Test func whatTheDeviceKeptStaysWhenTheReadFails() async {
         let client = FakeCatalogClient()
         await client.set(kept: .sample([1]), for: .trending)
-        await client.set(keptGenres: [TitleGenre(id: 18, name: "Drame")])
         await client.set(shelf: { _, _ in throw CatalogFailure.server })
-        await client.set(genres: .failure(.server))
         let model = DiscoverModel(client: client)
         await model.start()
         #expect(model.state(of: .trending).value?.ids == [1])
-        #expect(model.genres.value == [TitleGenre(id: 18, name: "Drame")])
         // Sans copie gardée, l'échec s'affiche comme avant.
         #expect(model.state(of: .upcoming) == .failed(.server))
     }

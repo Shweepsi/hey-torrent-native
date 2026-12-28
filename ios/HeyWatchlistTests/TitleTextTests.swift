@@ -46,6 +46,23 @@ struct TitleTextTests {
         #expect(!toSee(.requested, SeasonStates(announced: [3])))
     }
 
+    /// « Prêts à regarder » : sur Plex au moins en partie, ou sans demande.
+    @Test func onlyWhatCanBeWatchedNowIsReady() {
+        #expect(WatchlistEntry.sample(1, state: nil).readyToWatch)
+        #expect(WatchlistEntry.sample(1, state: .available).readyToWatch)
+        #expect(!WatchlistEntry.sample(1, state: .requested).readyToWatch)
+        #expect(!WatchlistEntry.sample(1, state: .inProgress).readyToWatch)
+        #expect(!WatchlistEntry.sample(1, state: .refused).readyToWatch)
+        let partly = SeasonStates(onPlex: [1], waiting: [2])
+        #expect(WatchlistEntry.sample(1, kind: .series, state: .requested, seasonStates: partly).readyToWatch)
+    }
+
+    @Test func genresReadLikeASentence() {
+        let genres = [TitleGenre(id: 1, name: "Drame"), TitleGenre(id: 2, name: "Science-Fiction & Fantastique")]
+        #expect(genres.line == "Drame, science-fiction & fantastique")
+        #expect([TitleGenre]().line.isEmpty)
+    }
+
     @Test func aTitleNobodyVotedForHasNoRating() {
         let unrated = Title(
             ref: TitleRef(kind: .movie, id: 1), name: "Nouveau", year: nil, overview: "",

@@ -1,7 +1,6 @@
 package app.heywatchlist.ui.discover
 
 import app.heywatchlist.core.CatalogFailure
-import app.heywatchlist.core.Genre
 import app.heywatchlist.core.Shelf
 import app.heywatchlist.core.Title
 
@@ -34,15 +33,6 @@ sealed interface ShelfState {
     data class Failed(val failure: CatalogFailure) : ShelfState
 }
 
-/** État de la rangée de genres de films. */
-sealed interface GenresState {
-    data object Loading : GenresState
-
-    data class Loaded(val genres: List<Genre>) : GenresState
-
-    data class Failed(val failure: CatalogFailure) : GenresState
-}
-
 data class DiscoverUiState(
     val shelves: Map<Shelf, ShelfState> = DiscoverShelves.associateWith { ShelfState.Loading },
     /** Titres des rangées personnelles ; une rangée absente, vide ou en échec ne s'affiche pas. */
@@ -53,7 +43,6 @@ data class DiscoverUiState(
      * au-dessus des rangées déjà affichées depuis l'appareil, qui sauteraient.
      */
     val forYouPending: Boolean = true,
-    val genres: GenresState = GenresState.Loading,
     /** Un geste « tirer pour rafraîchir » est en cours. */
     val refreshing: Boolean = false,
 ) {

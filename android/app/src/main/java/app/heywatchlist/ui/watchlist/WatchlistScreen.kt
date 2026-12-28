@@ -1,5 +1,6 @@
 package app.heywatchlist.ui.watchlist
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,15 +15,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,14 +51,17 @@ import app.heywatchlist.ui.components.HeyIconButton
 import app.heywatchlist.ui.components.HeyIcons
 import app.heywatchlist.ui.components.HeyPoster
 import app.heywatchlist.ui.components.HeyPullToRefresh
+import app.heywatchlist.ui.components.HeySegmented
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
+import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.LocalSkeletonPulse
 import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
-import app.heywatchlist.ui.components.SeenMark
+import app.heywatchlist.ui.components.PosterMarks
 import app.heywatchlist.ui.components.Skeleton
 import app.heywatchlist.ui.components.StaleBanner
+import app.heywatchlist.ui.components.TitleCard
 import app.heywatchlist.ui.components.barsPadding
 import app.heywatchlist.ui.components.glassEdge
 import app.heywatchlist.ui.components.pressScale
@@ -64,22 +70,29 @@ import app.heywatchlist.ui.components.rememberSkeletonPulse
 import app.heywatchlist.ui.components.scrolledFraction
 import app.heywatchlist.ui.components.statusBarHeight
 import app.heywatchlist.ui.components.underBars
-import app.heywatchlist.ui.discover.pluralString
+import app.heywatchlist.ui.discover.SectionTitle
 import app.heywatchlist.ui.theme.CardRadius
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.theme.concentric
 
 private val ThumbWidth = 64.dp
 
+/** Largeur minimale d'une affiche des « Vus », comme dans un genre. */
+private val MinCardWidth = 100.dp
+
 /** Marge intérieure d'une ligne : l'affiche suit le coin de la carte ([concentric]). */
 private val RowPadding = 10.dp
 private const val META_SEPARATOR = " · "
 private const val SKELETON_ROWS = 3
 
+/** Les deux listes de l'onglet, au choix en tête. */
+internal enum class WatchlistTab { ToWatch, Watched }
+
 /**
- * Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente
- * d'abord. Compte libre : chaque titre à voir se marque « Vu » d'un geste, et
- * les « Déjà vus » suivent, dans leur section.
+ * Onglet Watchlist : « À voir », ou « Vus » en grille d'affiches. En mode Plex,
+ * « À voir » sépare ce qui se regarde déjà (« Prêts à regarder ») de ce qui
+ * attend. Seul un titre qui se regarde se marque « Vu » d'un geste ; pour un
+ * titre en attente, cela se fait depuis sa fiche.
  */
 @Composable
 fun WatchlistScreen(viewModel: WatchlistViewModel, onOpenTitle: (Title) -> Unit) {
@@ -100,36 +113,32 @@ internal fun WatchlistContent(
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit = {},
     onMarkSeasonsSeen: (WatchlistEntry) -> Unit = {},
+    initialTab: WatchlistTab = WatchlistTab.ToWatch,
 ) {
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     // Bord à bord : la liste passe sous la barre du haut et sous la barre d'onglets, qui la floutent.
     Box(modifier = Modifier.fillMaxSize()) {
-        WatchlistList(state, listState, onRefresh, onOpenTitle, onMarkWatched, onMarkSeasonsSeen)
-        FloatingTopBar(revealed = { listState.scrolledFraction() })
+        WatchlistGrid(state, tab, { tab = it }, gridState, onRefresh, onOpenTitle, onMarkWatched, onMarkSeasonsSeen)
+        FloatingTopBar(revealed = { gridState.scrolledFraction() })
     }
 }
 
 @Composable
-private fun WatchlistList(
+private fun WatchlistGrid(
     state: WatchlistUiState,
-    listState: LazyListState,
+    tab: WatchlistTab,
+    onSelectTab: (WatchlistTab) -> Unit,
+    gridState: LazyGridState,
     onRefresh: () -> Unit,
     onOpenTitle: (Title) -> Unit,
     onMarkWatched: (WatchlistEntry) -> Unit,
     onMarkSeasonsSeen: (WatchlistEntry) -> Unit,
 ) {
-    // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
     val (watched, toWatch) = state.entries.partition { it.watched }
     val pulse = rememberSkeletonPulse(active = !state.loaded)
-    // Demande qui attend, à confirmer avant de la marquer « Vu » (cela la retire).
-    var pendingWatch by remember { mutableStateOf<WatchlistEntry?>(null) }
-    pendingWatch?.let { entry ->
-        ConfirmSheet(
-            confirm = Confirm.WatchPending,
-            hasRequest = true,
-            onConfirm = { onMarkWatched(entry) },
-            onDismiss = { pendingWatch = null },
-        )
+    val onMarkSeen = { entry: WatchlistEntry ->
+        if (entry.hasSeasonsToSee) onMarkSeasonsSeen(entry) else onMarkWatched(entry)
     }
     CompositionLocalProvider(LocalSkeletonPulse provides pulse) {
         HeyPullToRefresh(
@@ -138,82 +147,134 @@ private fun WatchlistList(
             modifier = Modifier.fillMaxSize(),
             indicatorTop = statusBarHeight() + 8.dp,
         ) {
-            LazyColumn(
-                state = listState,
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = MinCardWidth),
+                state = gridState,
                 modifier = Modifier.fillMaxSize().underBars(LocalHazeState.current),
                 contentPadding = barsPadding(horizontal = 16.dp, top = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "title") {
+                row(key = "title") {
                     LargeTitle(
                         title = stringResource(R.string.tab_watchlist),
-                        subtitle = toWatch.size.takeIf { it > 0 }?.let { pluralString(R.plurals.watchlist_count, it, it) },
                         refreshLabel = stringResource(R.string.action_refresh),
                         onRefresh = onRefresh,
                     )
                 }
                 if (state.offline) {
-                    item(key = "offline") { StaleBanner(textRes = R.string.watchlist_offline) }
+                    row(key = "offline") { StaleBanner(textRes = R.string.watchlist_offline) }
+                }
+                if (!state.loaded) {
+                    row(key = "loading") { LoadingRows() }
+                    return@LazyVerticalGrid
+                }
+                if (state.entries.isEmpty()) {
+                    row(key = "empty") {
+                        EmptyWatchlist(stringResource(if (state.plexMode) R.string.watchlist_empty else R.string.watchlist_empty_personal))
+                    }
+                    return@LazyVerticalGrid
+                }
+                row(key = "tabs") {
+                    HeySegmented(
+                        options = listOf(stringResource(R.string.watchlist_tab_to_watch), stringResource(R.string.watchlist_tab_watched)),
+                        selectedIndex = tab.ordinal,
+                        onSelect = { onSelectTab(WatchlistTab.entries[it]) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    )
                 }
                 when {
-                    !state.loaded -> item(key = "loading") {
-                        // Lignes squelettes aux mesures des vraies : rien ne saute à l'arrivée des titres.
-                        val loading = stringResource(R.string.status_loading)
-                        Column(
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = loading },
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            repeat(SKELETON_ROWS) { EntryRowSkeleton() }
-                        }
+                    tab == WatchlistTab.Watched && watched.isEmpty() ->
+                        row(key = "no-watched") { EmptyWatchlist(stringResource(R.string.watchlist_empty_watched)) }
+
+                    tab == WatchlistTab.Watched -> items(watched, key = { it.key }) { entry -> WatchedCard(entry, onOpenTitle) }
+
+                    toWatch.isEmpty() ->
+                        row(key = "none-to-watch") { EmptyWatchlist(stringResource(R.string.watchlist_empty_to_watch)) }
+
+                    state.plexMode -> {
+                        val (ready, waiting) = toWatch.partition { it.readyToWatch }
+                        section(R.string.watchlist_section_ready, ready, state.busy, onOpenTitle, onMarkSeen)
+                        section(R.string.watchlist_section_waiting, waiting, state.busy, onOpenTitle, onMarkSeen = null)
                     }
 
-                    state.entries.isEmpty() -> item(key = "empty") {
-                        GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                HeyIcon(icon = HeyIcons.Bookmark, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 32.dp)
-                                HeyText(
-                                    text = stringResource(if (state.plexMode) R.string.watchlist_empty else R.string.watchlist_empty_personal),
-                                    color = HeyTheme.colors.onBackgroundMuted,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        items(toWatch, key = { it.key }) { entry ->
-                            EntryRow(
-                                entry = entry,
-                                busy = entry.key in state.busy,
-                                onClick = { onOpenTitle(entry.toTitle()) },
-                                onMarkWatched = {
-                                    when {
-                                        entry.hasSeasonsToSee -> onMarkSeasonsSeen(entry)
-                                        entry.requestPending -> pendingWatch = entry
-                                        else -> onMarkWatched(entry)
-                                    }
-                                },
-                            )
-                        }
-                        if (watched.isNotEmpty()) {
-                            item(key = "watched-title") {
-                                HeyText(
-                                    text = stringResource(R.string.watchlist_section_watched),
-                                    style = HeyTheme.typography.title,
-                                    modifier = Modifier.padding(top = 12.dp).semantics { heading() },
-                                )
-                            }
-                            items(watched, key = { it.key }) { entry ->
-                                EntryRow(entry = entry, busy = false, onClick = { onOpenTitle(entry.toTitle()) }, onMarkWatched = null)
-                            }
-                        }
-                    }
+                    else -> entryRows(toWatch, state.busy, onOpenTitle, onMarkSeen)
                 }
             }
+        }
+    }
+}
+
+/** Élément sur toute la largeur de la grille. */
+private fun LazyGridScope.row(key: String, content: @Composable () -> Unit) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+}
+
+/** Titre de section et ses lignes ; rien si elle est vide. */
+private fun LazyGridScope.section(
+    @StringRes heading: Int,
+    entries: List<WatchlistEntry>,
+    busy: Set<String>,
+    onOpenTitle: (Title) -> Unit,
+    onMarkSeen: ((WatchlistEntry) -> Unit)?,
+) {
+    if (entries.isEmpty()) return
+    row(key = "section-$heading") {
+        SectionTitle(text = stringResource(heading), modifier = Modifier.padding(top = 8.dp))
+    }
+    entryRows(entries, busy, onOpenTitle, onMarkSeen)
+}
+
+private fun LazyGridScope.entryRows(
+    entries: List<WatchlistEntry>,
+    busy: Set<String>,
+    onOpenTitle: (Title) -> Unit,
+    onMarkSeen: ((WatchlistEntry) -> Unit)?,
+) {
+    items(entries, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { entry ->
+        EntryRow(
+            entry = entry,
+            busy = entry.key in busy,
+            onClick = { onOpenTitle(entry.toTitle()) },
+            onMarkWatched = onMarkSeen?.let { { it(entry) } },
+        )
+    }
+}
+
+/** Un titre vu : son affiche et le jour. Tout est vu ici : pas de pastille « Vu ». */
+@Composable
+private fun WatchedCard(entry: WatchlistEntry, onOpenTitle: (Title) -> Unit) {
+    CompositionLocalProvider(LocalPosterMarks provides PosterMarks()) {
+        TitleCard(
+            title = entry.toTitle(),
+            onClick = { onOpenTitle(entry.toTitle()) },
+            caption = entry.watchedAt?.let { formatDay(it) },
+        )
+    }
+}
+
+/** Lignes squelettes aux mesures des vraies : rien ne saute à l'arrivée des titres. */
+@Composable
+private fun LoadingRows() {
+    val loading = stringResource(R.string.status_loading)
+    Column(
+        modifier = Modifier.clearAndSetSemantics { contentDescription = loading },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        repeat(SKELETON_ROWS) { EntryRowSkeleton() }
+    }
+}
+
+@Composable
+private fun EmptyWatchlist(text: String) {
+    GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HeyIcon(icon = HeyIcons.Bookmark, contentDescription = null, tint = HeyTheme.colors.primary, iconSize = 32.dp)
+            HeyText(text = text, color = HeyTheme.colors.onBackgroundMuted, textAlign = TextAlign.Center)
         }
     }
 }
@@ -249,7 +310,7 @@ private fun EntryRowSkeleton() {
 /**
  * Une ligne : vignette, titre, année et type, saisons, état de la demande.
  * Teinte translucide sans flou : la ligne se répète dans une liste qui défile.
- * [onMarkWatched] : bouton « Vu » à droite (titre à voir).
+ * [onMarkWatched] : bouton « Vu » à droite (titre qui se regarde).
  */
 @Composable
 private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, onMarkWatched: (() -> Unit)?) {
@@ -270,14 +331,11 @@ private fun EntryRow(entry: WatchlistEntry, busy: Boolean, onClick: () -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
-            HeyPoster(
-                url = entry.posterUrl,
-                modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
-                shape = concentric(CardRadius, RowPadding),
-            )
-            if (entry.watched) SeenMark(modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
-        }
+        HeyPoster(
+            url = entry.posterUrl,
+            modifier = Modifier.width(ThumbWidth).aspectRatio(POSTER_ASPECT_RATIO),
+            shape = concentric(CardRadius, RowPadding),
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HeyText(
                 text = entry.title,

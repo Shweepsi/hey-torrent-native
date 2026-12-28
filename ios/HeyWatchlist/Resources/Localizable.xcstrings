@@ -445,18 +445,6 @@
         }
       }
     },
-    "detail.overview" : {
-      "comment" : "Titre de la section du synopsis.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synopsis"
-          }
-        }
-      }
-    },
     "detail.overview.none" : {
       "comment" : "Fiche sans synopsis.",
       "extractionState" : "manual",
@@ -657,18 +645,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avec un abonnement"
-          }
-        }
-      }
-    },
-    "discover.genres" : {
-      "comment" : "Titre de la rangée des genres.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genres"
           }
         }
       }
@@ -1177,26 +1153,62 @@
         }
       }
     },
-    "search.idle.description" : {
-      "comment" : "Invitation à chercher, champ vide.",
+    "search.ideas" : {
+      "comment" : "Titre des envies proposées, champ de recherche vide.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les résultats s’affichent pendant la frappe. Ou décrivez une envie (« un thriller nordique ») et touchez « Demander à l’IA »."
+            "value" : "Demandez à l’IA"
           }
         }
       }
     },
-    "search.idle.title" : {
-      "comment" : "Titre de l’écran de recherche, champ vide.",
+    "search.idea.movie" : {
+      "comment" : "Envie toute prête, envoyée telle quelle à l’IA.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trouvez un film ou une série"
+            "value" : "Un thriller nordique"
+          }
+        }
+      }
+    },
+    "search.idea.tonight" : {
+      "comment" : "Envie toute prête, envoyée telle quelle à l’IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une comédie pour ce soir"
+          }
+        }
+      }
+    },
+    "search.idea.series" : {
+      "comment" : "Envie toute prête, envoyée telle quelle à l’IA.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une mini-série courte"
+          }
+        }
+      }
+    },
+    "search.genres" : {
+      "comment" : "Titre des pastilles de genres, champ de recherche vide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genres"
           }
         }
       }
@@ -1208,7 +1220,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Films, séries"
+            "value" : "Un titre ou une envie"
           }
         }
       }
@@ -1220,7 +1232,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque jour, l’IA vous propose des titres selon vos goûts."
+            "value" : "Des titres choisis pour vous, chaque jour"
           }
         }
       }
@@ -1322,85 +1334,37 @@
       }
     },
     "settings.push.body" : {
-      "comment" : "Réglages, notifications permises.",
+      "comment" : "Réglages, ce que les notifications annoncent, mode Plex.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous êtes prévenu dès qu’un titre de votre watchlist arrive sur Plex."
+            "value" : "Quand un titre arrive sur Plex"
           }
         }
       }
     },
     "settings.push.body.personal" : {
-      "comment" : "Réglages, notifications permises, compte libre.",
+      "comment" : "Réglages, ce que les notifications annoncent, compte libre.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous êtes prévenu quand un titre de votre watchlist arrive en streaming en France, ou qu’une série sort une nouvelle saison."
-          }
-        }
-      }
-    },
-    "settings.push.denied" : {
-      "comment" : "Réglages, notifications refusées.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous ne serez pas prévenu des nouveautés de votre watchlist : les notifications sont coupées pour HeyWatchlist dans les Réglages de l’iPhone."
+            "value" : "Arrivée en streaming, nouvelle saison"
           }
         }
       }
     },
     "settings.push.enable" : {
-      "comment" : "Bouton qui pose la question du système sur les notifications.",
+      "comment" : "Réglages, notifications pas encore demandées : la ligne pose la question du système.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activer les notifications"
-          }
-        }
-      }
-    },
-    "settings.push.notAsked" : {
-      "comment" : "Réglages, notifications pas encore demandées.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez-les pour être prévenu des nouveautés de votre watchlist."
-          }
-        }
-      }
-    },
-    "settings.push.openSettings" : {
-      "comment" : "Bouton vers les réglages de notification du système.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activer dans les Réglages"
-          }
-        }
-      }
-    },
-    "settings.push.state.notAsked" : {
-      "comment" : "Réglages, état des notifications : la permission n’a pas encore été demandée.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore activées"
+            "value" : "Activer"
           }
         }
       }
@@ -1412,7 +1376,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivées sur cet iPhone"
+            "value" : "Désactivées"
           }
         }
       }
@@ -1424,7 +1388,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activées sur cet iPhone"
+            "value" : "Activées"
           }
         }
       }
@@ -1472,7 +1436,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version %@"
+            "value" : "Version %@."
           }
         }
       }
@@ -1693,8 +1657,20 @@
         }
       }
     },
+    "watchlist.edit" : {
+      "comment" : "Bouton à côté de « Saisons », sur la fiche d’une série à voir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        }
+      }
+    },
     "watchlist.editSeasons" : {
-      "comment" : "Bouton de la fiche d’une série déjà demandée.",
+      "comment" : "Nom du bouton « Modifier » pour VoiceOver.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
@@ -1725,6 +1701,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre watchlist est vide. Ajoutez un film ou une série depuis sa fiche pour le retrouver ici."
+          }
+        }
+      }
+    },
+    "watchlist.empty.toWatch" : {
+      "comment" : "« À voir » vide, alors que des titres sont vus.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun titre à voir."
+          }
+        }
+      }
+    },
+    "watchlist.empty.watched" : {
+      "comment" : "« Vus » vide.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun titre vu."
           }
         }
       }
@@ -1921,14 +1921,50 @@
         }
       }
     },
-    "watchlist.section.watched" : {
-      "comment" : "Onglet Watchlist, compte libre : section des titres marqués « Vu ».",
+    "watchlist.section.ready" : {
+      "comment" : "Partie de « À voir » (mode Plex) : ce qui se regarde déjà.",
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déjà vus"
+            "value" : "Prêts à regarder"
+          }
+        }
+      }
+    },
+    "watchlist.section.waiting" : {
+      "comment" : "Partie de « À voir » (mode Plex) : ce qui n’est pas encore sur Plex.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
+    "watchlist.tab.toWatch" : {
+      "comment" : "Choix en tête de la Watchlist : les titres à voir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À voir"
+          }
+        }
+      }
+    },
+    "watchlist.tab.watched" : {
+      "comment" : "Choix en tête de la Watchlist : les titres vus.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vus"
           }
         }
       }
@@ -2156,7 +2192,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Range le titre dans vos Déjà vus."
+            "value" : "Range le titre dans vos titres vus."
           }
         }
       }

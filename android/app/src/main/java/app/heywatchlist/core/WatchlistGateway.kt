@@ -23,7 +23,7 @@ data class SeasonProgress(
 
 /**
  * Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
- * Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
+ * Le cœur range les titres à voir d'abord, puis les « Vus ».
  */
 data class WatchlistEntry(
     val kind: MediaKind,
@@ -48,7 +48,7 @@ data class WatchlistEntry(
 ) {
     val key: String get() = "${kind.name}-$id"
 
-    /** Dans les « Déjà vus ». */
+    /** Dans les « Vus ». */
     val watched: Boolean get() = watchedAt != null
 
     /** Le titre tel que la fiche l'attend ; elle complète le reste en se chargeant. */

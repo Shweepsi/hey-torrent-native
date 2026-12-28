@@ -245,7 +245,6 @@ fun MainScreen(
                                 emptyWatchlist = watchlistState.loaded && watchlistState.entries.isEmpty(),
                                 onOpenTitle = { navigator.open(DiscoverDestination.Detail(it)) },
                                 onOpenSearch = { navigator.open(DiscoverDestination.Search) },
-                                onOpenGenre = { navigator.open(DiscoverDestination.GenreTitles(it)) },
                             )
 
                             Tab.Watchlist -> WatchlistScreen(
@@ -371,7 +370,12 @@ private fun DiscoverEntryScreen(
     when (val destination = entry.destination) {
         DiscoverDestination.Search -> {
             val model = remember(entry, catalog) { entryViewModel<SearchViewModel>(entry, SearchViewModel.factory(catalog)) }
-            SearchScreen(viewModel = model, onBack = onBack, onOpenTitle = onOpenTitle)
+            SearchScreen(
+                viewModel = model,
+                onBack = onBack,
+                onOpenTitle = onOpenTitle,
+                onOpenGenre = { navigator.open(DiscoverDestination.GenreTitles(it)) },
+            )
         }
 
         is DiscoverDestination.Detail -> {

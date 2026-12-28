@@ -1,11 +1,11 @@
 import Foundation
 import Observation
 
-/// État de l'écran Découvrir : une rangée par liste du catalogue, plus les
-/// genres. Chaque rangée se charge seule : l'échec de l'une ne bloque pas les
-/// autres. Les rangées personnelles (« Pour vous », « Arrivé récemment sur
-/// Plex ») sont un plus : vides ou en échec, elles ne s'affichent pas. Le modèle vit aussi longtemps que les onglets, donc les données
-/// survivent au changement d'onglet.
+/// État de l'écran Découvrir : une rangée par liste du catalogue. Chaque rangée
+/// se charge seule : l'échec de l'une ne bloque pas les autres. Les rangées
+/// personnelles (« Pour vous », « Arrivé récemment sur Plex ») sont un plus :
+/// vides ou en échec, elles ne s'affichent pas. Le modèle vit aussi longtemps
+/// que les onglets, donc les données survivent au changement d'onglet.
 ///
 /// À l'ouverture, ce que l'appareil a gardé de la dernière fois s'affiche tout
 /// de suite et reste à l'écran : la lecture du serveur, faite quand même, ne
@@ -26,7 +26,6 @@ final class DiscoverModel {
     /// l'appareil : sa place est réservée, sinon elle s'insérerait après coup
     /// au-dessus des rangées déjà affichées depuis l'appareil, qui sauteraient.
     private(set) var forYouPending = true
-    private(set) var genres: Loadable<[TitleGenre]> = .loading
 
     private let client: any CatalogClient
     @ObservationIgnored private var started = false
@@ -48,6 +47,14 @@ final class DiscoverModel {
     func heroTitles(hiding hidden: Set<TitleRef> = []) -> [Title] {
         guard let list = state(of: .trending).value else { return [] }
         return Array(list.without(hidden).items.filter { $0.backdropURL != nil }.prefix(Self.heroCount))
+    }
+
+    /// Ce que montre la rangée `shelf`, sans les titres de `hidden` (déjà vus).
+    /// « Tendances » laisse aussi de côté ceux du carrousel, juste au-dessus.
+    func row(_ shelf: DiscoverShelf, hiding hidden: Set<TitleRef> = []) -> Loadable<TitleList> {
+        guard case .loaded(let list) = state(of: shelf) else { return state(of: shelf) }
+        let heroes = shelf == .trending ? heroTitles(hiding: hidden).map(\.ref) : []
+        return .loaded(list.without(hidden.union(heroes)))
     }
 
     /// Une rangée au moins vient du cache faute de réseau.
@@ -74,11 +81,6 @@ final class DiscoverModel {
         await finishingEvenIfCancelled { await self.load(shelf, showingKept: false) }
     }
 
-    func retryGenres() async {
-        genres = .loading
-        await finishingEvenIfCancelled { await self.loadGenres(showingKept: false) }
-    }
-
     /// `showingKept` : ce que l'appareil a gardé s'affiche d'abord et reste.
     private func loadAll(showingKept: Bool) async {
         await finishingEvenIfCancelled {
@@ -89,7 +91,6 @@ final class DiscoverModel {
                 for shelf in DiscoverShelf.allCases {
                     group.addTask { await self.load(shelf, showingKept: showingKept) }
                 }
-                group.addTask { await self.loadGenres(showingKept: showingKept) }
             }
         }
     }
@@ -126,23 +127,6 @@ final class DiscoverModel {
             // Un rafraîchissement raté garde ce qui est déjà affiché.
             if shelves[shelf]?.value == nil {
                 shelves[shelf] = .failed(CatalogFailure(error))
-            }
-        }
-    }
-
-    private func loadGenres(showingKept: Bool) async {
-        var keptShown = false
-        if showingKept, genres.value == nil,
-           let kept = await client.keptGenres(of: .movie), genres.value == nil {
-            genres = .loaded(kept)
-            keptShown = true
-        }
-        do {
-            let read = try await client.genres(of: .movie)
-            if !keptShown { genres = .loaded(read) }
-        } catch {
-            if genres.value == nil {
-                genres = .failed(CatalogFailure(error))
             }
         }
     }

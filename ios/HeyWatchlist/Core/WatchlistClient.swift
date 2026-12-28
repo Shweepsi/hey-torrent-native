@@ -27,7 +27,7 @@ struct SeasonStates: Equatable, Sendable {
 }
 
 /// Un titre de la watchlist et l'état de sa demande (aucun pour un compte libre).
-/// Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
+/// Le cœur range les titres à voir d'abord, puis les « Vus ».
 struct WatchlistEntry: Identifiable, Equatable, Sendable {
     let ref: TitleRef
     let name: String
@@ -48,7 +48,7 @@ struct WatchlistEntry: Identifiable, Equatable, Sendable {
     var seasonStates: SeasonStates? = nil
 
     var id: TitleRef { ref }
-    /// Dans les « Déjà vus ».
+    /// Dans les « Vus ».
     var watched: Bool { watchedAt != nil }
 
     /// Le titre tel que la fiche l'attend ; elle complète le reste en se chargeant.

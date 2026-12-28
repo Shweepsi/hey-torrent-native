@@ -76,7 +76,7 @@ class WatchlistViewModel(private val gateway: WatchlistGateway) : ViewModel() {
 
     fun remove(kind: MediaKind, id: Long) = change(watchlistKey(kind, id)) { gateway.remove(kind, id) }
 
-    /** Compte libre : « Vu » (le titre passe dans les « Déjà vus ») ou de nouveau à voir. */
+    /** Compte libre : « Vu » (le titre passe dans les « Vus ») ou de nouveau à voir. */
     fun setWatched(title: Title, watched: Boolean) = change(watchlistKey(title.kind, title.id)) { gateway.setWatched(title, watched) }
 
     /** Les saisons de cette série qui sont sur Plex sont vues ; la suite reste demandée. */

@@ -20,14 +20,14 @@ import app.heywatchlist.core.AccountFailureException
 import app.heywatchlist.core.AccountGateway
 import app.heywatchlist.admin.AdminDialog
 import app.heywatchlist.admin.ButtonRow
-import app.heywatchlist.admin.IconBadge
-import app.heywatchlist.admin.ServiceGroup
-import app.heywatchlist.admin.ServiceRow
 import app.heywatchlist.core.UniffiAccountGateway
 import app.heywatchlist.ui.components.HeyButton
 import app.heywatchlist.ui.components.HeyButtonKind
 import app.heywatchlist.ui.components.HeyIcons
+import app.heywatchlist.ui.components.HeyRow
+import app.heywatchlist.ui.components.HeyRowGroup
 import app.heywatchlist.ui.components.HeyText
+import app.heywatchlist.ui.components.IconBadge
 import app.heywatchlist.ui.theme.HeyTheme
 import java.text.DateFormat
 import java.util.Date
@@ -77,8 +77,8 @@ fun WebhookCard(gateway: AccountGateway) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
     }
 
-    ServiceGroup {
-        ServiceRow(
+    HeyRowGroup {
+        HeyRow(
             title = stringResource(R.string.admin_webhook_title),
             subtitle = webhookSummary(state),
             badge = { IconBadge(HeyIcons.Bell) },

@@ -3,6 +3,8 @@ package app.heywatchlist.ui.discover
 import app.heywatchlist.MainDispatcherRule
 import app.heywatchlist.core.CatalogFailure
 import app.heywatchlist.core.FakeCatalogGateway
+import app.heywatchlist.core.Genre
+import app.heywatchlist.core.MediaKind
 import app.heywatchlist.core.failing
 import app.heywatchlist.core.pageOf
 import app.heywatchlist.core.titleOf
@@ -324,5 +326,61 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("drôles" to 1), catalog.searchCalls)
         assertFalse(results(viewModel).byAssistant)
+    }
+
+    private val action = listOf(Genre(28, "Action"))
+
+    @Test
+    fun genresLoadAtStartWithoutDuplicates() = runTest(main.dispatcher) {
+        catalog.onGenres = { action + action }
+        val viewModel = SearchViewModel(catalog)
+        assertEquals(GenresState.Loading, viewModel.uiState.value.genres)
+        advanceUntilIdle()
+
+        assertEquals(GenresState.Loaded(action), viewModel.uiState.value.genres)
+        assertEquals(listOf(MediaKind.Movie), catalog.genreCalls)
+        assertEquals(SearchState.Idle, viewModel.uiState.value.state)
+    }
+
+    @Test
+    fun failedGenresCanBeRetried() = runTest(main.dispatcher) {
+        catalog.onGenres = { failing(CatalogFailure.Network) }
+        val viewModel = SearchViewModel(catalog)
+        advanceUntilIdle()
+        assertEquals(GenresState.Failed(CatalogFailure.Network), viewModel.uiState.value.genres)
+
+        catalog.onGenres = { action }
+        viewModel.retryGenres()
+        advanceUntilIdle()
+        assertEquals(GenresState.Loaded(action), viewModel.uiState.value.genres)
+        // Déjà lus : rien à relancer.
+        viewModel.retryGenres()
+        advanceUntilIdle()
+        assertEquals(2, catalog.genreCalls.size)
+    }
+
+    @Test
+    fun keptGenresShowAtOnceAndStayWhateverTheRead() = runTest(main.dispatcher) {
+        catalog.keptGenres = action
+        catalog.onGenres = { failing(CatalogFailure.Unknown) }
+        val viewModel = SearchViewModel(catalog)
+        advanceUntilIdle()
+
+        assertEquals(GenresState.Loaded(action), viewModel.uiState.value.genres)
+        assertEquals(1, catalog.genreCalls.size)
+    }
+
+    // Toucher une idée : le texte change puis part aussitôt chez l'IA, sans recherche par titre.
+    @Test
+    fun anIdeaGoesStraightToTheAssistant() = runTest(main.dispatcher) {
+        catalog.onAsk = { pageOf(titleOf(1)) }
+        val viewModel = SearchViewModel(catalog)
+        viewModel.onQueryChange("Un thriller nordique")
+        viewModel.askAssistant()
+        advanceUntilIdle()
+
+        assertEquals(listOf("Un thriller nordique"), catalog.askCalls)
+        assertTrue(catalog.searchCalls.isEmpty())
+        assertTrue(results(viewModel).byAssistant)
     }
 }
