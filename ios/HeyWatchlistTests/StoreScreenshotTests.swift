@@ -125,15 +125,14 @@ final class StoreScreenshotTests: XCTestCase {
         try await capture("revue-11-reglages") { tabs }
     }
 
-    /// Les trois états de la ligne « Notifications ».
+    /// Les trois états de la ligne « Notifications ». Sur un simulateur qui vient de
+    /// démarrer, le système met plus de 30 s à donner le sien : il manque sur la capture des Réglages.
     func testRevue12Notifications() async throws {
-        print("DIAG avant", Date(), await PushCenter.shared.status(), Date())
         try await capture("revue-12-notifications") {
             Form {
                 ForEach([PushStatus.allowed, .denied, .notAsked], id: \.self) { status in
                     NotificationsRow(plexMode: true, status: .constant(status))
                 }
-                StatusProbe()
             }
         }
     }
@@ -182,19 +181,6 @@ final class StoreScreenshotTests: XCTestCase {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         try XCTUnwrap(image.pngData()).write(to: directory.appending(path: "\(name).png"))
-    }
-}
-
-private struct StatusProbe: View {
-    @State private var status: PushStatus?
-    @Environment(\.scenePhase) private var scenePhase
-    var body: some View {
-        Text(verbatim: "\(String(describing: status)) \(String(describing: scenePhase))")
-            .task(id: scenePhase) {
-                print("DIAG task", scenePhase)
-                status = await PushCenter.shared.status()
-                print("DIAG lu", String(describing: status))
-            }
     }
 }
 
