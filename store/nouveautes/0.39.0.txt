@@ -1,0 +1,4 @@
+• Une interface plus simple, avec moins de texte et de boutons.
+• Watchlist : « À voir » et « Vus » sont séparés, et vos titres vus sont en grille d'affiches.
+• Recherche : trois idées à demander à l'IA d'un geste, et tous les genres au même endroit.
+• Fiches et réglages plus courts, plus faciles à lire.
