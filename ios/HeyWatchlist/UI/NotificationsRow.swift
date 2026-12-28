@@ -4,13 +4,13 @@ import SwiftUI
 /// sur Plex, ou streaming et nouvelles saisons pour un compte libre) et si
 /// l'iPhone les autorise. Touchée, elle pose la question du système si elle ne
 /// l'a pas encore été, sinon elle ouvre les Réglages de l'iPhone. L'état est
-/// relu à chaque retour dans l'app, donc en revenant de ces Réglages.
+/// lu par `SettingsView`.
 struct NotificationsRow: View {
     let plexMode: Bool
+    /// `nil` : pas encore lu.
+    @Binding var status: PushStatus?
 
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var status: PushStatus?
 
     var body: some View {
         Button(action: act) {
@@ -28,7 +28,6 @@ struct NotificationsRow: View {
         }
         // Une ligne de réglage, pas un lien : texte aux couleurs normales.
         .tint(.primary)
-        .task(id: scenePhase) { status = await PushCenter.shared.status() }
     }
 
     private func act() {

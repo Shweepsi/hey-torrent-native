@@ -8,6 +8,8 @@ struct SettingsView: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
     @State private var confirmingDeletion = false
+    @State private var pushStatus: PushStatus?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -17,7 +19,7 @@ struct SettingsView: View {
                 // Même ordre qu'Android : « Suggestions de l’IA » avant les notifications.
                 Section {
                     assistantRow
-                    NotificationsRow(plexMode: state.profile.plexMode)
+                    NotificationsRow(plexMode: state.profile.plexMode, status: $pushStatus)
                 }
                 .listRowBackground(HeyTheme.fill)
                 if let failure = state.failure {
@@ -57,6 +59,8 @@ struct SettingsView: View {
             .revealsTabBarOnScrollUp()
             .navigationTitle("tab.settings")
             .refreshable { await model.refresh() }
+            // Relu à chaque retour dans l'app, donc en revenant des Réglages de l'iPhone.
+            .task(id: scenePhase) { pushStatus = await PushCenter.shared.status() }
             .sheet(isPresented: $confirmingDeletion) {
                 DeleteAccountSheet(model: model, state: state, isPresented: $confirmingDeletion)
                     .presentationDetents([.medium])

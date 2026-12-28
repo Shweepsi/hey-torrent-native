@@ -203,13 +203,12 @@ private struct IdeaRows: View {
         VStack(spacing: 0) {
             ForEach(ideas, id: \.key) { idea in
                 if idea.key != ideas.first?.key {
-                    Divider().padding(.leading, 52)
+                    Divider().padding(.leading, 16)
                 }
                 Button {
                     onSelect(String(localized: idea))
                 } label: {
-                    HStack(spacing: 14) {
-                        AiMark().foregroundStyle(HeyTheme.primary).frame(width: 22)
+                    HStack(spacing: 8) {
                         Text(idea)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
