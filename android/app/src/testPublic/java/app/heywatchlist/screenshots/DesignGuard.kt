@@ -22,7 +22,6 @@ import app.heywatchlist.ui.discover.DetailContent
 import app.heywatchlist.ui.discover.DetailUiState
 import app.heywatchlist.ui.theme.HeyTheme
 import app.heywatchlist.ui.watchlist.WatchlistUiState
-import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -31,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * Garde-fous du design validé par le propriétaire (v0.13.9, `docs/DESIGN.md`,

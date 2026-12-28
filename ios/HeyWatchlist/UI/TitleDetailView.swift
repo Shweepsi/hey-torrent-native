@@ -13,10 +13,12 @@ extension View {
 }
 
 /// Fiche plein écran d'un film ou d'une série : fond, affiche, titre, durée,
-/// note, genres, synopsis, bande-annonce, plateformes en France, casting,
-/// saisons et titres similaires, et l'ajout à la watchlist (une demande).
+/// note, genres, synopsis, bande-annonce, plateformes en France, saisons,
+/// casting et titres similaires, et l'ajout à la watchlist (une demande).
 struct TitleDetailView: View {
     @State private var model: DetailModel
+    /// Choix des saisons ouvert, par « Watchlist » ou par « Modifier ».
+    @State private var picking = false
     let zoom: Namespace.ID
 
     @Environment(WatchlistModel.self) private var watchlist
@@ -37,7 +39,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         header
                         // En échec, une série se demande entière ; pendant le chargement, le choix attend.
-                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons)
+                        WatchlistSection(title: model.shownTitle, seasons: watchlistSeasons, picking: $picking)
                         sections
                     }
                     .padding(.horizontal, 20)
@@ -117,7 +119,7 @@ struct TitleDetailView: View {
                 Text(verbatim: model.sheet?.metaLine ?? model.title.caption)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                RatingLabel(title: model.shownTitle, font: .subheadline.weight(.semibold))
+                RatingLabel(title: model.shownTitle, font: .subheadline.weight(.semibold), outOfTen: false)
                 if case .loading = model.state {
                     // Place des genres : l'en-tête ne grandit pas à leur arrivée.
                     Text(verbatim: " ")
@@ -126,7 +128,7 @@ struct TitleDetailView: View {
                         .overlay(alignment: .leading) { SkeletonBlock(cornerRadius: 5).frame(width: 140, height: 12) }
                         .accessibilityHidden(true)
                 } else if let genres = model.sheet?.genres, !genres.isEmpty {
-                    Text(verbatim: genres.map(\.name).joined(separator: " · "))
+                    Text(verbatim: genres.line)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -145,13 +147,13 @@ struct TitleDetailView: View {
             if model.title.overview.isEmpty {
                 TextSkeleton(lines: 4)
             } else {
-                synopsis(model.title.overview, tagline: nil)
+                Text(verbatim: model.title.overview)
             }
             SkeletonBlock(cornerRadius: 16).frame(height: 56)
             SkeletonBlock(cornerRadius: 16).frame(height: 96)
         case .failed(let failure):
             if !model.title.overview.isEmpty {
-                synopsis(model.title.overview, tagline: nil)
+                Text(verbatim: model.title.overview)
             }
             FailureCard(failure: failure) { Task { await model.retry() } }
         case .loaded(let sheet):
@@ -174,7 +176,7 @@ struct TitleDetailView: View {
         if sheet.title.overview.isEmpty {
             Text("detail.overview.none").foregroundStyle(.secondary)
         } else {
-            synopsis(sheet.title.overview, tagline: sheet.tagline)
+            Text(verbatim: sheet.title.overview)
         }
         if !sheet.directors.isEmpty {
             credits(of: sheet)
@@ -183,13 +185,13 @@ struct TitleDetailView: View {
         if sheet.watch != nil || sheet.trailerURL != nil || plexLink != nil {
             WatchSection(watch: sheet.watch, trailer: sheet.trailerURL, plexLink: plexLink)
         }
-        if !sheet.cast.isEmpty {
-            CastSection(cast: sheet.cast)
-        }
         if !sheet.seasons.isEmpty {
-            SeasonsSection(seasons: sheet.seasons) { entry in
+            SeasonsSection(seasons: sheet.seasons, onEdit: editSeasons) { entry in
                 Task { await model.openSeason(entry) }
             }
+        }
+        if !sheet.cast.isEmpty {
+            CastSection(cast: sheet.cast)
         }
         if !sheet.collection.isEmpty {
             TitlesSection(header: "detail.collection", titles: sheet.collection, context: "collection", parent: sheet.title.ref, zoom: zoom)
@@ -199,16 +201,11 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Synopsis, sous sa phrase d'accroche : posée dans l'en-tête, elle le faisait grandir à l'arrivée de la fiche.
-    private func synopsis(_ text: String, tagline: String?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader("detail.overview")
-            if let tagline {
-                Text(verbatim: tagline)
-                    .font(.subheadline.italic())
-                    .foregroundStyle(.secondary)
-            }
-            Text(verbatim: text)
+    /// Série à voir : ses saisons se changent. Un appui pendant un envoi est ignoré.
+    private var editSeasons: (() -> Void)? {
+        guard let entry = watchlist.entry(for: model.title.ref), !entry.watched else { return nil }
+        return {
+            if !watchlist.busy.contains(entry.ref) { picking = true }
         }
     }
 
@@ -242,7 +239,7 @@ private struct SectionHeader: View {
     }
 }
 
-/// « Où regarder » : « Regarder sur Plex » et la bande-annonce côte à côte (ou
+/// « Où regarder » (sans ce titre s'il n'y a que des boutons) : « Regarder sur Plex » et la bande-annonce côte à côte (ou
 /// l'un sous l'autre s'ils ne tiennent pas),
 /// puis, pour un compte libre, les plateformes en France (abonnement, gratuit,
 /// location ou achat ; les logos ne s'ouvrent pas, TMDB impose la mention de
@@ -280,7 +277,9 @@ private struct WatchSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("detail.watch")
+            if watch != nil {
+                SectionHeader("detail.watch")
+            }
             if plexLink != nil || trailer != nil {
                 // Côte à côte ; l'un sous l'autre s'ils ne tiennent pas en entier.
                 ViewThatFits(in: .horizontal) {
@@ -409,11 +408,21 @@ private struct CastCard: View {
 
 private struct SeasonsSection: View {
     let seasons: [SeasonEntry]
+    /// Ouvre le choix des saisons ; `nil` tant que la série n'est pas à voir.
+    let onEdit: (() -> Void)?
     let onSelect: (SeasonEntry) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("detail.seasons.title")
+            HStack(alignment: .firstTextBaseline) {
+                SectionHeader("detail.seasons.title")
+                Spacer(minLength: 12)
+                if let onEdit {
+                    Button("watchlist.edit", action: onEdit)
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text("watchlist.editSeasons"))
+                }
+            }
             VStack(spacing: 10) {
                 ForEach(seasons) { season in
                     Button { onSelect(season) } label: { SeasonRow(season: season) }

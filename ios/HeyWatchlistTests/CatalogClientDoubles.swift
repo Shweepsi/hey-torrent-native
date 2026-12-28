@@ -46,7 +46,7 @@ extension TitleSheet {
             genres: [TitleGenre(id: 28, name: "Action")],
             runtimeMinutes: 112,
             seasonsCount: seasons.isEmpty ? nil : seasons.count,
-            episodesCount: nil,
+            episodesCount: seasons.isEmpty ? nil : 16,
             seasons: seasons,
             cast: [CastPerson(name: "Camille Martin", character: "Léa", profileURL: nil)],
             directors: ["Sam Durand"],

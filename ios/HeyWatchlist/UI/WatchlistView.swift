@@ -1,28 +1,41 @@
 import SwiftUI
 
-/// Onglet Watchlist : mes titres et l'état de chaque demande, la plus récente
-/// d'abord. Une ligne ouvre la fiche, où l'on change les saisons ou retire le
-/// titre. Chaque titre à voir se marque « Vu » d’un geste (une demande qui
-/// attend, après confirmation), et les « Déjà vus » suivent, dans leur section.
+/// Les deux listes de l'onglet, au choix en tête.
+enum WatchlistTab: Hashable {
+    case toWatch
+    case watched
+}
+
+/// Onglet Watchlist : « À voir », ou « Vus » en grille d'affiches. En mode Plex,
+/// « À voir » sépare ce qui se regarde déjà (« Prêts à regarder ») de ce qui
+/// attend. Une ligne ouvre la fiche, où l'on change les saisons ou retire le
+/// titre. Seul un titre qui se regarde se marque « Vu » d'un geste ; pour un
+/// titre en attente, cela se fait depuis sa fiche.
 struct WatchlistView: View {
     let catalog: any CatalogClient
+    @State private var tab: WatchlistTab
 
     @Environment(WatchlistModel.self) private var watchlist
     @Namespace private var zoom
-    /// Demande qui attend, à confirmer avant de la marquer « Vu » (cela la retire).
-    @State private var pendingWatch: WatchlistEntry?
+
+    /// `initialTab` : réglé par les captures de revue (StoreScreenshotTests).
+    init(catalog: any CatalogClient, initialTab: WatchlistTab = .toWatch) {
+        self.catalog = catalog
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 HeyBackground()
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
                         if watchlist.offline {
                             StaleBanner(text: "watchlist.offline")
                         }
                         content
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                 }
@@ -32,18 +45,6 @@ struct WatchlistView: View {
             .navigationTitle("tab.watchlist")
             .refreshable { await watchlist.refresh() }
             .titleDestination(client: catalog, zoom: zoom)
-            .confirmationDialog(
-                "watchlist.watchPending.confirm.title",
-                isPresented: Binding(get: { pendingWatch != nil }, set: { if !$0 { pendingWatch = nil } }),
-                titleVisibility: .visible,
-                presenting: pendingWatch
-            ) { entry in
-                Button("watchlist.markWatched") {
-                    Task { await watchlist.setWatched(entry.title, watched: true) }
-                }
-            } message: { _ in
-                Text("watchlist.watchPending.confirm.message")
-            }
         }
     }
 
@@ -57,33 +58,67 @@ struct WatchlistView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("common.loading"))
         } else if watchlist.entries.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "bookmark")
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(HeyTheme.primary)
-                    .accessibilityHidden(true)
-                Text(watchlist.plexMode ? "watchlist.empty" : "watchlist.empty.personal")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity)
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            EmptyWatchlist(text: watchlist.plexMode ? "watchlist.empty" : "watchlist.empty.personal")
         } else {
-            // Le cœur range les titres à voir d'abord, puis les « Déjà vus ».
-            let watched = watchlist.entries.filter(\.watched)
-            ForEach(watchlist.entries.filter { !$0.watched }) { entry in
-                row(entry, markable: true)
+            Picker("tab.watchlist", selection: $tab) {
+                Text("watchlist.tab.toWatch").tag(WatchlistTab.toWatch)
+                Text("watchlist.tab.watched").tag(WatchlistTab.watched)
             }
-            if !watched.isEmpty {
-                Text("watchlist.section.watched")
-                    .font(.title2.bold())
-                    .padding(.top, 12)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(watched) { entry in
-                    row(entry, markable: false)
+            .pickerStyle(.segmented)
+            .padding(.bottom, 4)
+            switch tab {
+            case .toWatch: toWatch
+            case .watched: watched
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var toWatch: some View {
+        let entries = watchlist.entries.filter { !$0.watched }
+        if entries.isEmpty {
+            EmptyWatchlist(text: "watchlist.empty.toWatch")
+        } else if watchlist.plexMode {
+            section("watchlist.section.ready", entries.filter(\.readyToWatch), markable: true)
+            section("watchlist.section.waiting", entries.filter { !$0.readyToWatch }, markable: false)
+        } else {
+            rows(entries, markable: true)
+        }
+    }
+
+    @ViewBuilder
+    private var watched: some View {
+        let entries = watchlist.entries.filter(\.watched)
+        if entries.isEmpty {
+            EmptyWatchlist(text: "watchlist.empty.watched")
+        } else {
+            LazyVGrid(columns: TitleGrid.columns, alignment: .leading, spacing: 20) {
+                ForEach(entries) { entry in
+                    // Tout est vu ici : la date suffit, sans pastille.
+                    PosterCard(
+                        title: entry.title, context: "watched", zoom: zoom,
+                        caption: entry.watchedAt.map(Formatting.day), badged: false
+                    )
                 }
             }
+        }
+    }
+
+    /// Une partie de « À voir », sous son titre ; rien si elle est vide.
+    @ViewBuilder
+    private func section(_ header: LocalizedStringKey, _ entries: [WatchlistEntry], markable: Bool) -> some View {
+        if !entries.isEmpty {
+            Text(header)
+                .font(.title2.bold())
+                .padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
+            rows(entries, markable: markable)
+        }
+    }
+
+    private func rows(_ entries: [WatchlistEntry], markable: Bool) -> some View {
+        LazyVStack(spacing: 12) {
+            ForEach(entries) { row($0, markable: markable) }
         }
     }
 
@@ -99,13 +134,12 @@ struct WatchlistView: View {
             if markable {
                 Button {
                     // Des saisons à voir, la suite attendue : elle reste demandée.
-                    // Sinon, une demande qui attend serait retirée : on demande d'abord.
-                    if entry.hasSeasonsToSee {
-                        Task { await watchlist.markSeasonsSeen(entry.ref) }
-                    } else if entry.requestPending {
-                        pendingWatch = entry
-                    } else {
-                        Task { await watchlist.setWatched(entry.title, watched: true) }
+                    Task {
+                        if entry.hasSeasonsToSee {
+                            await watchlist.markSeasonsSeen(entry.ref)
+                        } else {
+                            await watchlist.setWatched(entry.title, watched: true)
+                        }
                     }
                 } label: {
                     // Le verre ajoute environ 6 pt de chaque côté (34 pt mesurés pour une ligne
@@ -121,6 +155,26 @@ struct WatchlistView: View {
                 .accessibilityLabel(Text("watchlist.markWatched.title \(entry.name)"))
             }
         }
+    }
+}
+
+/// Rien à montrer dans cette liste : une phrase, sous le marque-page.
+private struct EmptyWatchlist: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "bookmark")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(HeyTheme.primary)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 }
 
@@ -151,7 +205,7 @@ private struct WatchlistRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            PosterView(url: entry.posterURL, mark: entry.watched ? .seen : nil, compactMark: true, concentric: true)
+            PosterView(url: entry.posterURL, concentric: true)
                 .frame(width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: entry.name)

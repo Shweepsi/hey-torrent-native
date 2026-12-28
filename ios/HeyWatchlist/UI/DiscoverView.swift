@@ -1,12 +1,7 @@
 import SwiftUI
 
-/// Genre choisi dans les pastilles de Découvrir.
-struct GenreRoute: Hashable {
-    let genre: TitleGenre
-}
-
-/// Onglet Découvrir : carrousel, pastilles de genres, puis une rangée par
-/// liste du catalogue. Chaque rangée se charge, ou échoue, seule.
+/// Onglet Découvrir : carrousel, puis une rangée par liste du catalogue. Chaque
+/// rangée se charge, ou échoue, seule. Les genres sont dans la recherche.
 struct DiscoverView: View {
     let model: DiscoverModel
     let catalog: any CatalogClient
@@ -24,7 +19,6 @@ struct DiscoverView: View {
                             StaleBanner()
                         }
                         hero
-                        genreSection
                         if model.forYouPending, !model.personalRows.contains(.forYou) {
                             ShelfRow(
                                 title: PersonalRow.forYou.title,
@@ -49,11 +43,11 @@ struct DiscoverView: View {
                                 retry: {}
                             )
                         }
-                        ForEach(DiscoverShelf.allCases.filter { !isEmpty(unseen(model.state(of: $0))) }, id: \.self) { shelf in
+                        ForEach(DiscoverShelf.allCases.filter { !isEmpty(model.row($0, hiding: seen)) }, id: \.self) { shelf in
                             ShelfRow(
                                 title: shelf.title,
                                 context: "shelf.\(shelf)",
-                                state: unseen(model.state(of: shelf)),
+                                state: model.row(shelf, hiding: seen),
                                 zoom: zoom,
                                 retry: { Task { await model.retry(shelf) } },
                                 caption: { $0.caption(in: shelf) }
@@ -69,9 +63,6 @@ struct DiscoverView: View {
             .refreshable { await model.refresh() }
             .task { await model.start() }
             .titleDestination(client: catalog, zoom: zoom)
-            .navigationDestination(for: GenreRoute.self) { route in
-                GenreView(route: route, client: catalog, zoom: zoom)
-            }
         }
     }
 
@@ -88,11 +79,6 @@ struct DiscoverView: View {
 
     /// Les titres déjà vus ne sont pas proposés ici ; la recherche les garde.
     private var seen: Set<TitleRef> { watchlist?.seenRefs ?? [] }
-
-    private func unseen(_ state: Loadable<TitleList>) -> Loadable<TitleList> {
-        guard case .loaded(let list) = state else { return state }
-        return .loaded(list.without(seen))
-    }
 
     private func unseenPersonal(_ row: PersonalRow) -> [Title] {
         (model.personal[row] ?? []).unseen(in: watchlist)
@@ -113,26 +99,6 @@ struct DiscoverView: View {
         case .failed:
             // L'échec s'affiche une fois, dans la rangée « Tendances ».
             EmptyView()
-        }
-    }
-
-    private var genreSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("discover.genres")
-                .font(.title2.bold())
-                .padding(.horizontal, 20)
-                .accessibilityAddTraits(.isHeader)
-            switch model.genres {
-            case .loading:
-                SkeletonBlock(cornerRadius: 22)
-                    .frame(height: 44)
-                    .padding(.horizontal, 20)
-            case .loaded(let genres):
-                GenrePills(genres: genres)
-            case .failed(let failure):
-                FailureCard(failure: failure) { Task { await model.retryGenres() } }
-                    .padding(.horizontal, 20)
-            }
         }
     }
 }
@@ -179,32 +145,5 @@ private struct ShelfRow: View {
                     .padding(.horizontal, 20)
             }
         }
-    }
-}
-
-/// Pastilles de genres de films. Un fond uni, pas de verre : elles défilent.
-private struct GenrePills: View {
-    let genres: [TitleGenre]
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 10) {
-                ForEach(genres) { genre in
-                    NavigationLink(value: GenreRoute(genre: genre)) {
-                        Text(verbatim: genre.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 20)
-                            .frame(minHeight: 44)
-                            .background(HeyTheme.fill, in: Capsule())
-                            .overlay { Capsule().strokeBorder(HeyTheme.stroke, lineWidth: 1) }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .scrollIndicators(.hidden)
     }
 }

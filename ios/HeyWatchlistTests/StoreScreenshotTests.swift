@@ -105,6 +105,26 @@ final class StoreScreenshotTests: XCTestCase {
         try await capture("revue-6-recherche-bouton-ia") { tabs }
     }
 
+    func testRevue8RechercheVide() async throws {
+        let tabs = await tabs(.search)
+        try await capture("revue-8-recherche-vide") { tabs }
+    }
+
+    func testRevue9WatchlistAVoir() async throws {
+        let catalog = await StoreData.catalog()
+        try await capture("revue-9-watchlist-a-voir") { WatchlistScene(catalog: catalog, tab: .toWatch) }
+    }
+
+    func testRevue10WatchlistVus() async throws {
+        let catalog = await StoreData.catalog()
+        try await capture("revue-10-watchlist-vus") { WatchlistScene(catalog: catalog, tab: .watched) }
+    }
+
+    func testRevue11Reglages() async throws {
+        let tabs = await tabs(.settings)
+        try await capture("revue-11-reglages") { tabs }
+    }
+
     // MARK: Mise en scène
 
     /// `ask` : phrase envoyée à la recherche avec l'IA.
@@ -205,6 +225,28 @@ private struct DetailScene: View {
     }
 }
 
+/// Onglet Watchlist d'un compte en mode Plex : des titres prêts, en attente et vus.
+private struct WatchlistScene: View {
+    let catalog: FakeCatalogClient
+    let tab: WatchlistTab
+
+    @State private var watchlist: WatchlistModel?
+
+    var body: some View {
+        if let watchlist {
+            WatchlistView(catalog: catalog, initialTab: tab).environment(watchlist)
+        } else {
+            Color.clear.task {
+                let client = FakeWatchlistClient()
+                await client.set(stored: StoreData.watchlist)
+                let model = WatchlistModel(client: client, plexMode: true)
+                await model.open()
+                watchlist = model
+            }
+        }
+    }
+}
+
 // MARK: Données inventées
 
 private enum StoreData {
@@ -258,6 +300,16 @@ private enum StoreData {
             seasons: nil, addedAt: Date(timeIntervalSince1970: 1_795_000_000),
             state: state, refusalReason: nil, pending: false, watchedAt: watchedAt, seasonStates: seasonStates
         )
+    }
+
+    /// Watchlist en mode Plex (captures de revue).
+    static let watchlist: [WatchlistEntry] = [
+        entry(1, state: .available),
+        entry(3, state: .inProgress, seasonStates: SeasonStates(onPlex: [1], airing: [2])),
+        entry(4, state: .requested),
+        entry(6, state: .inProgress),
+    ] + [2, 5, 7, 8, 9, 10].map { id in
+        entry(id, watchedAt: Date(timeIntervalSince1970: 1_796_000_000 - Double(id) * 400_000))
     }
 
     /// Plateformes inventées (captures de revue).

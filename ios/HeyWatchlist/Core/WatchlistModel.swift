@@ -68,7 +68,7 @@ final class WatchlistModel {
         await change(ref) { try await self.client.remove(ref) }
     }
 
-    /// Compte libre : « Vu » (le titre passe dans les « Déjà vus ») ou de nouveau à voir.
+    /// Compte libre : « Vu » (le titre passe dans les « Vus ») ou de nouveau à voir.
     func setWatched(_ title: Title, watched: Bool) async {
         await change(title.ref) { try await self.client.setWatched(title, watched: watched) }
     }

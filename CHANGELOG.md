@@ -5,6 +5,21 @@ numérotation [sémantique](https://semver.org/lang/fr/). La version de l'app es
 `[workspace.package] version` du `Cargo.toml` racine. Les entrées les plus
 récentes sont en tête.
 
+## [0.39.0] - 2026-12-28
+
+### Modifié
+
+- **Découvrir et Recherche** : les genres sont dans la recherche, avec trois
+  envies à demander à l'IA d'un geste. « Tendances » ne répète plus les titres
+  du carrousel.
+- **Watchlist** : « À voir » et « Vus » au choix en tête. En mode Plex, « Prêts
+  à regarder » passe avant « En attente ». Les titres vus sont en grille
+  d'affiches, avec leur date.
+- **Fiche d'un titre** plus courte : genres en une ligne, sans phrase
+  d'accroche ni nombre de votes ; « Modifier » les saisons à côté de
+  « Saisons ».
+- **Réglages** : des lignes groupées au lieu de gros boutons.
+
 ## [0.38.0] - 2026-12-27
 
 ### Ajouté

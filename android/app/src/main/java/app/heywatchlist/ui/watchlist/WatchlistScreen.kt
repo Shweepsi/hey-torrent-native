@@ -54,9 +54,9 @@ import app.heywatchlist.ui.components.HeyPullToRefresh
 import app.heywatchlist.ui.components.HeySegmented
 import app.heywatchlist.ui.components.HeyText
 import app.heywatchlist.ui.components.LargeTitle
-import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.LocalPosterMarks
 import app.heywatchlist.ui.components.LocalSkeletonPulse
+import app.heywatchlist.ui.components.LocalHazeState
 import app.heywatchlist.ui.components.POSTER_ASPECT_RATIO
 import app.heywatchlist.ui.components.PosterMarks
 import app.heywatchlist.ui.components.Skeleton

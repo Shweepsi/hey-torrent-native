@@ -22,9 +22,9 @@ import coil3.intercept.Interceptor
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 import kotlin.math.abs
-import kotlinx.coroutines.Dispatchers
 
 /**
  * Outils des captures d'écran : images factices (aucun appel réseau, aucune

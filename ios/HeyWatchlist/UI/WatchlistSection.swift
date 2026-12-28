@@ -8,19 +8,20 @@ import SwiftUI
 /// Trois états, une bascule allumée au plus : rien, à voir (« Watchlist »)
 /// ou vu (« Vu »). « Watchlist » ajoute (en mode Plex : demande ; une série
 /// ouvre le choix des saisons), remet à voir un titre vu, et, allumée, propose
-/// de retirer après confirmation. « Vu » range le titre dans les « Déjà vus »
+/// de retirer après confirmation. « Vu » range le titre dans les « Vus »
 /// (une demande qui attend, après confirmation, car elle est retirée ; si des
 /// saisons sont déjà sur Plex, elles seules passent en vu, sans question) ;
 /// allumé, il retire la marque, sans question. Un appui pendant un envoi est
 /// ignoré : les bascules ne grisent pas, elles ne clignotent donc pas.
 /// `seasons` : saisons de la fiche, `nil` tant qu'elle se charge (le choix des
-/// saisons attend).
+/// saisons attend). `picking` : le choix des saisons, que la fiche ouvre aussi
+/// par « Modifier », à côté de « Saisons ».
 struct WatchlistSection: View {
     let title: Title
     let seasons: [SeasonEntry]?
+    @Binding var picking: Bool
 
     @Environment(WatchlistModel.self) private var watchlist
-    @State private var picking = false
     @State private var confirmingRemove = false
     @State private var confirmingWatched = false
 
@@ -41,18 +42,9 @@ struct WatchlistSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                watchedToggle
-                watchlistToggle
-            }
-            if inList, isSeries, !choices.isEmpty {
-                Button("watchlist.editSeasons") {
-                    if !busy { picking = true }
-                }
-                .buttonStyle(.borderless)
-                .font(.subheadline.weight(.medium))
-            }
+        HStack(spacing: 10) {
+            watchedToggle
+            watchlistToggle
         }
         // Retour haptique d'iOS : succès à l'ajout, léger au retrait.
         .sensoryFeedback(trigger: inList) { was, now in

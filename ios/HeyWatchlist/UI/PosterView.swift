@@ -256,11 +256,13 @@ struct PosterCard: View {
     let zoom: Namespace.ID
     /// Légende sous le nom ; par défaut « Film · 2024 ».
     var caption: String?
+    /// Pastilles sur l'affiche ; inutiles dans la grille des « Vus ».
+    var badged = true
 
     @Environment(WatchlistModel.self) private var watchlist: WatchlistModel?
 
-    private var waiting: Bool { title.isWaiting(in: watchlist) }
-    private var mark: PosterMark? { title.posterMark(in: watchlist) }
+    private var waiting: Bool { badged && title.isWaiting(in: watchlist) }
+    private var mark: PosterMark? { badged ? title.posterMark(in: watchlist) : nil }
 
     var body: some View {
         let route = TitleRoute(title, in: context)
@@ -354,11 +356,17 @@ struct PosterRow: View {
 struct RatingLabel: View {
     let title: Title
     var font: Font = .caption
+    /// « 8,1 / 10 », ou « 8,1 » seul : l'étoile suffit sur la fiche.
+    var outOfTen = true
 
     var body: some View {
         if let rating = title.ratingText {
             Label {
-                Text("rating.outOfTen \(rating)")
+                if outOfTen {
+                    Text("rating.outOfTen \(rating)")
+                } else {
+                    Text(verbatim: rating)
+                }
             } icon: {
                 Image(systemName: "star.fill").foregroundStyle(Color(hex: 0xFFC857))
             }

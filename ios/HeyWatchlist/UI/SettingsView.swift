@@ -1,7 +1,9 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Réglages : prénom, adresse et compte Plex du compte, déconnexion, suppression du compte, version, contact, mentions.
+/// Réglages : prénom, adresse et compte Plex du compte, puis des groupes de
+/// lignes (suggestions et notifications, contact et confidentialité,
+/// déconnexion et suppression du compte), enfin la version et les mentions.
 struct SettingsView: View {
     let model: AccountModel
     let state: AccountModel.SignedIn
@@ -9,63 +11,50 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                HeyBackground()
-                ScrollView {
-                    GlassEffectContainer(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            accountCard
-                            // Même ordre qu'Android : « Suggestions de l’IA » avant les notifications.
-                            assistantCard
-                            NotificationsCard(plexMode: state.profile.plexMode)
-                            if let failure = state.failure {
-                                Text(failure.message)
-                                    .foregroundStyle(HeyTheme.error)
+            Form {
+                Section { accountRow }
+                    .listRowBackground(HeyTheme.fill)
+                // Même ordre qu'Android : « Suggestions de l’IA » avant les notifications.
+                Section {
+                    assistantRow
+                    NotificationsRow(plexMode: state.profile.plexMode)
+                }
+                .listRowBackground(HeyTheme.fill)
+                if let failure = state.failure {
+                    Section {
+                        Text(failure.message).foregroundStyle(HeyTheme.error)
+                    }
+                    .listRowBackground(HeyTheme.fill)
+                }
+                if privacyURL != nil || model.service.contactEmail != nil {
+                    Section {
+                        if let email = model.service.contactEmail {
+                            ContactButton(email: email, subject: String(localized: "contact.subject")) {
+                                Text("settings.contact")
                             }
-                            Button {
-                                Task { await model.signOut() }
-                            } label: {
-                                Text("settings.signOut").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .disabled(state.busy)
-                            Button(role: .destructive) {
-                                confirmingDeletion = true
-                            } label: {
-                                Text("settings.delete").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .disabled(state.busy)
-                            if !state.coreVersion.isEmpty {
-                                Text("settings.version \(state.coreVersion)")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let privacyURL {
-                                Link(destination: privacyURL) {
-                                    Text("settings.privacy").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glass)
-                                .controlSize(.large)
-                            }
-                            if let email = model.service.contactEmail {
-                                ContactButton(email: email, subject: String(localized: "contact.subject")) {
-                                    Text("settings.contact").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glass)
-                                .controlSize(.large)
-                            }
-                            Text("settings.tmdbNotice")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                        }
+                        if let privacyURL {
+                            Link("settings.privacy", destination: privacyURL)
                         }
                     }
-                    .padding(20)
+                    .listRowBackground(HeyTheme.fill)
                 }
-                .revealsTabBarOnScrollUp()
+                Section {
+                    Button("settings.signOut") {
+                        Task { await model.signOut() }
+                    }
+                    Button("settings.delete", role: .destructive) {
+                        confirmingDeletion = true
+                    }
+                } footer: {
+                    Text(verbatim: notice)
+                }
+                .disabled(state.busy)
+                .listRowBackground(HeyTheme.fill)
             }
+            .scrollContentBackground(.hidden)
+            .background(HeyBackground())
+            .revealsTabBarOnScrollUp()
             .navigationTitle("tab.settings")
             .refreshable { await model.refresh() }
             .sheet(isPresented: $confirmingDeletion) {
@@ -75,6 +64,12 @@ struct SettingsView: View {
         }
     }
 
+    /// Version du cœur, une fois lue, et mention de TMDB.
+    private var notice: String {
+        let tmdb = String(localized: "settings.tmdbNotice")
+        return state.coreVersion.isEmpty ? tmdb : String(localized: "settings.version \(state.coreVersion)") + " " + tmdb
+    }
+
     /// Politique de confidentialité, adresse construite par le cœur ; absente
     /// si l'adresse du serveur n'est pas réglée.
     private var privacyURL: URL? {
@@ -82,35 +77,25 @@ struct SettingsView: View {
         return HeyWatchlist.privacyPolicyUrl(baseUrl: base).flatMap(URL.init(string:))
     }
 
-    /// Accord pour les choix de l'assistant, proposé aux comptes reliés à Plex.
-    /// « Suggestions de l’IA » sur une rangée : le nom, une phrase et l'interrupteur.
-    private var assistantCard: some View {
+    /// Accord pour « Suggestions de l’IA », proposé à tout compte.
+    private var assistantRow: some View {
         Toggle(isOn: Binding(
             get: { state.profile.aiConsent },
             set: { granted in Task { await model.setAiConsent(granted) } }
         )) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("settings.ai.title")
-                    .font(.headline)
-                Text("settings.ai.body")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            SettingsRowLabel(title: "settings.ai.title", subtitle: "settings.ai.body") {
+                AiMark(size: 13)
             }
         }
         .disabled(state.busy)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
 
-    private var accountCard: some View {
+    private var accountRow: some View {
         HStack(spacing: 16) {
             ProfileBadge(name: state.profile.firstName)
             accountText
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        .padding(.vertical, 6)
     }
 
     private var accountText: some View {
@@ -136,6 +121,30 @@ struct SettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Libellé d'une ligne : une pastille carrée comme dans les Réglages de
+/// l'iPhone, le nom, puis ce que la ligne apporte.
+struct SettingsRowLabel<Icon: View>: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        HStack(spacing: 14) {
+            icon
+                .foregroundStyle(HeyTheme.primary)
+                .frame(width: 32, height: 32)
+                .background(HeyTheme.primary.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

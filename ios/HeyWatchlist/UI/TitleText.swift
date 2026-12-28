@@ -59,7 +59,7 @@ extension Title {
 }
 
 extension TitleSheet {
-    /// « Film · 2024 · 1 h 52 » ou « Série · 2019 · 3 saisons · 24 épisodes ».
+    /// « Film · 2024 · 1 h 52 » ou « Série · 2019 · 3 saisons ».
     var metaLine: String {
         var parts = [String(localized: title.kind.label)]
         if let year = title.year { parts.append(String(year)) }
@@ -72,11 +72,17 @@ extension TitleSheet {
             if let seasonsCount, seasonsCount > 0 {
                 parts.append(String(localized: "detail.seasons \(seasonsCount)"))
             }
-            if let episodesCount, episodesCount > 0 {
-                parts.append(String(localized: "detail.episodes \(episodesCount)"))
-            }
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension [TitleGenre] {
+    /// « Drame, science-fiction & fantastique » : une seule majuscule, comme une phrase.
+    var line: String {
+        enumerated()
+            .map { $0.offset == 0 ? $0.element.name : $0.element.name.lowercased(with: Formatting.locale) }
+            .joined(separator: ", ")
     }
 }
 
